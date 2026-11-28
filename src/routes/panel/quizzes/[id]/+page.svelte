@@ -207,8 +207,11 @@
 	function move(i: number, dir: -1 | 1) {
 		const j = i + dir;
 		if (j < 0 || j >= questions.length) return;
+		// Edytor zostaje przy pytaniu, które było otwarte – także gdy przesuwamy inne z menu ⋯ na liście
+		// (review Codexa); przesunięte pytanie „jedzie” razem z zaznaczeniem tylko, gdy to ono jest otwarte.
+		const cur = questions[selected];
 		[questions[i], questions[j]] = [questions[j], questions[i]];
-		selected = j;
+		selected = questions.indexOf(cur);
 	}
 	// Przeciąganie pytań na liście (mysz). Strzałki ↑↓ zostają – dla klawiatury i telefonu.
 	let dragFrom = $state<number | null>(null);

@@ -76,6 +76,14 @@ async function run(name, device, email) {
 	ok((await p.locator('.item.active .t').textContent()) === 'Trzecie', `${name}: zaznaczenie zostaje przy tym samym pytaniu`);
 	ok((await prompt.inputValue()) === 'Trzecie', `${name}: edytor pokazuje to samo pytanie po usunięciu wcześniejszego`);
 
+	// Przesunięcie INNEGO pytania z menu ⋯ nie zmienia otwartego pytania (review Codexa).
+	if (device.isMobile && !(await p.isVisible('.list.open'))) await tap('.qnav .grow');
+	await items.nth(0).locator('.item-menu .trigger').click();
+	await p.click('.pop:not([hidden]) button:has-text("Przesuń w dół")');
+	if (device.isMobile && !(await p.isVisible('.list.open'))) await tap('.qnav .grow');
+	ok((await prompt.inputValue()) === 'Trzecie' && (await p.locator('.item.active .t').textContent()) === 'Trzecie' && (await items.nth(0).locator('.t').textContent()) === 'Trzecie',
+		`${name}: przesunięcie innego pytania z menu ⋯ – edytor zostaje przy otwartym pytaniu`);
+
 	// ── Okno „Niezapisane zmiany” ──
 	const reports = device.isMobile ? null : 'a.wide[href$="/reports"]';
 	const goReports = async () => {
