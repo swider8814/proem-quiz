@@ -121,6 +121,23 @@ try {
 
 	// ── Historia wersji ──
 	await p.reload();
+	// Zapis się nie udaje → historia się nie otwiera (przywrócenie zgubiłoby niezapisane zmiany – review Codexa).
+	{
+		const fail = (route) => (route.request().method() === 'PUT' ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Błąd testowy"}' }) : route.continue());
+		await p.route(/\/panel\/api\/quizzes\/[^/]+$/, fail);
+		await prompt.fill('Niezapisana zmiana');
+		await p.click('.bar-actions button[aria-label="Historia wersji"]');
+		await p.waitForTimeout(800);
+		ok(!(await p.isVisible('dialog.hist[open]')) && /Błąd testowy/.test(await p.textContent('.status')), 'historia nie otwiera się, gdy bieżących zmian nie da się zapisać');
+		// Porzucamy tę zmianę: wyjście z edytora → okno (zapis się nie udaje) → „Wyjdź bez zapisywania”.
+		await p.click('a.wide[href$="/reports"]');
+		await p.waitForSelector('dialog.pq-dialog[open]');
+		await p.click('dialog.pq-dialog button[data-action="discard"]');
+		await p.waitForURL(/\/reports$/);
+		await p.unroute(/\/panel\/api\/quizzes\/[^/]+$/, fail);
+		await p.goto(quizUrl);
+		ok((await prompt.inputValue()) === 'Wersja admina' && !(await p.isVisible('dialog.pq-dialog[open]')), 'po „Wyjdź bez zapisywania”: wersja z serwera, bez propozycji przywrócenia');
+	}
 	A.app.once('dialog', (d) => d.accept()); // „Przywrócić wersję…?”
 	await p.click('.bar-actions button[aria-label="Historia wersji"]');
 	await p.waitForSelector('dialog.hist[open] li');

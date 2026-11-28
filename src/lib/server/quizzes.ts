@@ -460,11 +460,12 @@ export async function saveQuiz(user: User, quizId: string, input: QuizSave): Pro
 		if (present !== needed.size) return { error: 'mediaAccess' as ErrKey };
 		// Wersja zawsze rośnie (dwa zapisy w tej samej milisekundzie też dają różne wersje).
 		const updatedAt = new Date(Math.max(Date.now(), cur.updatedAt.getTime() + 1));
+		// Stan „sprzed historii” – zanim zmienimy cokolwiek (tytuł, ustawienia, pytania) – review Codexa.
+		ensureBaselineRevision(tx, quizId);
 		tx.update(schema.quizzes)
 			.set({ title: input.title, description: input.description ?? null, themeId: input.themeId, locale: input.locale, settings, updatedAt })
 			.where(eq(schema.quizzes.id, quizId))
 			.run();
-		ensureBaselineRevision(tx, quizId);
 		tx.delete(schema.questions).where(eq(schema.questions.quizId, quizId)).run();
 		for (const r of rows) tx.insert(schema.questions).values(r).run();
 		recordRevision(tx, quizId, user.id, updatedAt, null);

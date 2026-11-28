@@ -96,6 +96,13 @@ try {
 	const diff = await put(author, body('Inna treść', [tf('Identyczne')], curVersion));
 	ok(diff.status === 409, 'stara wersja i inna treść → konflikt');
 
+	// Wersja „sprzed historii” to prawdziwy stan sprzed pierwszego zapisu – także tytuł (review Codexa).
+	const c3 = await author.req('/panel?/create', { method: 'POST', form: { title: 'Stary tytuł' } });
+	const id3 = c3.loc.split('/').pop();
+	await author.req(`/panel/api/quizzes/${id3}`, { method: 'PUT', body: body('Nowy tytuł', [tf('Nowe pytanie')]), headers: json });
+	const list3 = JSON.parse((await author.req(`/panel/api/quizzes/${id3}/revisions`, { headers: json })).text).revisions;
+	ok(list3.length === 2 && list3[1].title === 'Stary tytuł' && list3[1].questionCount === 0 && list3[0].title === 'Nowy tytuł', `wersja sprzed historii: stary tytuł i stare pytania (${list3.map((r) => r.title).join(' / ')})`);
+
 	// ── Uprawnienia ──
 	ok((await revs(stranger)) === 403, 'obcy nie widzi historii');
 	const strangerRestore = await stranger.req(`/panel/api/quizzes/${id}/revisions`, { method: 'POST', body: JSON.stringify({ id: autorRev.id }), headers: json });

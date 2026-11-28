@@ -355,14 +355,22 @@
 
 	// ── Historia wersji ──────────────────────────────────────────────────────
 	let historyDlg: ReturnType<typeof HistoryDialog> | undefined = $state();
-	async function openHistory() {
+	/** Bieżące zmiany zapisane? (także po konflikcie – zapis zapyta ponownie). Bez tego przywrócenie wersji
+	 * wczytałoby stronę od nowa i niezapisane zmiany by przepadły (review Codexa). */
+	async function savedForHistory() {
 		if (inflight) await inflight;
-		if (dirty && !conflictPaused) await save();
-		historyDlg?.open();
+		if (dirty) await save();
+		return !dirty && !saveError && !conflictPaused;
+	}
+	async function openHistory() {
+		if (await savedForHistory()) historyDlg?.open();
 	}
 	async function restore(r: Revision, when: string) {
 		if (!(await ask({ message: E.historyRestoreAsk(when), confirmLabel: E.historyRestore, icon: 'history' }))) return;
-		if (inflight) await inflight;
+		if (!(await savedForHistory())) {
+			historyDlg?.close();
+			return;
+		}
 		const res = await fetch(`${apiUrl}/revisions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: r.id }) }).catch(() => null);
 		const out = res ? await res.json().catch(() => ({})) : {};
 		if (!res?.ok) {
