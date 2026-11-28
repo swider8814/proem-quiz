@@ -278,7 +278,8 @@
 	// przeglądarki tylko wtedy, gdy zapis i tak by się nie udał (błąd, konflikt) albo właśnie trwa.
 	function flushKeepalive() {
 		if (ro || discarding || !dirty || conflictPaused || inflight || sentKeepalive) return;
-		const { json } = buildSave(false);
+		// forceNextSave jak w zwykłym autozapisie (przywrócona starsza kopia → osobna pozycja historii).
+		const { json } = buildSave(forceNextSave);
 		if (json.length > 60_000) return; // limit keepalive – zostaje kopia na urządzeniu
 		sentKeepalive = true;
 		fetch(apiUrl, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: json, keepalive: true }).catch(() => {});
@@ -304,7 +305,8 @@
 		// Przełączenie karty/aplikacji (telefon): zwykły zapis od razu, zamiast czekać na autozapis.
 		const visibility = () => {
 			if (document.visibilityState === 'hidden') {
-				if (dirty && ready && !conflictPaused) {
+				// Po zapisie „w tle” (beforeunload) strona się zamyka – drugi zapis zrobiłby zdublowaną wersję.
+				if (dirty && ready && !conflictPaused && !sentKeepalive) {
 					writeDraft();
 					void save();
 				}

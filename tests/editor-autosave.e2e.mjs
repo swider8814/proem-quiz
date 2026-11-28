@@ -230,6 +230,28 @@ try {
 		ok(revs[0].prompts.includes('Kopia ze starszej wersji') && revs[1].title === 'Zapis z innej karty', `po przywróceniu kopii zastąpiona wersja zostaje w historii (${revs.slice(0, 2).map((r) => r.title).join(' / ')})`);
 	}
 
+	// To samo, ale karta zamknięta/odświeżona zaraz po przywróceniu (zapis „w tle”) – też osobna pozycja (review Codexa).
+	{
+		const qid = quizUrl.split('/').pop();
+		const off = (route) => (route.request().method() === 'PUT' ? route.abort('internetdisconnected') : route.continue());
+		await p.route(/\/panel\/api\/quizzes\/[^/]+$/, off);
+		await prompt.fill('Druga kopia ze starszej wersji');
+		await p.waitForFunction(() => /Druga kopia/.test(Object.entries(localStorage).find(([k]) => k.startsWith('pq:draft:'))?.[1] ?? ''), null, { timeout: 8000 });
+		const settings = { defaultTimeLimit: 20, streakBonus: true, nicknameMode: 'random-or-custom', teamMode: false, lateJoin: true, phoneAnswerText: true };
+		await author.req(`/panel/api/quizzes/${qid}`, { method: 'PUT', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ title: 'Druga inna karta', description: null, themeId: null, locale: 'pl', settings, questions: [{ type: 'truefalse', prompt: 'Inna karta 2', promptTranslation: null, imageMediaId: null, timeLimit: 20, pointsMultiplier: 1, data: { type: 'truefalse', correct: true } }] }) });
+		await p.reload();
+		await p.waitForSelector('dialog.pq-dialog[open]');
+		await p.unroute(/\/panel\/api\/quizzes\/[^/]+$/, off);
+		await p.click('dialog.pq-dialog button[data-action="restore"]');
+		const keepalive = p.waitForRequest((r) => r.method() === 'PUT', { timeout: 5000 }).catch(() => null);
+		await p.reload(); // przed autozapisem – zapis „w tle”
+		await keepalive;
+		await p.waitForTimeout(800);
+		if (await p.isVisible('dialog.pq-dialog[open]')) await p.click('dialog.pq-dialog button[data-action="discard"]');
+		const revs = JSON.parse((await author.req(`/panel/api/quizzes/${qid}/revisions`, { headers: { accept: 'application/json' } })).text).revisions;
+		ok(revs[0].prompts.includes('Druga kopia ze starszej wersji') && revs[1].title === 'Druga inna karta', `zapis „w tle” po przywróceniu kopii: zastąpiona wersja zostaje w historii (${revs.slice(0, 2).map((r) => r.title + ':' + r.prompts[0]).join(' / ')})`);
+	}
+
 	// Wylogowanie z niezapisaną kopią: kopia znika z przeglądarki (wspólny komputer – review Codexa).
 	{
 		const off = (route) => (route.request().method() === 'PUT' ? route.abort('internetdisconnected') : route.continue());
