@@ -66,7 +66,10 @@ try {
 		questions: [{ type: 'choice', prompt: '', promptTranslation: null, imageMediaId: null, timeLimit: 20, pointsMultiplier: 1, data: { type: 'choice', answers: ['A', 'B'], correct: [0] } }]
 	};
 	const save = await john.req(`/panel/api/quizzes/${quizId}`, { method: 'PUT', body: JSON.stringify(bad), headers: json });
-	ok(save.status === 400 && JSON.parse(save.text).error === 'Question 1: Enter the question text', `błąd walidacji po angielsku: ${save.text}`);
+	// Zapis przyjmuje szkic (autozapis); braki zatrzymują dopiero start gry – komunikat po angielsku.
+	ok(save.status === 200, `szkic z pustym pytaniem zapisany: ${save.text}`);
+	const start = await john.req(`/panel/quizzes/${quizId}/host?/start`, { method: 'POST', form: {} });
+	ok(/The quiz is not ready to play – question 1: enter the question text/.test(start.text), `start niekompletnego quizu → błąd po angielsku: ${start.status} ${start.text.slice(0, 200)}`);
 	const bad2 = { ...bad, questions: [{ ...bad.questions[0], prompt: 'x'.repeat(500) }] };
 	const save2 = await john.req(`/panel/api/quizzes/${quizId}`, { method: 'PUT', body: JSON.stringify(bad2), headers: json });
 	ok(save2.status === 400 && JSON.parse(save2.text).error === 'Question 1: Invalid data.', 'wbudowany błąd schematu → ogólny komunikat');

@@ -99,6 +99,9 @@ export function toPayload(q: EditorQuestion) {
 		const imgs = data.type === 'choice' || data.type === 'poll' ? data.images : undefined;
 		const alts = data.type === 'choice' || data.type === 'poll' ? data.alts : undefined;
 		const keep = data.answers.map((a, i) => ({ a: a.trim(), i, img: imgs?.[i] ?? null, alt: (imgs?.[i] && alts?.[i]?.trim()) || null })).filter((x) => x.a || x.img);
+		// Szkic (autozapis): zostawiamy co najmniej dwa pola odpowiedzi, nawet puste – inaczej po wczytaniu
+		// nie byłoby gdzie ich wpisać. Gotowość do gry sprawdza serwer przy starcie.
+		while (keep.length < 2) keep.push({ a: '', i: -1, img: null, alt: null });
 		if (data.type === 'poll') data = { ...data, answers: keep.map((x) => x.a) };
 		else {
 			const correct = keep.map((x, newIdx) => ((data as { correct: number[] }).correct.includes(x.i) ? newIdx : -1)).filter((i) => i >= 0);
@@ -113,8 +116,15 @@ export function toPayload(q: EditorQuestion) {
 			else delete data.alts;
 		}
 	}
-	if (data.type === 'text') data = { ...data, accepted: data.accepted.map((a) => a.trim()).filter(Boolean) };
-	if (data.type === 'order') data = { ...data, items: data.items.map((a) => a.trim()).filter(Boolean) };
+	if (data.type === 'text') {
+		const accepted = data.accepted.map((a) => a.trim()).filter(Boolean);
+		data = { ...data, accepted: accepted.length ? accepted : [''] };
+	}
+	if (data.type === 'order') {
+		const items = data.items.map((a) => a.trim()).filter(Boolean);
+		while (items.length < 3) items.push('');
+		data = { ...data, items };
+	}
 	return {
 		id: q.id,
 		type: q.type,

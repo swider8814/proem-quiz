@@ -50,7 +50,8 @@ try {
 	const json = { 'content-type': 'application/json', accept: 'application/json' };
 	const q1 = { ...base, imageMediaId: secret, type: 'choice', prompt: 'Który to osioł?', data: { type: 'choice', answers: ['', 'Owca', '', ''], correct: [0], images: imgs, alts: ['Szary osioł z długimi uszami', null, '', null] } };
 	const bad = await admin.req(`/panel/api/quizzes/${quizId}`, { method: 'PUT', headers: json, body: quiz([{ ...q1, data: { ...q1.data, images: [imgs[0], null, null, null], answers: ['', 'Owca', '', 'x'] } }]) });
-	ok(bad.status === 400, 'odpowiedź bez podpisu i bez obrazka odrzucona');
+	const badStart = await admin.req(`/panel/quizzes/${quizId}/host?/start`, { method: 'POST', form: {} });
+	ok(bad.status === 200 && badStart.status === 400 && /pusta odpowiedź/i.test(badStart.text), 'odpowiedź bez podpisu i bez obrazka: szkic zapisany, start gry zablokowany');
 	const save = await admin.req(`/panel/api/quizzes/${quizId}`, { method: 'PUT', headers: json, body: quiz([q1]) });
 	ok(save.status === 200, 'quiz z obrazkami jako odpowiedziami zapisany');
 

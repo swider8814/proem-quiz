@@ -23,14 +23,19 @@ try {
 	const json = { 'content-type': 'application/json', accept: 'application/json' };
 	const slider = (d, prompt = 'Ile dni ma grudzień?') => ({ ...base, type: 'slider', prompt, data: { type: 'slider', min: 0, max: 100, step: 1, correct: 31, margin: 'low', unit: 'dni', ...d } });
 	const put = (qs) => admin.req(`/panel/api/quizzes/${quizId}`, { method: 'PUT', headers: json, body: body(qs) });
+	// Zapis przyjmuje szkice (autozapis) – błędne pytanie zatrzymuje dopiero start gry.
+	const notReady = async (re) => {
+		const s = await admin.req(`/panel/quizzes/${quizId}/host?/start`, { method: 'POST', form: {} });
+		return s.status === 400 && /nie jest gotowy do gry/.test(s.text) && (!re || re.test(s.text));
+	};
 	let r = await put([slider({ min: 100, max: 0 })]);
-	ok(r.status === 400 && /maksimum/.test(r.text), 'suwak: odwrócony zakres odrzucony');
+	ok(r.status === 200 && (await notReady(/maksimum/)), 'suwak: odwrócony zakres – szkic zapisany, start gry zablokowany');
 	r = await put([slider({ correct: 31.5 })]);
-	ok(r.status === 400 && /na kroku/.test(r.text), 'suwak: wartość poza krokiem odrzucona');
+	ok(r.status === 200 && (await notReady(/na kroku/)), 'suwak: wartość poza krokiem – start gry zablokowany');
 	r = await put([slider({ step: 0.001, max: 1000 })]);
-	ok(r.status === 400, 'suwak: zbyt wiele kroków odrzucone');
+	ok(r.status === 200 && (await notReady(/maksimum/)), 'suwak: zbyt wiele kroków – start gry zablokowany');
 	r = await put([{ ...base, type: 'poll', prompt: 'Ankieta', data: { type: 'poll', answers: ['A', ''] } }]);
-	ok(r.status === 400, 'ankieta: pusta odpowiedź odrzucona');
+	ok(r.status === 200 && (await notReady(/pusta odpowiedź/i)), 'ankieta: pusta odpowiedź – start gry zablokowany');
 	r = await put([
 		{ ...base, type: 'slide', prompt: 'Witajcie na quizie!', data: { type: 'slide', text: 'Za chwilę pierwsze pytanie.\nPowodzenia!' } },
 		{ ...base, type: 'poll', prompt: 'Która kolęda podobała się najbardziej?', data: { type: 'poll', answers: ['Cicha noc', 'Lulajże, Jezuniu', 'Bóg się rodzi'] } },

@@ -171,13 +171,13 @@ export async function upload(browser, data, name = 'plik.mp3') {
 /**
  * Okna z pytaniem w aplikacji (`ConfirmDialog.svelte`, zamiast natywnego confirm()) jako zdarzenia
  * w teście – API jak `page.on('dialog')`: `const dlg = await appDialogs(page); dlg.on('dialog', (d) => d.accept())`.
- * d.message(), d.actions() (id przycisków), d.accept(), d.dismiss(), d.choose(id). Bez nasłuchu okno zostaje otwarte.
+ * d.message(), d.actions() (id przycisków), d.accept() (potwierdzenie albo pierwszy przycisk), d.dismiss(), d.choose(id). Bez nasłuchu okno zostaje otwarte.
  */
 export async function appDialogs(page) {
 	const { EventEmitter } = await import('node:events');
 	const em = new EventEmitter();
 	await page.exposeFunction('__pqDialog', (msg, ids) => new Promise((res) => {
-		const d = { message: () => msg, actions: () => ids, accept: () => res('ok'), dismiss: () => res('cancel'), choose: (id) => res(id) };
+		const d = { message: () => msg, actions: () => ids, accept: () => res(ids.includes('ok') ? 'ok' : ids[0]), dismiss: () => res('cancel'), choose: (id) => res(id) };
 		if (!em.emit('dialog', d)) res(null);
 	}));
 	const watch = () => {

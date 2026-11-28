@@ -31,10 +31,10 @@ try {
 
 	await Promise.all([p.waitForResponse((r) => r.request().method() === 'PUT'), p.click('button.save')]);
 	await p.waitForTimeout(300);
-	ok(dialogs.length === 1 && /zastąpić/.test(dialogs[0]), 'edytor pyta przed nadpisaniem cudzych zmian');
-	ok((await p.inputValue('input.title')) === 'Moja wersja', 'po „Anuluj” zmiany zostają w edytorze');
+	ok(dialogs.length === 1 && /zapisać swoją wersję/.test(dialogs[0]), 'edytor pyta przed nadpisaniem cudzych zmian');
+	ok((await p.inputValue('input.title')) === 'Moja wersja', 'po „Zdecyduję później” zmiany zostają w edytorze');
 	const server1 = await admin.req(`/panel/quizzes/${id}`);
-	ok(server1.text.includes('Zmiana z drugiej karty') && !server1.text.includes('Moja wersja'), 'po „Anuluj” nic nie zapisano');
+	ok(server1.text.includes('Zmiana z drugiej karty') && !server1.text.includes('Moja wersja'), 'po „Zdecyduję później” nic nie zapisano');
 	ok(await p.isVisible('text=Ktoś inny zapisał ten quiz'), 'komunikat o konflikcie widoczny');
 
 	answer = true;

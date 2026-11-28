@@ -8,7 +8,7 @@
 //   if (await ask({ message: 'Usunąć quiz?', confirmLabel: 'Usuń', danger: true })) …
 //   const c = await choose({ title, message, actions: [{ id: 'save', label: 'Zapisz', kind: 'primary' }, …] });
 
-export type DialogAction = { id: string; label: string; kind?: 'primary' | 'danger' | 'secondary'; icon?: 'save' | 'trash' };
+export type DialogAction = { id: string; label: string; kind?: 'primary' | 'danger' | 'secondary'; icon?: 'save' | 'trash' | 'history' };
 export type DialogRequest = { title?: string; message: string; actions: DialogAction[] };
 type Pending = DialogRequest & { resolve: (id: string | null) => void };
 

@@ -84,46 +84,57 @@ async function run(name, device, email) {
 	ok((await prompt.inputValue()) === 'Trzecie' && (await p.locator('.item.active .t').textContent()) === 'Trzecie' && (await items.nth(0).locator('.t').textContent()) === 'Trzecie',
 		`${name}: przesunięcie innego pytania z menu ⋯ – edytor zostaje przy otwartym pytaniu`);
 
-	// ── Okno „Niezapisane zmiany” ──
+	// ── Wyjście z edytora ──
 	const reports = device.isMobile ? null : 'a.wide[href$="/reports"]';
 	const goReports = async () => {
 		if (reports) return p.click(reports);
 		await p.click('.more-narrow .trigger');
 		await p.click('.pop:not([hidden]) a[href$="/reports"]');
 	};
+	// Zapis działa: wyjście najpierw zapisuje (autozapis), bez żadnego okna.
 	await goReports();
-	await p.waitForSelector('dialog.pq-dialog[open]');
-	ok(native.length === 0, `${name}: bez natywnych okien przeglądarki (${native.join(' | ')})`);
-	await snap(p, `${name}-02-wyjscie`);
-	ok(await p.isVisible('dialog.pq-dialog button:has-text("Zapisz i wyjdź")'), `${name}: opcja „Zapisz i wyjdź”`);
-	{
-		const box = await p.locator('dialog.pq-dialog').boundingBox();
-		const vw = device.viewport.width;
-		ok(box && box.x >= 0 && box.x + box.width <= vw, `${name}: okno mieści się na ekranie`);
-	}
-	await p.click('dialog.pq-dialog button:has-text("Zostań w edytorze")');
-	ok(!(await p.isVisible('dialog.pq-dialog[open]')) && p.url() === editorUrl, `${name}: „Zostań” zamyka okno, zmiany zostają`);
-	ok(await p.isVisible('button.save:not(.clean)'), `${name}: zmiany nadal niezapisane`);
-
-	// Zapisz i wyjdź
-	await goReports();
-	await p.waitForSelector('dialog.pq-dialog[open]');
-	await p.click('dialog.pq-dialog button:has-text("Zapisz i wyjdź")');
 	await p.waitForURL(/\/reports$/);
-	ok(true, `${name}: „Zapisz i wyjdź” przechodzi do raportów`);
+	ok(native.length === 0 && !(await p.isVisible('dialog.pq-dialog[open]')), `${name}: wyjście z niezapisanymi zmianami – zapis i przejście bez pytań`);
 	await p.goto(editorUrl);
 	if (device.isMobile) await tap('.qnav .grow');
 	ok((await p.locator('.list li').count()) === 2, `${name}: usunięcie zapisane na serwerze`);
 
-	// Wyjdź bez zapisywania
-	if (device.isMobile) await tap('.qnav .grow');
+	// Zapis nie działa (np. błąd serwera): okno „Niezapisane zmiany” z wyborem.
+	const failPut = (route) => (route.request().method() === 'PUT' ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Błąd testowy"}' }) : route.continue());
+	await p.route(/\/panel\/api\/quizzes\/[^/]+$/, failPut);
+	if (device.isMobile && (await p.isVisible('.list.open'))) await tap('.qnav .grow');
 	await prompt.fill('Zmienione');
+	await goReports();
+	await p.waitForSelector('dialog.pq-dialog[open]');
+	ok(native.length === 0, `${name}: bez natywnych okien przeglądarki (${native.join(' | ')})`);
+	await snap(p, `${name}-02-wyjscie`);
+	ok(await p.isVisible('dialog.pq-dialog button:has-text("Zapisz i wyjdź")') && /Błąd testowy/.test(await p.textContent('dialog.pq-dialog')), `${name}: okno z opcją „Zapisz i wyjdź” i treścią błędu`);
+	{
+		const box = await p.locator('dialog.pq-dialog').boundingBox();
+		ok(box && box.x >= 0 && box.x + box.width <= device.viewport.width, `${name}: okno mieści się na ekranie`);
+	}
+	await p.click('dialog.pq-dialog button:has-text("Zostań w edytorze")');
+	ok(!(await p.isVisible('dialog.pq-dialog[open]')) && p.url() === editorUrl && (await prompt.inputValue()) === 'Zmienione', `${name}: „Zostań” zamyka okno, zmiany zostają`);
+	// Zapisz i wyjdź – serwer znów działa.
+	await p.unroute(/\/panel\/api\/quizzes\/[^/]+$/, failPut);
+	await p.route(/\/panel\/api\/quizzes\/[^/]+$/, failPut);
+	await goReports();
+	await p.waitForSelector('dialog.pq-dialog[open]');
+	await p.unroute(/\/panel\/api\/quizzes\/[^/]+$/, failPut);
+	await p.click('dialog.pq-dialog button:has-text("Zapisz i wyjdź")');
+	await p.waitForURL(/\/reports$/);
+	await p.goto(editorUrl);
+	ok((await prompt.inputValue()) === 'Zmienione', `${name}: „Zapisz i wyjdź” zapisuje i przechodzi dalej`);
+	// Wyjdź bez zapisywania.
+	await p.route(/\/panel\/api\/quizzes\/[^/]+$/, failPut);
+	await prompt.fill('Porzucone');
 	await goReports();
 	await p.waitForSelector('dialog.pq-dialog[open]');
 	await p.click('dialog.pq-dialog button:has-text("Wyjdź bez zapisywania")');
 	await p.waitForURL(/\/reports$/);
+	await p.unroute(/\/panel\/api\/quizzes\/[^/]+$/, failPut);
 	await p.goto(editorUrl);
-	ok((await prompt.inputValue()) !== 'Zmienione', `${name}: „Wyjdź bez zapisywania” porzuca zmiany`);
+	ok((await prompt.inputValue()) === 'Zmienione' && !(await p.isVisible('dialog.pq-dialog[open]')), `${name}: „Wyjdź bez zapisywania” porzuca zmiany (bez propozycji przywrócenia)`);
 
 	// Okno z pytaniem nie przechodzi na następną stronę: Wstecz przy otwartym „Usunąć pytanie?” (review Codexa)
 	await p.goto(`${srv.base}/panel`);
@@ -149,13 +160,11 @@ async function run(name, device, email) {
 	const len = await p.evaluate(() => history.length);
 	await prompt.fill('Zmiana przed Wstecz');
 	await p.evaluate(() => history.back());
-	await p.waitForSelector('dialog.pq-dialog[open]');
-	await p.click('dialog.pq-dialog button:has-text("Wyjdź bez zapisywania")');
 	await p.waitForURL(/\/panel$/);
 	ok((await p.evaluate(() => history.length)) === len, `${name}: Wstecz nie dodaje wpisu do historii`);
 	await p.evaluate(() => history.forward());
 	await p.waitForURL(editorUrl);
-	ok(true, `${name}: Dalej wraca do edytora`);
+	ok((await prompt.inputValue()) === 'Zmiana przed Wstecz', `${name}: Dalej wraca do edytora, zmiana zapisana przed Wstecz`);
 
 	ok(errors.length === 0, `${name}: brak błędów JS ${errors.join(' | ')}`);
 	await ctx.close();

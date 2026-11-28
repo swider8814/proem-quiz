@@ -238,7 +238,7 @@ try {
 		return JSON.stringify(b);
 	};
 	const noFile = await author.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: withPodium({ podiumSound: 'custom', podiumAudio: null }), headers: json });
-	ok(noFile.status === 400 && /Wybierz plik/.test(noFile.text), 'własny dźwięk bez pliku → czytelny błąd');
+	ok(noFile.status === 200, 'własny dźwięk bez pliku → zapis szkicu (w grze zagra dźwięk domyślny)');
 	const tooLong = await author.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: withPodium({ podiumSound: 'custom', podiumAudio: { mediaId: memMp3.id, startMs: 0, endMs: 25_000 } }), headers: json });
 	ok(tooLong.status === 400 && /20 sekund/.test(tooLong.text), 'dźwięk na podium dłuższy niż 20 s odrzucony');
 	const savedPodium = await author.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: withPodium({ podiumSound: 'custom', podiumAudio: { mediaId: memMp3.id, startMs: 500, endMs: 4500 } }), headers: json });
@@ -266,7 +266,7 @@ try {
 	const shortMusic = await author.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: withPodium({ music: 'custom', musicAudio: { mediaId: memMp3.id, startMs: 0, endMs: 3000 } }), headers: json });
 	ok(shortMusic.status === 400 && /od 5 do 60/.test(shortMusic.text), 'muzyka krótsza niż 5 s odrzucona');
 	const noMusicFile = await author.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: withPodium({ music: 'custom', musicAudio: null }), headers: json });
-	ok(noMusicFile.status === 400, 'własna muzyka bez pliku odrzucona');
+	ok(noMusicFile.status === 200, 'własna muzyka bez pliku → zapis szkicu (w grze muzyka domyślna)');
 	const musicOk = await author.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: withPodium({ music: 'custom', musicAudio: { mediaId: memMp3.id, startMs: 0, endMs: 6000 }, musicLobby: true, musicQuestions: false }), headers: json });
 	ok(musicOk.status === 200, 'zapis z własną muzyką w tle');
 	const mdb2 = new Database(path.join(srv.dataDir, 'quiz.db'), { readonly: true });

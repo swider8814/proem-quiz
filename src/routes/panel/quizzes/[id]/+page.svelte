@@ -11,6 +11,8 @@
 	} from '#lib/editor/model.js';
 	import { panelDict } from '#lib/i18n/panel.js';
 	import { ask, choose } from '#lib/dialog.svelte.js';
+	import HistoryDialog, { type Revision } from '#lib/editor/HistoryDialog.svelte';
+	import { onMount } from 'svelte';
 
 	let { data } = $props();
 	const t = $derived(panelDict(data.lang));
@@ -43,71 +45,43 @@
 	const dirty = $derived(snapshot !== savedSnapshot);
 	const ro = $derived(!data.canEdit);
 
-	// Wyjście z niezapisanymi zmianami: okno z trzema wyborami (zapisz i wyjdź / wyjdź bez zapisu /
-	// zostań). Nawigację wstrzymujemy i powtarzamy po decyzji. Zamknięcie karty ('leave') obsługuje
-	// przeglądarka (beforeunload) – tam własnego okna pokazać się nie da.
-	let leaving = false;
-	beforeNavigate((nav) => {
-		const { cancel, type, to } = nav;
-		if (leaving || !dirty || type === 'leave' || !to) return;
-		cancel();
-		// Wstecz/Dalej: po decyzji powtarzamy to samo przejście w historii (history.go), a nie goto() –
-		// inaczej powstałby nowy wpis „lista → edytor → lista” i kolejne Wstecz wracałoby do edytora.
-		void askLeave(to.url, type === 'popstate' ? (nav.delta ?? 0) : 0);
-	});
-	async function askLeave(url: URL, delta: number) {
-		const c = await choose({
-			title: E.leaveTitle,
-			message: E.leaveText,
-			actions: [
-				{ id: 'save', label: E.saveAndLeave, kind: 'primary', icon: 'save' },
-				{ id: 'discard', label: E.leaveDiscard, kind: 'danger' },
-				{ id: 'stay', label: E.leaveStay, kind: 'secondary' }
-			]
-		});
-		if (c === 'save') {
-			await save();
-			// Zapis się nie udał (np. niekompletne pytanie) – zostajemy, błąd widać przy przycisku „Zapisz”.
-			if (saveError || dirty) return;
-		} else if (c !== 'discard') return;
-		leaving = true;
-		if (delta) history.go(delta);
-		else if (url.origin !== location.origin) location.href = url.href;
-		else goto(url).finally(() => (leaving = false));
-	}
-	$effect(() => {
-		const handler = (e: BeforeUnloadEvent) => {
-			if (dirty) e.preventDefault();
-		};
-		window.addEventListener('beforeunload', handler);
-		return () => window.removeEventListener('beforeunload', handler);
-	});
-
-	function onKey(e: KeyboardEvent) {
-		if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-			e.preventDefault();
-			save();
-		}
-	}
-
 	// Wersja startowa edycji; po każdym zapisie aktualizowana z odpowiedzi serwera (nie z `data`).
 	// svelte-ignore state_referenced_locally
 	let version = data.version;
+	// svelte-ignore state_referenced_locally
+	const quizId = data.quiz.id;
+	const apiUrl = `/panel/api/quizzes/${quizId}`;
 
-	/** Jeden PUT. Zwraca komunikat konfliktu (409), gdy ktoś inny zapisał quiz w międzyczasie. */
-	async function putOnce(force: boolean): Promise<string | null> {
-		// Zapamiętujemy DOKŁADNIE to, co wysyłamy – zmiany zrobione w trakcie zapisu zostają niezapisane.
+	// ── Zapis ────────────────────────────────────────────────────────────────
+	// Autozapis: AUTOSAVE_MS po ostatniej zmianie. Do tego kopia na urządzeniu (localStorage) – zmiany
+	// przeżywają odświeżenie, zamknięcie karty i brak internetu; po powrocie edytor proponuje ich przywrócenie.
+	// Zapis przyjmuje szkice (niekompletne pytania) – kompletność sprawdzamy przy „Uruchom grę”.
+	const AUTOSAVE_MS = 2000;
+	const RETRY_MS = 10_000;
+	const draftKey = `pq:draft:${quizId}`;
+	let inflight: Promise<void> | null = null;
+	/** Po konflikcie (ktoś inny zapisał) autozapis czeka na decyzję – ręczny „Zapisz” pyta ponownie. */
+	let conflictPaused = $state(false);
+	/** Sprawdzono kopię z urządzenia (do tego czasu nie zapisujemy ani nie nadpisujemy kopii). */
+	let ready = $state(false);
+	/** Wychodzimy celowo (wczytanie cudzej wersji, przywrócenie z historii) – bez pytań i bez kopii. */
+	let discarding = false;
+	let sentKeepalive = false;
+
+	/** Treść żądania zapisu – DOKŁADNIE to, co wysyłamy (zmiany zrobione w trakcie zostają niezapisane). */
+	function buildSave(force: boolean) {
 		const sentQuiz = $state.snapshot(quiz);
-		// Własny dźwięk bez wybranego pliku → serwer zwróci czytelny błąd („wybierz plik”).
 		const s = sentQuiz.settings;
 		const body = { ...sentQuiz, settings: { ...s, podiumAudio: s.podiumAudio?.mediaId ? s.podiumAudio : null, musicAudio: s.musicAudio?.mediaId ? s.musicAudio : null } };
 		const sentQuestions = $state.snapshot(questions);
-		const sentPayload = sentQuestions.map(toPayload);
-		const res = await fetch(`/panel/api/quizzes/${data.quiz.id}`, {
-			method: 'PUT',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ ...body, questions: sentPayload, ...(force ? {} : { expectedVersion: version }) })
-		});
+		const json = JSON.stringify({ ...body, questions: sentQuestions.map(toPayload), ...(force ? {} : { expectedVersion: version }) });
+		return { sentQuiz, sentQuestions, json };
+	}
+
+	/** Jeden PUT. Zwraca komunikat konfliktu (409), gdy ktoś inny zapisał quiz w międzyczasie. */
+	async function putOnce(force: boolean): Promise<string | null> {
+		const { sentQuiz, sentQuestions, json } = buildSave(force);
+		const res = await fetch(apiUrl, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: json });
 		const out = await res.json().catch(() => ({}));
 		if (res.status === 409 && out.conflict) return out.error ?? E.saveFailed;
 		if (!res.ok) throw new Error(out.error ?? out.message ?? E.saveFailed);
@@ -122,26 +96,308 @@
 		return null;
 	}
 
-	async function save() {
-		if (ro || saving) return;
+	function save(): Promise<void> {
+		if (ro) return Promise.resolve();
+		if (inflight) return inflight;
+		inflight = doSave().finally(() => (inflight = null));
+		return inflight;
+	}
+
+	async function doSave() {
 		// Blokada trwa przez CAŁY zapis – także podczas pytania o konflikt i zapisu wymuszonego, żeby drugi
-		// zapis (przycisk, Ctrl+S) nie wszedł pomiędzy i nie został potem nadpisany starszą migawką.
+		// zapis (autozapis, przycisk, Ctrl+S) nie wszedł pomiędzy i nie został potem nadpisany starszą migawką.
 		saving = true;
 		saveError = '';
 		try {
 			const conflict = await putOnce(false);
-			if (conflict) {
-				// Ktoś zapisał quiz w międzyczasie: zmiany w edytorze zostają; nadpisanie tylko po potwierdzeniu.
-				if (await ask({ message: E.saveConflictAsk, confirmLabel: E.save, danger: true })) {
-					const again = await putOnce(true);
-					if (again) saveError = again;
-				} else saveError = conflict;
+			if (!conflict) {
+				conflictPaused = false;
+				return;
 			}
+			conflictPaused = true;
+			const c = await choose({
+				title: E.conflictTitle,
+				message: E.conflictText,
+				actions: [
+					{ id: 'mine', label: E.conflictMine, kind: 'primary', icon: 'save' },
+					{ id: 'theirs', label: E.conflictTheirs, kind: 'danger' },
+					{ id: 'later', label: E.conflictLater, kind: 'secondary' }
+				]
+			});
+			if (c === 'mine') {
+				const again = await putOnce(true);
+				if (again) saveError = again;
+				else conflictPaused = false;
+			} else if (c === 'theirs') {
+				reloadDiscarding();
+			} else saveError = conflict;
 		} catch (e) {
-			saveError = (e as Error).message;
+			// Brak sieci (fetch rzuca TypeError) – zmiany są w kopii na urządzeniu, ponowimy za chwilę.
+			saveError = e instanceof TypeError ? E.autosaveOffline : (e as Error).message;
 		} finally {
 			saving = false;
 		}
+	}
+
+	function reloadDiscarding() {
+		discarding = true;
+		clearDraft();
+		location.reload();
+	}
+
+	// Autozapis po każdej zmianie (po błędzie – ponowienie rzadziej).
+	$effect(() => {
+		void snapshot;
+		if (ro || !ready || !dirty || saving || conflictPaused) return;
+		const timer = setTimeout(() => void save(), saveError ? RETRY_MS : AUTOSAVE_MS);
+		return () => clearTimeout(timer);
+	});
+
+	// ── Kopia na urządzeniu ──────────────────────────────────────────────────
+	type Draft = { base: number; at: number; quiz: typeof quiz; questions: EditorQuestion[]; media: typeof media };
+	function writeDraft() {
+		if (ro || discarding) return;
+		try {
+			localStorage.setItem(draftKey, JSON.stringify({ base: version, at: Date.now(), quiz: $state.snapshot(quiz), questions: $state.snapshot(questions), media: $state.snapshot(media) }));
+		} catch {
+			/* tryb prywatny / brak miejsca */
+		}
+	}
+	function clearDraft() {
+		try {
+			localStorage.removeItem(draftKey);
+		} catch {
+			/* nic */
+		}
+	}
+	$effect(() => {
+		void snapshot;
+		if (ro || !ready) return;
+		if (!dirty) {
+			clearDraft();
+			return;
+		}
+		const timer = setTimeout(writeDraft, 400);
+		return () => clearTimeout(timer);
+	});
+
+	/** Porównanie treści bez identyfikatorów pytań (nowe pytania dostają ID dopiero na serwerze). */
+	const contentOf = (qz: unknown, qs: EditorQuestion[]) => JSON.stringify({ quiz: qz, questions: qs.map((q) => ({ ...toPayload(q), id: null })) });
+	const dateLocale = $derived(data.lang === 'en' ? 'en-GB' : data.lang === 'uk' ? 'uk-UA' : 'pl-PL');
+	function whenText(ms: number) {
+		const d = new Date(ms);
+		const days = Math.round((new Date(new Date().toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000);
+		const time = new Intl.DateTimeFormat(dateLocale, { hour: '2-digit', minute: '2-digit' }).format(d);
+		const txt = days === 0 || days === 1
+			? `${new Intl.RelativeTimeFormat(dateLocale, { numeric: 'auto' }).format(-days, 'day')} ${time}`
+			: new Intl.DateTimeFormat(dateLocale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d);
+		return txt.charAt(0).toUpperCase() + txt.slice(1);
+	}
+
+	onMount(() => {
+		void (async () => {
+			let d: Draft | null = null;
+			try {
+				d = JSON.parse(localStorage.getItem(draftKey) ?? 'null');
+			} catch {
+				d = null;
+			}
+			const valid = !!d && typeof d.at === 'number' && !!d.quiz && Array.isArray(d.questions);
+			if (valid && !ro && contentOf(d!.quiz, d!.questions) !== contentOf($state.snapshot(quiz), $state.snapshot(questions))) {
+				const c = await choose({
+					title: E.draftTitle,
+					message: d!.base === version ? E.draftText(whenText(d!.at)) : E.draftTextNewer(whenText(d!.at)),
+					actions: [
+						{ id: 'restore', label: E.draftRestore, kind: 'primary', icon: 'history' },
+						{ id: 'discard', label: E.draftDiscard, kind: 'secondary' }
+					]
+				});
+				if (c === 'restore') {
+					quiz = d!.quiz;
+					questions = d!.questions.map((q) => ({ ...q, key: q.key || newKey() }));
+					media = { ...media, ...(d!.media ?? {}) };
+					selected = 0;
+				}
+			}
+			// Kopia zgodna z serwerem (np. zapis „w tle” przy zamykaniu karty się udał) – po prostu znika.
+			if (!dirty) clearDraft();
+			ready = true;
+		})();
+	});
+
+	// ── Wyjście ze strony ────────────────────────────────────────────────────
+	// W aplikacji: najpierw zapis (zwykle trwa chwilę) i przejście bez pytań; okno z wyborem tylko, gdy
+	// zapis się nie udał. Wstecz/Dalej powtarzamy przez history.go (bez nowego wpisu w historii).
+	let leaving = false;
+	beforeNavigate((nav) => {
+		const { cancel, type, to } = nav;
+		if (leaving || discarding || type === 'leave' || !to) return;
+		if (!dirty && !inflight) return;
+		cancel();
+		void leaveTo(to.url, type === 'popstate' ? (nav.delta ?? 0) : 0);
+	});
+	function go(url: URL, delta: number) {
+		leaving = true;
+		if (delta) history.go(delta);
+		else if (url.origin !== location.origin) location.href = url.href;
+		else goto(url).finally(() => (leaving = false));
+	}
+	async function leaveTo(url: URL, delta: number) {
+		if (inflight) await inflight;
+		if (dirty && !conflictPaused) await save();
+		if (!dirty && !saveError) return go(url, delta);
+		const c = await choose({
+			title: E.leaveTitle,
+			message: saveError ? `${E.leaveText}\n\n${saveError}` : E.leaveText,
+			actions: [
+				{ id: 'save', label: E.saveAndLeave, kind: 'primary', icon: 'save' },
+				{ id: 'discard', label: E.leaveDiscard, kind: 'danger' },
+				{ id: 'stay', label: E.leaveStay, kind: 'secondary' }
+			]
+		});
+		if (c === 'save') {
+			await save();
+			if (saveError || dirty) return;
+		} else if (c === 'discard') {
+			clearDraft();
+			discarding = true;
+		} else return;
+		go(url, delta);
+	}
+
+	// Zamknięcie/odświeżenie karty: kopia na urządzeniu od razu i zapis „w tle” (keepalive). Pytanie
+	// przeglądarki tylko wtedy, gdy zapis i tak by się nie udał (błąd, konflikt) albo właśnie trwa.
+	function flushKeepalive() {
+		if (ro || discarding || !dirty || conflictPaused || inflight || sentKeepalive) return;
+		const { json } = buildSave(false);
+		if (json.length > 60_000) return; // limit keepalive – zostaje kopia na urządzeniu
+		sentKeepalive = true;
+		fetch(apiUrl, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: json, keepalive: true }).catch(() => {});
+	}
+	$effect(() => {
+		const beforeUnload = (e: BeforeUnloadEvent) => {
+			if (discarding || !dirty) return;
+			writeDraft();
+			if (saveError || conflictPaused || inflight) e.preventDefault();
+			else flushKeepalive();
+		};
+		const pageHide = () => {
+			if (dirty) {
+				writeDraft();
+				flushKeepalive();
+			}
+			leavePresence();
+		};
+		// Powrót z pamięci podręcznej przeglądarki po zapisie „w tle”: nasza wersja jest nieaktualna.
+		const pageShow = (e: PageTransitionEvent) => {
+			if (e.persisted && sentKeepalive) location.reload();
+		};
+		// Przełączenie karty/aplikacji (telefon): zwykły zapis od razu, zamiast czekać na autozapis.
+		const visibility = () => {
+			if (document.visibilityState === 'hidden') {
+				if (dirty && ready && !conflictPaused) {
+					writeDraft();
+					void save();
+				}
+			} else void ping();
+		};
+		addEventListener('beforeunload', beforeUnload);
+		addEventListener('pagehide', pageHide);
+		addEventListener('pageshow', pageShow);
+		document.addEventListener('visibilitychange', visibility);
+		return () => {
+			removeEventListener('beforeunload', beforeUnload);
+			removeEventListener('pagehide', pageHide);
+			removeEventListener('pageshow', pageShow);
+			document.removeEventListener('visibilitychange', visibility);
+		};
+	});
+
+	function onKey(e: KeyboardEvent) {
+		if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+			e.preventDefault();
+			save();
+		}
+	}
+
+	// ── Kto jeszcze edytuje ──────────────────────────────────────────────────
+	const PING_MS = 15_000;
+	const tabId = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+	let others = $state<{ name: string; me: boolean; canEdit: boolean }[]>([]);
+	let newer = $state<{ name: string; version: number } | null>(null);
+	async function ping() {
+		if (document.visibilityState !== 'visible') return;
+		try {
+			const res = await fetch(`${apiUrl}/presence`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tab: tabId }) });
+			if (!res.ok) return;
+			const out = await res.json();
+			others = out.others ?? [];
+			newer = out.lastSave && !out.lastSave.mine && out.lastSave.version > version ? out.lastSave : null;
+		} catch {
+			/* bez sieci – spróbujemy przy następnym sygnale */
+		}
+	}
+	function leavePresence() {
+		fetch(`${apiUrl}/presence`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tab: tabId }), keepalive: true }).catch(() => {});
+	}
+	onMount(() => {
+		void ping();
+		const timer = setInterval(() => void ping(), PING_MS);
+		return () => {
+			clearInterval(timer);
+			leavePresence();
+		};
+	});
+	const uniq = (xs: string[]) => [...new Set(xs)].join(', ');
+	const editingNames = $derived(uniq(others.filter((o) => !o.me && o.canEdit).map((o) => o.name)));
+	const viewingNames = $derived(uniq(others.filter((o) => !o.me && !o.canEdit).map((o) => o.name)));
+	const otherTab = $derived(others.some((o) => o.me));
+
+	// ── Historia wersji ──────────────────────────────────────────────────────
+	let historyDlg: ReturnType<typeof HistoryDialog> | undefined = $state();
+	async function openHistory() {
+		if (inflight) await inflight;
+		if (dirty && !conflictPaused) await save();
+		historyDlg?.open();
+	}
+	async function restore(r: Revision, when: string) {
+		if (!(await ask({ message: E.historyRestoreAsk(when), confirmLabel: E.historyRestore, icon: 'history' }))) return;
+		if (inflight) await inflight;
+		const res = await fetch(`${apiUrl}/revisions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: r.id }) }).catch(() => null);
+		const out = res ? await res.json().catch(() => ({})) : {};
+		if (!res?.ok) {
+			historyDlg?.close();
+			saveError = out.error ?? E.saveFailed;
+			return;
+		}
+		// Przywrócona wersja jest już zapisana – wczytujemy ją od nowa (bez pytań o niezapisane zmiany).
+		reloadDiscarding();
+	}
+
+	// ── Uruchom grę ──────────────────────────────────────────────────────────
+	// Najpierw zapis, potem sprawdzenie kompletności (szkice są dozwolone tylko w edytorze).
+	async function startGame(e: MouseEvent) {
+		e.preventDefault();
+		if (inflight) await inflight;
+		if (dirty) await save();
+		if (dirty || saveError) return;
+		const bad = questions.findIndex((q) => problems(q).length > 0);
+		if (bad >= 0) {
+			const c = await choose({
+				title: E.notReadyTitle,
+				message: E.notReadyText(bad + 1, problemText(questions[bad])),
+				actions: [
+					{ id: 'show', label: E.showQuestion(bad + 1), kind: 'primary' },
+					{ id: 'cancel', label: t.common.cancel, kind: 'secondary' }
+				]
+			});
+			if (c === 'show') {
+				selected = bad;
+				listOpen = false;
+			}
+			return;
+		}
+		goto(`/panel/quizzes/${quizId}/host`);
 	}
 
 	const PODIUM_OPTIONS: PodiumSound[] = ['fanfare', 'triumph', 'drumroll', 'custom', 'none'];
@@ -293,6 +549,7 @@
 </script>
 
 <svelte:window onkeydown={onKey} />
+<HistoryDialog bind:this={historyDlg} {quizId} lang={data.lang} onrestore={restore} />
 <svelte:head><title>{quiz.title} · {E.title} · Proem Quiz</title></svelte:head>
 
 
@@ -309,6 +566,7 @@
 			<button type="button" onclick={() => (showSettings = !showSettings)}><Icon name="settings" weight={2} />{E.settings}</button>
 			{#if data.canShare}<a href="/panel/quizzes/{data.quiz.id}/share"><Icon name="share" weight={2} />{E.share}</a>{/if}
 			<a href="/panel/quizzes/{data.quiz.id}/reports"><Icon name="chart" weight={2} />{E.reports}</a>
+			{#if !ro}<button type="button" onclick={openHistory}><Icon name="history" weight={2} />{E.historyTitle}</button>{/if}
 		</RowMenu>
 	</div>
 	<div class="bar-actions" class:ro>
@@ -319,6 +577,7 @@
 		<button class="secondary wide" type="button" onclick={() => (showSettings = !showSettings)} aria-expanded={showSettings}><Icon name="settings" weight={2} />{E.settings}</button>
 		{#if data.canShare}<a class="btn secondary wide" href="/panel/quizzes/{data.quiz.id}/share"><Icon name="share" weight={2} />{E.share}</a>{/if}
 		<a class="btn secondary wide" href="/panel/quizzes/{data.quiz.id}/reports"><Icon name="chart" weight={2} />{E.reports}</a>
+		{#if !ro}<button class="secondary wide icon-only" type="button" onclick={openHistory} aria-label={E.historyTitle} title={E.historyTitle}><Icon name="history" weight={2} /></button>{/if}
 		{#if !ro}
 			<button type="button" class="save" class:clean={!dirty && !saving && !saveError} onclick={() => save()} disabled={saving || !dirty}>
 				{#if saving}<Icon name="save" weight={2} />{E.saving}
@@ -326,7 +585,7 @@
 				{:else}<Icon name="check" weight={2.5} />{E.saved}{/if}
 			</button>
 		{/if}
-		<a class="btn start" href="/panel/quizzes/{data.quiz.id}/host" class:disabled={dirty || questions.length === 0} aria-disabled={dirty || questions.length === 0}>
+		<a class="btn start" href="/panel/quizzes/{data.quiz.id}/host" onclick={startGame} class:disabled={questions.length === 0} aria-disabled={questions.length === 0}>
 			<Icon name="play" weight={2} />{E.start}
 		</a>
 	</div>
@@ -334,6 +593,11 @@
 
 <div class="below">
 {#if ro}<p class="notice">{E.readOnly}</p>{/if}
+{#if newer && !dirty && !saving}
+	<p class="presence newer" role="status"><Icon name="history" weight={2} /><span>{E.newerSaved(newer.name)}</span><button type="button" class="secondary" onclick={reloadDiscarding}>{E.loadNewer}</button></p>
+{:else if editingNames || viewingNames || otherTab}
+	<p class="presence" role="status"><Icon name="users" weight={2} /><span>{#if editingNames}{E.othersEditing(editingNames)}{/if} {#if viewingNames}{E.othersViewing(viewingNames)}{/if} {#if otherTab}{E.otherTab}{/if}</span></p>
+{/if}
 
 {#if showSettings}
 	<fieldset class="settings" disabled={ro}>
@@ -790,6 +1054,13 @@
 	.more-narrow { display: none; }
 	.err { color: var(--danger); }
 	.start.disabled { opacity: 0.4; pointer-events: none; }
+	.icon-only { width: 2.75rem; padding: 0; justify-content: center; }
+	/* Kto jeszcze edytuje / nowsza wersja na serwerze. */
+	.presence { display: flex; align-items: center; gap: 0.6rem; margin: 0.75rem 1.25rem 0; padding: 0.6rem 0.9rem; border-radius: var(--radius-s); background: #eef4ff; color: #1b3a7a; font-size: 0.9rem; font-weight: 500; }
+	.presence :global(svg) { flex: none; }
+	.presence span { flex: 1; min-width: 0; }
+	.presence.newer { background: #fff7e3; color: #6b4a00; }
+	.presence button { flex: none; min-height: 2.25rem; padding: 0.3rem 0.9rem; }
 	.below { flex: 1; display: flex; flex-direction: column; }
 	.below > .notice { margin: 1rem 1.25rem; }
 	/* Ustawienia: grupy (karty) z wierszami „opis po lewej, kontrolka po prawej”; na telefonie jedno pod drugim. */
