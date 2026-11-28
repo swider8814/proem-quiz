@@ -468,7 +468,7 @@ export async function saveQuiz(user: User, quizId: string, input: QuizSave): Pro
 			.run();
 		tx.delete(schema.questions).where(eq(schema.questions.quizId, quizId)).run();
 		for (const r of rows) tx.insert(schema.questions).values(r).run();
-		recordRevision(tx, quizId, user.id, updatedAt, null);
+		recordRevision(tx, quizId, user.id, updatedAt, null, input.expectedVersion);
 		return { ok: true as const, questionIds: rows.map((r) => r.id), version: updatedAt.getTime() };
 	});
 }
@@ -544,12 +544,17 @@ function ensureBaselineRevision(tx: Tx, quizId: string) {
 		.run();
 }
 
-/** Zapisuje stan po zapisie: dokleja do ostatniej pozycji tej samej osoby z ostatnich minut albo tworzy nową. */
-function recordRevision(tx: Tx, quizId: string, userId: string, at: Date, restoredFrom: number | null) {
+/**
+ * Zapisuje stan po zapisie: dokleja do ostatniej pozycji tej samej osoby z ostatnich minut albo tworzy nową.
+ * Doklejamy tylko zapis, który wyszedł DOKŁADNIE z wersji tej pozycji (`baseVersion`). Zapis wymuszony po
+ * konflikcie (bez wersji) albo z innej karty tej samej osoby tworzy osobną pozycję – inaczej nadpisałby
+ * w historii zmiany, które okno konfliktu obiecuje zachować (review Codexa).
+ */
+function recordRevision(tx: Tx, quizId: string, userId: string, at: Date, restoredFrom: number | null, baseVersion: number | undefined) {
 	const state = currentState(tx, quizId);
 	if (!state) return;
 	const last = tx.select().from(schema.quizRevisions).where(eq(schema.quizRevisions.quizId, quizId)).orderBy(desc(schema.quizRevisions.updatedAt), desc(sql`${schema.quizRevisions}.rowid`)).limit(1).get();
-	const merge = restoredFrom === null && last && last.userId === userId && last.restoredFrom === null && at.getTime() - last.createdAt.getTime() < REVISION_MERGE_MS;
+	const merge = restoredFrom === null && baseVersion !== undefined && last && last.version === baseVersion && last.userId === userId && last.restoredFrom === null && at.getTime() - last.createdAt.getTime() < REVISION_MERGE_MS;
 	if (merge) {
 		tx.update(schema.quizRevisions).set({ data: state, version: at.getTime(), questionCount: state.questions.length, updatedAt: at }).where(eq(schema.quizRevisions.id, last.id)).run();
 		return;
@@ -627,7 +632,7 @@ export function restoreRevision(user: User, quizId: string, revisionId: string):
 				.values({ id: newId('qst'), quizId, position, type: q.type as QuestionData['type'], prompt: q.prompt, promptTranslation: q.promptTranslation, imageMediaId: keep(q.imageMediaId), timeLimit: q.timeLimit, pointsMultiplier: q.pointsMultiplier, data })
 				.run();
 		}
-		recordRevision(tx, quizId, user.id, updatedAt, rev.updatedAt.getTime());
+		recordRevision(tx, quizId, user.id, updatedAt, rev.updatedAt.getTime(), undefined);
 		return { ok: true as const, version: updatedAt.getTime() };
 	});
 }

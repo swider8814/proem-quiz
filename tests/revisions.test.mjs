@@ -46,12 +46,13 @@ try {
 	// Audio: plik jest, ale fragment za krótki → zapis bez wycinania; start gry pokazuje brak.
 	const mp3 = JSON.parse((await upload(author, makeMp3(6), 'melodia.mp3')).text);
 	const shortClip = { ...audioDraft, data: { ...audioDraft.data, answers: ['A', 'B'], correct: [0], audioMediaId: mp3.id, startMs: 0, endMs: 500 } };
-	const s2 = await put(author, body('Historia', [tf('Pierwsze'), shortClip]));
+	// Kolejne zapisy jak z edytora: z wersją, od której wyszły (łączą się w jedną pozycję historii).
+	const s2 = await put(author, body('Historia', [tf('Pierwsze'), shortClip], s1.out.version));
 	ok(s2.status === 200, 'szkic: fragment audio poza zakresem zapisany bez wycinania');
 	const start2 = await author.req(`/panel/quizzes/${id}/host?/start`, { method: 'POST', form: {} });
 	ok(start2.status === 400 && /pytanie 2/.test(start2.text), 'start gry: pytanie audio bez fragmentu zatrzymuje start');
 	const okClip = { ...shortClip, data: { ...shortClip.data, endMs: 4000 } };
-	const s3 = await put(author, body('Historia', [tf('Pierwsze'), okClip]));
+	const s3 = await put(author, body('Historia', [tf('Pierwsze'), okClip], s2.out.version));
 	const start3 = await author.req(`/panel/quizzes/${id}/host?/start`, { method: 'POST', form: {} });
 	ok(s3.status === 200 && start3.status === 200 && /"pin"|pin/.test(start3.text), 'kompletny quiz: gra startuje');
 
@@ -102,6 +103,20 @@ try {
 	await author.req(`/panel/api/quizzes/${id3}`, { method: 'PUT', body: body('Nowy tytuł', [tf('Nowe pytanie')]), headers: json });
 	const list3 = JSON.parse((await author.req(`/panel/api/quizzes/${id3}/revisions`, { headers: json })).text).revisions;
 	ok(list3.length === 2 && list3[1].title === 'Stary tytuł' && list3[1].questionCount === 0 && list3[0].title === 'Nowy tytuł', `wersja sprzed historii: stary tytuł i stare pytania (${list3.map((r) => r.title).join(' / ')})`);
+
+	// Ta sama osoba w dwóch kartach: zapis wymuszony po konflikcie nie dokleja się do pozycji pierwszej karty (review Codexa).
+	{
+		const c4 = await author.req('/panel?/create', { method: 'POST', form: { title: 'Dwie karty' } });
+		const id4 = c4.loc.split('/').pop();
+		const put4 = (b) => author.req(`/panel/api/quizzes/${id4}`, { method: 'PUT', body: b, headers: json }).then((r) => ({ status: r.status, out: JSON.parse(r.text) }));
+		const tabA1 = await put4(body('Karta A', [tf('A')]));
+		const tabA2 = await put4(body('Karta A2', [tf('A2')], tabA1.out.version)); // ta sama karta – dokleja
+		const tabB = await put4(body('Karta B', [tf('B')], tabA1.out.version)); // druga karta, stara wersja
+		const forced = await put4(body('Karta B', [tf('B')]));
+		const l4 = JSON.parse((await author.req(`/panel/api/quizzes/${id4}/revisions`, { headers: json })).text).revisions;
+		ok(tabA2.status === 200 && tabB.status === 409 && forced.status === 200, 'dwie karty: konflikt i zapis wymuszony');
+		ok(l4.map((r) => r.title).join(' / ') === 'Karta B / Karta A2 / Dwie karty', `dwie karty: wymuszony zapis to osobna pozycja, zmiany karty A zostają w historii (${l4.map((r) => r.title).join(' / ')})`);
+	}
 
 	// ── Uprawnienia ──
 	ok((await revs(stranger)) === 403, 'obcy nie widzi historii');
