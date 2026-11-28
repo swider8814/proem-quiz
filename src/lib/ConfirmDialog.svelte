@@ -6,6 +6,7 @@
 	 * Style są samodzielne (bez zmiennych panelu), bo okno pojawia się też na ekranie gry.
 	 */
 	import { page } from '$app/state';
+	import { onNavigate } from '$app/navigation';
 	import Icon from '#lib/Icon.svelte';
 	import { answer, askDefaults, dialogState } from '#lib/dialog.svelte.js';
 	import { panelDict } from '#lib/i18n/panel.js';
@@ -29,6 +30,14 @@
 			const target = el.querySelector<HTMLButtonElement>(danger ? 'button.secondary' : 'button.primary') ?? el.querySelector('button');
 			target?.focus();
 		} else if (!req && el.open) el.close();
+	});
+
+	// Okno jest w głównym layoucie, więc przeżyłoby zmianę strony. Pytanie dotyczy strony, z której wyszło
+	// (np. „Usunąć gracza?”, „Przywrócić kolory?”) – przy przejściu gdzie indziej je anulujemy (review Codexa).
+	// onNavigate, a nie beforeNavigate: wywołuje się tylko dla nawigacji, której nikt nie wstrzymał
+	// (edytor wstrzymuje wyjście i dopiero wtedy pyta), i przed wyrenderowaniem nowej strony.
+	onNavigate(() => {
+		if (dialogState.current) answer(null);
 	});
 
 	// Esc (zdarzenie cancel → close) = brak wyboru.

@@ -117,6 +117,22 @@ async function run(name, device, email) {
 	await p.goto(editorUrl);
 	ok((await prompt.inputValue()) !== 'Zmienione', `${name}: „Wyjdź bez zapisywania” porzuca zmiany`);
 
+	// Okno z pytaniem nie przechodzi na następną stronę: Wstecz przy otwartym „Usunąć pytanie?” (review Codexa)
+	await p.goto(`${srv.base}/panel`);
+	await p.click(`a[href="${new URL(editorUrl).pathname}"]`);
+	await p.waitForURL(editorUrl);
+	if (device.isMobile) await tap('.qnav .grow');
+	await p.locator('.list li').nth(0).locator('.item-menu .trigger').click();
+	await p.click('.pop:not([hidden]) button.danger');
+	await p.waitForSelector('dialog.pq-dialog[open]');
+	await p.evaluate(() => history.back());
+	await p.waitForURL(/\/panel$/);
+	await p.waitForTimeout(300);
+	ok(!(await p.isVisible('dialog.pq-dialog[open]')), `${name}: po przejściu na inną stronę okno z pytaniem znika`);
+	await p.goto(editorUrl);
+	if (device.isMobile) await tap('.qnav .grow');
+	ok((await p.locator('.list li').count()) === 2, `${name}: anulowane okno niczego nie usunęło`);
+
 	// Wstecz z niezapisanymi zmianami: po decyzji przejście w historii, bez nowego wpisu (review Codexa).
 	// Do edytora przez link z listy (nawigacja w aplikacji, nie nowe załadowanie strony).
 	await p.goto(`${srv.base}/panel`);
