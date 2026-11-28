@@ -60,6 +60,36 @@ try {
 	ok((await p.locator('.list .item').count()) === 2 && (await p.locator('.answers input[type="text"]').count()) >= 2, 'niekompletne pytanie zapisane jako szkic, po odświeżeniu są pola odpowiedzi');
 	ok(await p.locator('.answer').nth(0).locator('input[type="checkbox"]').isChecked(), 'szkic: zaznaczenie poprawnej (jeszcze pustej) odpowiedzi zostaje po odświeżeniu');
 
+	// Niedokończone pytanie: pozycje odpowiedzi i elementów zostają na miejscu po odświeżeniu (review Codexa).
+	{
+		const ans = p.locator('.answers input[type="text"]');
+		await ans.nth(0).fill('Pierwsza');
+		await ans.nth(2).fill('Trzecia');
+		await p.locator('.answer').nth(0).locator('input[type="checkbox"]').uncheck();
+		await p.locator('.answer').nth(2).locator('input[type="checkbox"]').check();
+		// 2 odpowiedzi = pytanie już kompletne → zagęszczenie jak dawniej; sprawdzamy wariant niekompletny: jedna odpowiedź.
+		await ans.nth(0).fill('');
+		await p.waitForSelector('button.save.clean', { timeout: 8000 });
+		await p.reload();
+		await p.locator('.list .item').nth(1).click();
+		ok((await p.locator('.answers input[type="text"]').nth(2).inputValue()) === 'Trzecia' && (await p.locator('.answer').nth(2).locator('input[type="checkbox"]').isChecked()),
+			'niedokończone ABCD: odpowiedź C zostaje na pozycji C (z zaznaczeniem)');
+		await p.locator('.add select:visible').first().selectOption('order');
+		await p.locator('.add button:has-text("Dodaj pytanie"):visible').first().click();
+		await prompt.fill('Ułóż');
+		await p.fill('input[aria-label="Element 1"]', 'jeden');
+		await p.fill('input[aria-label="Element 3"]', 'trzy');
+		await p.waitForSelector('button.save.clean', { timeout: 8000 });
+		await p.reload();
+		await p.locator('.list .item').nth(2).click();
+		ok((await p.inputValue('input[aria-label="Element 3"]')) === 'trzy' && (await p.inputValue('input[aria-label="Element 2"]')) === '', 'niedokończona kolejność: luka zostaje na swoim miejscu');
+		// Sprzątamy: usuwamy pytanie „kolejność”, żeby dalsza część testu miała 2 pytania.
+		A.app.once('dialog', (d) => d.accept());
+		await p.locator('.list li').nth(2).locator('.item-menu .trigger').click();
+		await p.click('.pop:not([hidden]) button.danger');
+		await p.waitForSelector('button.save.clean', { timeout: 8000 });
+	}
+
 	// ── Odświeżenie zaraz po zmianie (przed autozapisem): nic nie ginie ──
 	await p.locator('.list .item').nth(0).click();
 	await prompt.fill('Zmiana tuż przed odświeżeniem');
@@ -178,6 +208,27 @@ try {
 	await snap(M.p, 'as-04-telefon-historia');
 	await M.p.keyboard.press('Escape');
 	await snap(M.p, 'as-05-telefon-obecnosc');
+
+	// Kopia ze starszej wersji + w międzyczasie zapis tej samej osoby z innej karty: po przywróceniu kopii
+	// tamten zapis zostaje w historii jako osobna pozycja (review Codexa).
+	{
+		await p.goto(quizUrl);
+		const off = (route) => (route.request().method() === 'PUT' ? route.abort('internetdisconnected') : route.continue());
+		await p.route(/\/panel\/api\/quizzes\/[^/]+$/, off);
+		await prompt.fill('Kopia ze starszej wersji');
+		await p.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith('pq:draft:')), null, { timeout: 8000 });
+		const settings = { defaultTimeLimit: 20, streakBonus: true, nicknameMode: 'random-or-custom', teamMode: false, lateJoin: true, phoneAnswerText: true };
+		const other = await author.req(`/panel/api/quizzes/${quizUrl.split('/').pop()}`, { method: 'PUT', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ title: 'Zapis z innej karty', description: null, themeId: null, locale: 'pl', settings, questions: [{ type: 'truefalse', prompt: 'Inna karta', promptTranslation: null, imageMediaId: null, timeLimit: 20, pointsMultiplier: 1, data: { type: 'truefalse', correct: true } }] }) });
+		ok(other.status === 200, 'zapis z innej karty tej samej osoby');
+		await p.reload();
+		await p.waitForSelector('dialog.pq-dialog[open]');
+		ok(/W międzyczasie ktoś zapisał nowszą wersję/.test(await p.textContent('dialog.pq-dialog')), 'kopia starsza niż wersja na serwerze: ostrzeżenie w oknie');
+		await p.unroute(/\/panel\/api\/quizzes\/[^/]+$/, off);
+		await p.click('dialog.pq-dialog button[data-action="restore"]');
+		await p.waitForSelector('button.save.clean', { timeout: 8000 });
+		const revs = JSON.parse((await author.req(`/panel/api/quizzes/${quizUrl.split('/').pop()}/revisions`, { headers: { accept: 'application/json' } })).text).revisions;
+		ok(revs[0].prompts.includes('Kopia ze starszej wersji') && revs[1].title === 'Zapis z innej karty', `po przywróceniu kopii zastąpiona wersja zostaje w historii (${revs.slice(0, 2).map((r) => r.title).join(' / ')})`);
+	}
 
 	// Wylogowanie z niezapisaną kopią: kopia znika z przeglądarki (wspólny komputer – review Codexa).
 	{

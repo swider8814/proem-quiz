@@ -71,6 +71,9 @@
 	/** Wychodzimy celowo (wczytanie cudzej wersji, przywrócenie z historii) – bez pytań i bez kopii. */
 	let discarding = false;
 	let sentKeepalive = false;
+	/** Przywrócona kopia z urządzenia była starsza niż wersja na serwerze: pierwszy zapis jest wymuszony,
+	 * żeby w historii powstała osobna pozycja (zastępowana wersja zostaje do odzyskania) – review Codexa. */
+	let forceNextSave = false;
 
 	/** Treść żądania zapisu – DOKŁADNIE to, co wysyłamy (zmiany zrobione w trakcie zostają niezapisane). */
 	function buildSave(force: boolean) {
@@ -113,8 +116,9 @@
 		saving = true;
 		saveError = '';
 		try {
-			const conflict = await putOnce(false);
+			const conflict = await putOnce(forceNextSave);
 			if (!conflict) {
+				forceNextSave = false;
 				conflictPaused = false;
 				return;
 			}
@@ -217,6 +221,7 @@
 					]
 				});
 				if (c === 'restore') {
+					forceNextSave = d!.base !== version;
 					quiz = d!.quiz;
 					questions = d!.questions.map((q) => ({ ...q, key: q.key || newKey() }));
 					media = { ...media, ...(d!.media ?? {}) };

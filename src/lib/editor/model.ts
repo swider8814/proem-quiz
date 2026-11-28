@@ -109,7 +109,7 @@ export function problems(q: EditorQuestion): Problem[] {
 	return out;
 }
 
-/** Dane do wysłania: usuwa puste odpowiedzi i przelicza indeksy poprawnych. */
+/** Dane do wysłania: usuwa puste odpowiedzi i przelicza indeksy poprawnych (szkic – zachowuje pozycje). */
 export function toPayload(q: EditorQuestion) {
 	let data: QData = q.data;
 	if (data.type === 'choice' || data.type === 'audio' || data.type === 'poll') {
@@ -118,7 +118,11 @@ export function toPayload(q: EditorQuestion) {
 		// Pusta pozycja zaznaczona jako poprawna zostaje (szkic) – inaczej po odświeżeniu znikałoby zaznaczenie
 		// (review Codexa); start gry i tak zgłosi pustą odpowiedź.
 		const correctNow = data.type === 'poll' ? [] : (data as { correct: number[] }).correct;
-		const keep = data.answers.map((a, i) => ({ a: a.trim(), i, img: imgs?.[i] ?? null, alt: (imgs?.[i] && alts?.[i]?.trim()) || null })).filter((x) => x.a || x.img || correctNow.includes(x.i));
+		const all = data.answers.map((a, i) => ({ a: a.trim(), i, img: imgs?.[i] ?? null, alt: (imgs?.[i] && alts?.[i]?.trim()) || null }));
+		// Niedokończone pytanie (mniej niż 2 odpowiedzi): pozycje zostają na swoich miejscach (A, C wpisane,
+		// B puste → po odświeżeniu nadal A i C) – review Codexa. Gotowe pytanie: puste pozycje usuwamy jak dawniej.
+		const draft = all.filter((x) => x.a || x.img).length < 2;
+		const keep = draft ? all : all.filter((x) => x.a || x.img || correctNow.includes(x.i));
 		// Szkic (autozapis): zostawiamy co najmniej dwa pola odpowiedzi, nawet puste – inaczej po wczytaniu
 		// nie byłoby gdzie ich wpisać. Gotowość do gry sprawdza serwer przy starcie.
 		while (keep.length < 2) keep.push({ a: '', i: -1, img: null, alt: null });
@@ -141,7 +145,9 @@ export function toPayload(q: EditorQuestion) {
 		data = { ...data, accepted: accepted.length ? accepted : [''] };
 	}
 	if (data.type === 'order') {
-		const items = data.items.map((a) => a.trim()).filter(Boolean);
+		const trimmed = data.items.map((a) => a.trim());
+		// Niedokończone (mniej niż 3 elementy): bez zagęszczania – luka zostaje na swoim miejscu (review Codexa).
+		const items = trimmed.filter(Boolean).length < 3 ? trimmed : trimmed.filter(Boolean);
 		while (items.length < 3) items.push('');
 		data = { ...data, items };
 	}
