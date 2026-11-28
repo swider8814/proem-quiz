@@ -13,6 +13,7 @@
 	import { ask, choose } from '#lib/dialog.svelte.js';
 	import HistoryDialog, { type Revision } from '#lib/editor/HistoryDialog.svelte';
 	import { onMount } from 'svelte';
+	import { DRAFT_PREFIX, draftsAllowed } from '#lib/editor/model.js';
 
 	let { data } = $props();
 	const t = $derived(panelDict(data.lang));
@@ -58,7 +59,10 @@
 	// Zapis przyjmuje szkice (niekompletne pytania) – kompletność sprawdzamy przy „Uruchom grę”.
 	const AUTOSAVE_MS = 2000;
 	const RETRY_MS = 10_000;
-	const draftKey = `pq:draft:${quizId}`;
+	// Kopia przypisana do konta: na wspólnym komputerze inna osoba z dostępem do quizu nie dostanie
+	// cudzych niezapisanych zmian (review Codexa). Wylogowanie i tak czyści kopie (DRAFT_PREFIX).
+	// svelte-ignore state_referenced_locally
+	const draftKey = `${DRAFT_PREFIX}${data.user.id}:${quizId}`;
 	let inflight: Promise<void> | null = null;
 	/** Po konflikcie (ktoś inny zapisał) autozapis czeka na decyzję – ręczny „Zapisz” pyta ponownie. */
 	let conflictPaused = $state(false);
@@ -156,7 +160,7 @@
 	// ── Kopia na urządzeniu ──────────────────────────────────────────────────
 	type Draft = { base: number; at: number; quiz: typeof quiz; questions: EditorQuestion[]; media: typeof media };
 	function writeDraft() {
-		if (ro || discarding) return;
+		if (ro || discarding || !draftsAllowed()) return;
 		try {
 			localStorage.setItem(draftKey, JSON.stringify({ base: version, at: Date.now(), quiz: $state.snapshot(quiz), questions: $state.snapshot(questions), media: $state.snapshot(media) }));
 		} catch {

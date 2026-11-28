@@ -27,6 +27,23 @@ export const QTYPES: QType[] = ['choice', 'truefalse', 'audio', 'text', 'order',
 export const ANSWER_COLORS = ['#ff5d8f', '#3d7bff', '#ffc93c', '#2ec27e'];
 
 let counter = 0;
+/** Klucze kopii edytora w localStorage: `${DRAFT_PREFIX}${userId}:${quizId}`. */
+export const DRAFT_PREFIX = 'pq:draft:';
+
+let draftsBlocked = false;
+/** Po wylogowaniu edytor nie zapisuje już kopii (np. przy zamykaniu strony zaraz po „Wyloguj”). */
+export const draftsAllowed = () => !draftsBlocked;
+
+/** Usuwa wszystkie kopie edytora z tej przeglądarki (wylogowanie – wspólny komputer). */
+export function clearAllDrafts() {
+	draftsBlocked = true;
+	try {
+		for (const k of Object.keys(localStorage)) if (k.startsWith(DRAFT_PREFIX)) localStorage.removeItem(k);
+	} catch {
+		/* brak dostępu do localStorage */
+	}
+}
+
 export const newKey = () => `k${Date.now().toString(36)}${(counter++).toString(36)}`;
 
 export function blankData(type: QType): QData {
@@ -98,7 +115,10 @@ export function toPayload(q: EditorQuestion) {
 	if (data.type === 'choice' || data.type === 'audio' || data.type === 'poll') {
 		const imgs = data.type === 'choice' || data.type === 'poll' ? data.images : undefined;
 		const alts = data.type === 'choice' || data.type === 'poll' ? data.alts : undefined;
-		const keep = data.answers.map((a, i) => ({ a: a.trim(), i, img: imgs?.[i] ?? null, alt: (imgs?.[i] && alts?.[i]?.trim()) || null })).filter((x) => x.a || x.img);
+		// Pusta pozycja zaznaczona jako poprawna zostaje (szkic) – inaczej po odświeżeniu znikałoby zaznaczenie
+		// (review Codexa); start gry i tak zgłosi pustą odpowiedź.
+		const correctNow = data.type === 'poll' ? [] : (data as { correct: number[] }).correct;
+		const keep = data.answers.map((a, i) => ({ a: a.trim(), i, img: imgs?.[i] ?? null, alt: (imgs?.[i] && alts?.[i]?.trim()) || null })).filter((x) => x.a || x.img || correctNow.includes(x.i));
 		// Szkic (autozapis): zostawiamy co najmniej dwa pola odpowiedzi, nawet puste – inaczej po wczytaniu
 		// nie byłoby gdzie ich wpisać. Gotowość do gry sprawdza serwer przy starcie.
 		while (keep.length < 2) keep.push({ a: '', i: -1, img: null, alt: null });

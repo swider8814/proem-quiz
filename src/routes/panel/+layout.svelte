@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { initials } from '#lib/initials.js';
+	import { clearAllDrafts } from '#lib/editor/model.js';
 	import '#lib/styles/panel.css';
 	import { page } from '$app/state';
 	import { panelDict } from '#lib/i18n/panel.js';
@@ -70,7 +71,7 @@
 					</span>
 					<span class="acts compact-m">
 						<LangSwitch />
-						<form method="POST" action="/logout"><button class="secondary">{t.nav.logout}</button></form>
+						<form method="POST" action="/logout" onsubmit={clearAllDrafts}><button class="secondary">{t.nav.logout}</button></form>
 					</span>
 				</div>
 			</div>

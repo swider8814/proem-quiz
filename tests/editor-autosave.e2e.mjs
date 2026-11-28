@@ -58,6 +58,7 @@ try {
 	await p.reload();
 	await p.locator('.list .item').nth(1).click();
 	ok((await p.locator('.list .item').count()) === 2 && (await p.locator('.answers input[type="text"]').count()) >= 2, 'niekompletne pytanie zapisane jako szkic, po odświeżeniu są pola odpowiedzi');
+	ok(await p.locator('.answer').nth(0).locator('input[type="checkbox"]').isChecked(), 'szkic: zaznaczenie poprawnej (jeszcze pustej) odpowiedzi zostaje po odświeżeniu');
 
 	// ── Odświeżenie zaraz po zmianie (przed autozapisem): nic nie ginie ──
 	await p.locator('.list .item').nth(0).click();
@@ -89,6 +90,11 @@ try {
 	await p.click('dialog.pq-dialog button[data-action="restore"]');
 	await p.locator('.list .item').nth(0).click();
 	ok((await prompt.inputValue()) === 'Zmiana bez internetu', 'przywrócone zmiany w edytorze');
+	{
+		const keys = await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('pq:draft:')));
+		const quizId = quizUrl.split('/').pop();
+		ok(keys.length === 1 && new RegExp(`^pq:draft:[^:]+:${quizId}$`).test(keys[0]), `kopia przypisana do konta i quizu (${keys.join(',')})`);
+	}
 	await p.waitForSelector('button.save.clean', { timeout: 8000 });
 	await p.reload();
 	ok((await prompt.inputValue()) === 'Zmiana bez internetu' && !(await p.isVisible('dialog.pq-dialog[open]')), 'przywrócone zmiany zapisane na serwerze, kopia usunięta');
@@ -172,6 +178,21 @@ try {
 	await snap(M.p, 'as-04-telefon-historia');
 	await M.p.keyboard.press('Escape');
 	await snap(M.p, 'as-05-telefon-obecnosc');
+
+	// Wylogowanie z niezapisaną kopią: kopia znika z przeglądarki (wspólny komputer – review Codexa).
+	{
+		const off = (route) => (route.request().method() === 'PUT' ? route.abort('internetdisconnected') : route.continue());
+		await p.route(/\/panel\/api\/quizzes\/[^/]+$/, off);
+		await prompt.fill('Kopia przed wylogowaniem');
+		await p.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith('pq:draft:')), null, { timeout: 8000 });
+		await p.goto(`${srv.base}/panel/security`).catch(() => {});
+		if (await p.isVisible('dialog.pq-dialog[open]')) await p.click('dialog.pq-dialog button[data-action="stay"]');
+		await p.evaluate(() => document.querySelector('form[action="/logout"]')?.requestSubmit());
+		await p.waitForURL(/\/login/);
+		const left = await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('pq:draft:')));
+		ok(left.length === 0, `po wylogowaniu brak kopii w przeglądarce (${left.join(',')})`);
+		await p.unroute(/\/panel\/api\/quizzes\/[^/]+$/, off);
+	}
 
 	for (const [n, x] of [['autor', A], ['admin', B], ['telefon', M]]) {
 		ok(x.native.length === 0, `${n}: bez natywnych okien przeglądarki (${x.native.join(',')})`);
