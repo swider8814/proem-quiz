@@ -2,6 +2,7 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { canEdit, quizAccess, quizSaveSchema, saveQuiz } from '#lib/server/quizzes.js';
 import { errText, panelDict } from '#lib/i18n/panel.js';
+import { noteSave } from '#lib/server/presence.js';
 
 export const PUT: RequestHandler = async ({ params, request, locals }) => {
 	const t = panelDict(locals.lang);
@@ -25,5 +26,6 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 		const status = res.error === 'quizConflict' ? 409 : res.error === 'noEditRights' ? 403 : res.error === 'quizNotFound' ? 404 : 400;
 		return json({ error: errText(locals.lang, res.error) + (res.detail ? ` (${res.detail})` : ''), conflict: res.error === 'quizConflict' }, { status });
 	}
+	noteSave(params.id, locals.user!, res.version);
 	return json(res);
 };

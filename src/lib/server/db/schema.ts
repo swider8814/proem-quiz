@@ -276,6 +276,48 @@ export const gameReports = sqliteTable(
 	(t) => [index('game_reports_quiz_idx').on(t.quizId, t.endedAt)]
 );
 
+// ── Historia wersji quizu ───────────────────────────────────────────────
+// Stan quizu PO zapisie (tytuł, ustawienia, pytania). Autozapisy tej samej osoby w ciągu kilku minut
+// łączą się w jedną wersję (aktualizowana jest ostatnia), żeby historia nie puchła od zapisów co parę sekund.
+// Przywrócenie wersji = zwykły zapis jej stanu (powstaje nowa wersja, więc i przywrócenie da się cofnąć).
+
+export type QuizRevisionData = {
+	title: string;
+	description: string | null;
+	themeId: string | null;
+	locale: 'pl' | 'en' | 'uk';
+	settings: QuizSettings;
+	questions: {
+		type: string;
+		prompt: string;
+		promptTranslation: string | null;
+		imageMediaId: string | null;
+		timeLimit: number;
+		pointsMultiplier: number;
+		data: QuestionData;
+	}[];
+};
+
+export const quizRevisions = sqliteTable(
+	'quiz_revisions',
+	{
+		id: text('id').primaryKey(),
+		quizId: text('quiz_id')
+			.notNull()
+			.references(() => quizzes.id, { onDelete: 'cascade' }),
+		userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+		/** Wersja quizu (updatedAt w ms) po ostatnim zapisie, który trafił do tej pozycji historii. */
+		version: integer('version').notNull(),
+		/** Pozycja powstała z przywrócenia starszej wersji (data tamtej wersji w ms). */
+		restoredFrom: integer('restored_from'),
+		questionCount: integer('question_count').notNull(),
+		data: text('data', { mode: 'json' }).$type<QuizRevisionData>().notNull(),
+		createdAt: createdAt(),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull().default(now)
+	},
+	(t) => [index('quiz_revisions_quiz_idx').on(t.quizId, t.updatedAt)]
+);
+
 // ── Foldery quizów ───────────────────────────────────────────────────────
 // Foldery są prywatne dla każdego użytkownika: autor układa po swojemu także quizy, które ktoś mu
 // udostępnił. Quiz jest w co najwyżej jednym folderze danego użytkownika. Usunięcie folderu nie usuwa quizów.

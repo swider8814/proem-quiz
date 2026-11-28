@@ -98,7 +98,7 @@ try {
 
 	ok((await p.locator('.list .item').count()) === 5, '5 pytań na liście');
 	ok(/Niezapisane zmiany/.test(await p.textContent('.status')), 'status: niezapisane zmiany');
-	ok(await p.locator('a.start.disabled').count() === 1, '„Uruchom grę” zablokowane przy niezapisanych zmianach');
+	ok(await p.locator('a.start.disabled').count() === 0, '„Uruchom grę” dostępne przy niezapisanych zmianach (edytor sam zapisze przed startem)');
 
 	// Zmiana kolejności
 	await p.locator('.list .item').nth(4).click();
@@ -138,12 +138,16 @@ try {
 	const checked = await p.locator('.answer input[type="checkbox"]:checked').count();
 	ok(checked === 2, 'dwie poprawne odpowiedzi zachowane');
 
-	// Błąd walidacji jest czytelny
+	// Niekompletne pytanie: zapis szkicu przechodzi, „Uruchom grę” pokazuje, czego brakuje, i prowadzi do pytania
 	await p.locator('.list .item').nth(2).click();
 	await p.fill('input[placeholder^="np. Jaka jest stolica"]', '');
 	await p.click('button.save');
-	await p.waitForSelector('.status .err');
-	ok(/Pytanie 3/.test(await p.textContent('.status .err')), `czytelny błąd zapisu: ${await p.textContent('.status .err')}`);
+	await p.waitForSelector('button.save.clean');
+	ok(true, 'szkic z pustą treścią pytania zapisany');
+	await p.locator('.list .item').nth(0).click();
+	await p.click('a.start');
+	await p.waitForFunction(() => document.querySelector('.item.active .n')?.textContent === '3', null, { timeout: 10000 });
+	ok(/\/panel\/quizzes\/quiz_[^/]+$/.test(p.url()) && (await p.isVisible('.editor .notice')), '„Uruchom grę” z niekompletnym pytaniem: zostajemy w edytorze, pokazane pytanie 3 z brakami');
 
 	// Mobile: panel na telefonie nie rozjeżdża się
 	const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

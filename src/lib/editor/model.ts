@@ -27,6 +27,23 @@ export const QTYPES: QType[] = ['choice', 'truefalse', 'audio', 'text', 'order',
 export const ANSWER_COLORS = ['#ff5d8f', '#3d7bff', '#ffc93c', '#2ec27e'];
 
 let counter = 0;
+/** Klucze kopii edytora w localStorage: `${DRAFT_PREFIX}${userId}:${quizId}`. */
+export const DRAFT_PREFIX = 'pq:draft:';
+
+let draftsBlocked = false;
+/** Po wylogowaniu edytor nie zapisuje już kopii (np. przy zamykaniu strony zaraz po „Wyloguj”). */
+export const draftsAllowed = () => !draftsBlocked;
+
+/** Usuwa wszystkie kopie edytora z tej przeglądarki (wylogowanie – wspólny komputer). */
+export function clearAllDrafts() {
+	draftsBlocked = true;
+	try {
+		for (const k of Object.keys(localStorage)) if (k.startsWith(DRAFT_PREFIX)) localStorage.removeItem(k);
+	} catch {
+		/* brak dostępu do localStorage */
+	}
+}
+
 export const newKey = () => `k${Date.now().toString(36)}${(counter++).toString(36)}`;
 
 export function blankData(type: QType): QData {
@@ -92,13 +109,23 @@ export function problems(q: EditorQuestion): Problem[] {
 	return out;
 }
 
-/** Dane do wysłania: usuwa puste odpowiedzi i przelicza indeksy poprawnych. */
+/** Dane do wysłania: usuwa puste odpowiedzi i przelicza indeksy poprawnych (szkic – zachowuje pozycje). */
 export function toPayload(q: EditorQuestion) {
 	let data: QData = q.data;
 	if (data.type === 'choice' || data.type === 'audio' || data.type === 'poll') {
 		const imgs = data.type === 'choice' || data.type === 'poll' ? data.images : undefined;
 		const alts = data.type === 'choice' || data.type === 'poll' ? data.alts : undefined;
-		const keep = data.answers.map((a, i) => ({ a: a.trim(), i, img: imgs?.[i] ?? null, alt: (imgs?.[i] && alts?.[i]?.trim()) || null })).filter((x) => x.a || x.img);
+		// Pusta pozycja zaznaczona jako poprawna zostaje (szkic) – inaczej po odświeżeniu znikałoby zaznaczenie
+		// (review Codexa); start gry i tak zgłosi pustą odpowiedź.
+		const correctNow = data.type === 'poll' ? [] : (data as { correct: number[] }).correct;
+		const all = data.answers.map((a, i) => ({ a: a.trim(), i, img: imgs?.[i] ?? null, alt: (imgs?.[i] && alts?.[i]?.trim()) || null }));
+		// Niedokończone pytanie (mniej niż 2 odpowiedzi): pozycje zostają na swoich miejscach (A, C wpisane,
+		// B puste → po odświeżeniu nadal A i C) – review Codexa. Gotowe pytanie: puste pozycje usuwamy jak dawniej.
+		const draft = all.filter((x) => x.a || x.img).length < 2;
+		const keep = draft ? all : all.filter((x) => x.a || x.img || correctNow.includes(x.i));
+		// Szkic (autozapis): zostawiamy co najmniej dwa pola odpowiedzi, nawet puste – inaczej po wczytaniu
+		// nie byłoby gdzie ich wpisać. Gotowość do gry sprawdza serwer przy starcie.
+		while (keep.length < 2) keep.push({ a: '', i: -1, img: null, alt: null });
 		if (data.type === 'poll') data = { ...data, answers: keep.map((x) => x.a) };
 		else {
 			const correct = keep.map((x, newIdx) => ((data as { correct: number[] }).correct.includes(x.i) ? newIdx : -1)).filter((i) => i >= 0);
@@ -113,8 +140,17 @@ export function toPayload(q: EditorQuestion) {
 			else delete data.alts;
 		}
 	}
-	if (data.type === 'text') data = { ...data, accepted: data.accepted.map((a) => a.trim()).filter(Boolean) };
-	if (data.type === 'order') data = { ...data, items: data.items.map((a) => a.trim()).filter(Boolean) };
+	if (data.type === 'text') {
+		const accepted = data.accepted.map((a) => a.trim()).filter(Boolean);
+		data = { ...data, accepted: accepted.length ? accepted : [''] };
+	}
+	if (data.type === 'order') {
+		const trimmed = data.items.map((a) => a.trim());
+		// Niedokończone (mniej niż 3 elementy): bez zagęszczania – luka zostaje na swoim miejscu (review Codexa).
+		const items = trimmed.filter(Boolean).length < 3 ? trimmed : trimmed.filter(Boolean);
+		while (items.length < 3) items.push('');
+		data = { ...data, items };
+	}
 	return {
 		id: q.id,
 		type: q.type,
