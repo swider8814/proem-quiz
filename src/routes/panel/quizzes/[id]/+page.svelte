@@ -22,7 +22,20 @@
 	const problemText = (q: EditorQuestion) => problems(q).map((p) => E.problems[p]).join(', ');
 
 	// Stan edytora (kopiowany z danych serwera raz, przy wejściu).
-	let quiz = $state(structuredClone(data.quiz));
+	type Quiz = typeof data.quiz;
+	/** Własny dźwięk bez wybranego pliku: serwer trzyma null, edytor – pusty obiekt (żeby było gdzie wybrać plik).
+	 * Porównujemy i zapisujemy postać z null – pusty wybór nie jest „niezapisaną zmianą” (review Codexa). */
+	const normQuiz = (qz: Quiz): Quiz => {
+		const st = qz.settings;
+		return { ...qz, settings: { ...st, podiumAudio: st.podiumAudio?.mediaId ? st.podiumAudio : null, musicAudio: st.musicAudio?.mediaId ? st.musicAudio : null } };
+	};
+	function withPickers(qz: Quiz): Quiz {
+		const st = qz.settings;
+		if (st.podiumSound === 'custom' && !st.podiumAudio) st.podiumAudio = { mediaId: '', startMs: 0, endMs: 10_000 };
+		if (st.music === 'custom' && !st.musicAudio) st.musicAudio = { mediaId: '', startMs: 0, endMs: 30_000 };
+		return qz;
+	}
+	let quiz = $state(withPickers(structuredClone(data.quiz)));
 	let questions = $state<EditorQuestion[]>(
 		data.questions.map((q) => {
 			const c = structuredClone(q) as unknown as EditorQuestion;
@@ -34,7 +47,7 @@
 	let selected = $state(0);
 	let saving = $state(false);
 	let saveError = $state('');
-	let savedSnapshot = $state(JSON.stringify({ quiz: data.quiz, questions: data.questions.map(toPayload as never) }));
+	let savedSnapshot = $state(JSON.stringify({ quiz: normQuiz(data.quiz), questions: data.questions.map(toPayload as never) }));
 	let showSettings = $state(false);
 	let addType = $state<QType>('choice');
 	// Telefon: lista pytań chowa się pod przyciskiem „Pytanie 2 z 12 · lista”.
@@ -42,7 +55,7 @@
 	const QUICK_TIMES = [10, 20, 30, 60];
 
 	const current = $derived(questions[selected]);
-	const snapshot = $derived(JSON.stringify({ quiz, questions: questions.map(toPayload) }));
+	const snapshot = $derived(JSON.stringify({ quiz: normQuiz(quiz), questions: questions.map(toPayload) }));
 	const dirty = $derived(snapshot !== savedSnapshot);
 	const ro = $derived(!data.canEdit);
 
@@ -77,9 +90,8 @@
 
 	/** Treść żądania zapisu – DOKŁADNIE to, co wysyłamy (zmiany zrobione w trakcie zostają niezapisane). */
 	function buildSave(force: boolean) {
-		const sentQuiz = $state.snapshot(quiz);
-		const s = sentQuiz.settings;
-		const body = { ...sentQuiz, settings: { ...s, podiumAudio: s.podiumAudio?.mediaId ? s.podiumAudio : null, musicAudio: s.musicAudio?.mediaId ? s.musicAudio : null } };
+		const sentQuiz = normQuiz($state.snapshot(quiz));
+		const body = sentQuiz;
 		const sentQuestions = $state.snapshot(questions);
 		const json = JSON.stringify({ ...body, questions: sentQuestions.map(toPayload), ...(force ? {} : { expectedVersion: version }) });
 		return { sentQuiz, sentQuestions, json };
@@ -190,7 +202,7 @@
 	});
 
 	/** Porównanie treści bez identyfikatorów pytań (nowe pytania dostają ID dopiero na serwerze). */
-	const contentOf = (qz: unknown, qs: EditorQuestion[]) => JSON.stringify({ quiz: qz, questions: qs.map((q) => ({ ...toPayload(q), id: null })) });
+	const contentOf = (qz: Quiz, qs: EditorQuestion[]) => JSON.stringify({ quiz: normQuiz(qz), questions: qs.map((q) => ({ ...toPayload(q), id: null })) });
 	const dateLocale = $derived(data.lang === 'en' ? 'en-GB' : data.lang === 'uk' ? 'uk-UA' : 'pl-PL');
 	function whenText(ms: number) {
 		const d = new Date(ms);
@@ -222,7 +234,7 @@
 				});
 				if (c === 'restore') {
 					forceNextSave = d!.base !== version;
-					quiz = d!.quiz;
+					quiz = withPickers(d!.quiz);
 					questions = d!.questions.map((q) => ({ ...q, key: q.key || newKey() }));
 					media = { ...media, ...(d!.media ?? {}) };
 					selected = 0;

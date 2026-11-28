@@ -50,6 +50,17 @@ try {
 	await p.reload();
 	ok((await prompt.inputValue()) === 'Czy śnieg jest biały?' && !(await p.isVisible('dialog.pq-dialog[open]')), 'po odświeżeniu pytanie jest, bez żadnych okien');
 
+	// Własna muzyka bez wybranego pliku: po autozapisie i odświeżeniu nadal można wybrać plik (review Codexa).
+	await p.click('.bar-actions button:has-text("Ustawienia")');
+	await p.selectOption('#s-music', 'custom');
+	await p.waitForSelector('button.save.clean', { timeout: 8000 });
+	await p.reload();
+	await p.click('.bar-actions button:has-text("Ustawienia")');
+	ok((await p.inputValue('#s-music')) === 'custom' && (await p.isVisible('.podium-clip')) && (await p.isVisible('button.save.clean')), 'własna muzyka bez pliku: po odświeżeniu jest wybór pliku, bez „niezapisanych zmian”');
+	await p.selectOption('#s-music', 'none');
+	await p.click('.bar-actions button:has-text("Ustawienia")');
+	await p.waitForSelector('button.save.clean', { timeout: 8000 });
+
 	// Niekompletne pytanie też się zapisuje (szkic) – nic nie przepada.
 	await p.locator('.add select:visible').first().selectOption('choice');
 	await p.locator('.add button:has-text("Dodaj pytanie"):visible').first().click();
