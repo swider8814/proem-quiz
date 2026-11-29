@@ -85,22 +85,25 @@
 	p { margin: 0 0 1.2rem; color: #5b6072; white-space: pre-line; overflow-wrap: anywhere; }
 	p.lead { color: #1b1f3b; font-size: 1.02rem; font-weight: 500; }
 	.actions { display: flex; flex-direction: column; gap: 0.5rem; }
-	button {
+	/* Selektory z .pq-dialog: globalne panel.css (button.danger:hover, filter na hover) są mocniejsze
+	   od samych klas i na ekranie prowadzącego dawały biały napis na jasnym tle. */
+	.pq-dialog button {
 		box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; width: 100%; min-height: 2.75rem;
 		padding: 0.55rem 1rem; border: 1px solid transparent; border-radius: 0.625rem; font: inherit; font-weight: 600; cursor: pointer;
 		transition: background-color 140ms, border-color 140ms;
 	}
-	button:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(27, 79, 184, 0.35); }
-	.primary { background: #1b1f3b; border-color: #1b1f3b; color: #fff; }
-	.primary:hover { background: #2b3160; }
-	.danger { background: #a3102a; border-color: #a3102a; color: #fff; }
-	.danger:hover { background: #8a0d23; border-color: #8a0d23; }
-	.secondary { background: #fff; color: #1b1f3b; border-color: #d5d8e2; }
-	.secondary:hover { background: #f4f5f8; }
+	.pq-dialog button:hover:not(:disabled) { filter: none; }
+	.pq-dialog button:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(27, 79, 184, 0.35); }
+	.pq-dialog .primary { background: #1b1f3b; border-color: #1b1f3b; color: #fff; }
+	.pq-dialog .primary:hover:not(:disabled) { background: #2b3160; }
+	.pq-dialog .danger { background: #a3102a; border-color: #a3102a; color: #fff; }
+	.pq-dialog .danger:hover:not(:disabled) { background: #8a0d23; border-color: #8a0d23; }
+	.pq-dialog .secondary { background: #fff; color: #1b1f3b; border-color: #d5d8e2; }
+	.pq-dialog .secondary:hover:not(:disabled) { background: #f4f5f8; }
 	/* Szerszy ekran i dwa przyciski: obok siebie, potwierdzenie po prawej (jak w systemowych oknach). */
 	@media (min-width: 560px) {
 		.actions:has(> :nth-child(2):last-child) { flex-direction: row-reverse; }
 		.actions:has(> :nth-child(2):last-child) button { width: auto; flex: 1; }
 	}
-	@media (max-width: 720px), (pointer: coarse) { button { min-height: 44px; } }
+	@media (max-width: 720px), (pointer: coarse) { .pq-dialog button { min-height: 44px; } }
 </style>

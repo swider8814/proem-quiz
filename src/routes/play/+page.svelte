@@ -616,6 +616,9 @@
 	/* Wybór języka: mała pigułka w prawym górnym rogu kolumny (w przepływie strony – nie zasłania tytułu). */
 	.langrow { display: flex; justify-content: flex-end; }
 	.langpick { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; min-height: 44px; border-radius: 999px; background: var(--surface); color: var(--text); border: 2px solid rgba(0, 0, 0, 0.12); font-weight: 800; font-size: 0.95rem; }
+	/* Styl „kolorowy” ma biały --text (na ciemne tło), a pigułka jest biała – kolor jak w .g-box,
+	   inaczej napis i ikony znikają (biały na białym). */
+	:global(.game[data-style='vivid']) .langpick { color: #1d1236; }
 	.langpick select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit; padding: 0; margin: 0; min-height: 40px; cursor: pointer; }
 	.langpick select:focus-visible { outline: none; }
 	.langpick:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }

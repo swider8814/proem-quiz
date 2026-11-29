@@ -238,11 +238,11 @@
 	}
 
 	async function kickPlayer(p: { id: string; nick: string }) {
-		if (await askDialog({ message: PH.kickConfirm(p.nick), confirmLabel: L.removePlayer, danger: true })) cmd('host:kick', { playerId: p.id });
+		if (await askDialog({ message: PH.kickConfirm(p.nick), confirmLabel: PH.kickBtn, danger: true })) cmd('host:kick', { playerId: p.id });
 	}
 
 	async function endGame() {
-		if (await askDialog({ message: PH.endConfirm, confirmLabel: L.endGame })) cmd('host:end');
+		if (await askDialog({ message: PH.endConfirm, confirmLabel: PH.endGameBtn })) cmd('host:end');
 	}
 
 	// ── Okno dla widzów ────────────────────────────────────────────────
@@ -408,7 +408,7 @@
 	}
 
 	async function closeGame() {
-		if (!(await askDialog({ message: PH.closeConfirm, confirmLabel: L.endGame, danger: true }))) return;
+		if (!(await askDialog({ message: PH.closeConfirm, confirmLabel: PH.closeGameBtn, danger: true }))) return;
 		await cmd('host:close');
 		post({ t: 'closed' });
 		onClosed();

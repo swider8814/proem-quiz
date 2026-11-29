@@ -35,6 +35,20 @@ try {
 	const ph = waitForHydration(await pctx.newPage());
 	await ph.goto(`${srv.base}/play`);
 	ok(await ph.isVisible('text=Wpisz PIN gry'), 'ekran PIN domyślnie po polsku');
+	// Styl „kolorowy” (biały tekst motywu, biała pigułka) – napis musi być ciemny, nie biały na białym.
+	const vividColors = await ph.evaluate(() => {
+		const g = document.querySelector('.game');
+		const old = [g.dataset.style, g.getAttribute('style')];
+		g.dataset.style = 'vivid';
+		g.style.setProperty('--text', '#ffffff');
+		g.style.setProperty('--surface', '#ffffff');
+		const l = getComputedStyle(document.querySelector('.langpick'));
+		const r = [l.color, l.backgroundColor];
+		g.dataset.style = old[0];
+		g.setAttribute('style', old[1] ?? '');
+		return r;
+	});
+	ok(vividColors[0] !== vividColors[1], `wybór języka czytelny w stylu kolorowym (${vividColors.join(' na ')})`);
 	await ph.selectOption('.langpick select', 'uk');
 	ok(await ph.isVisible('text=Введіть PIN гри'), 'po wyborze ukraińskiego ekran PIN po ukraińsku');
 	await ph.fill('#pin', g1.pin);
