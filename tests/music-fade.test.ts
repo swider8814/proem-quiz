@@ -1,6 +1,6 @@
 // Wyciszanie muzyki liczone z upływu czasu, także gdy karta w tle wywołuje setInterval rzadko.
 //   npx tsx tests/music-fade.test.ts
-import { Music } from '../src/lib/game/sounds.ts';
+import { Music, podiumStartIn } from '../src/lib/game/sounds.ts';
 
 let failed = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✔' : '✘'} ${m}`); if (!c) failed++; };
@@ -43,5 +43,7 @@ ok(a.paused, 'resume() po ręcznym wyciszeniu nie wznawia muzyki (review Codexa)
 const b = fakeAudio(); b.paused = true; const m2 = withAudio(b);
 m2.resume();
 ok(!b.paused, 'resume() wznawia muzykę wstrzymaną przez przeglądarkę do pierwszego kliknięcia');
+
+ok(podiumStartIn('drumroll', 4100) === 0 && podiumStartIn('fanfare', 4100) === 4100 && podiumStartIn('none', 4100) === Infinity, 'werble od razu (muzyka stop), fanfara z 1. miejscem (muzyka zdąży się wyciszyć)');
 
 process.exit(failed ? 1 : 0);

@@ -10,6 +10,9 @@ const podiumFile = (kind: PodiumSound) => `/sounds/podium-${kind}.mp3`;
  * Gra dźwięk podium. firstAt – chwila pokazania zwycięzcy (ms od teraz).
  * Werble zaczynają od razu (narastają do zwycięzcy), fanfary i własny plik – w chwili zwycięzcy.
  */
+/** Po ilu ms od pokazania podium zaczyna się jego dźwięk (werble od razu, fanfara z 1. miejscem). */
+export const podiumStartIn = (kind: PodiumSound, firstAt: number) => (kind === 'none' ? Infinity : kind === 'drumroll' ? 0 : firstAt);
+
 export function playPodium(kind: PodiumSound, opts: { firstAt: number; url?: string | null }): () => void {
 	if (kind === 'none') return () => {};
 	const url = kind === 'custom' ? opts.url : podiumFile(kind);
@@ -17,7 +20,7 @@ export function playPodium(kind: PodiumSound, opts: { firstAt: number; url?: str
 	const a = new Audio(url);
 	a.preload = 'auto';
 	a.volume = 0.9;
-	const startIn = kind === 'drumroll' ? 0 : opts.firstAt;
+	const startIn = podiumStartIn(kind, opts.firstAt);
 	const timer = setTimeout(() => a.play().catch(() => {}), startIn);
 	return () => {
 		clearTimeout(timer);

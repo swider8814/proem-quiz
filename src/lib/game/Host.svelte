@@ -16,7 +16,7 @@
 	import { flip } from 'svelte/animate';
 	import { fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
-	import { Music, playPodium, type MusicKind, type PodiumSound } from './sounds.js';
+	import { Music, playPodium, podiumStartIn, type MusicKind, type PodiumSound } from './sounds.js';
 	import { ask, canFullscreen, gameSocket, keepAwake, remaining, toggleFullscreen } from './client.js';
 	import { t } from './i18n.js';
 	import { logoFor, shapeColor, themeVars, type GameTheme } from './theme.js';
@@ -221,7 +221,12 @@
 		// Muzyka gra w pętli przez cały quiz; milknie na pytaniu z muzyką (wraca po nim) i na podium.
 		const audioQuestion = !!hs?.question?.audio && (st === 'intro' || st === 'question' || st === 'reveal');
 		// Na podium i przyciskiem „Wycisz muzykę” – łagodne wyciszenie (po „Włącz” muzyka gra dalej od tego miejsca).
-		if (st === 'ended') music.fadeOut();
+		// Wyciszenie kończy się przed dźwiękiem podium; werble zaczynają od razu – wtedy stop (review Codexa).
+		if (st === 'ended') {
+			const startIn = podiumStartIn(set?.podiumSound ?? 'fanfare', PODIUM_DELAY[0]);
+			if (startIn <= 0) music.stop();
+			else music.fadeOut(Math.min(1500, startIn));
+		}
 		else if (musicOff) music.pause(1000);
 		else if (!set || set.music === 'none') music.stop();
 		else if (audioQuestion) music.pause();
