@@ -12,11 +12,11 @@ try {
 	await hctx.addCookies([{ name: 'pq_session', value: admin.jar.pq_session, url: srv.base }]);
 
 	/** Quiz po polsku; zwraca PIN uruchomionej gry. */
-	async function game(title, playerLanguage, themeId = 'theme_proem') {
+	async function game(title, playerLanguage, themeId = 'theme_proem', locale = 'pl') {
 		const c = await admin.req('/panel?/create', { method: 'POST', form: { title } });
 		const id = c.loc.split('/').pop();
 		const quiz = {
-			title, description: null, themeId, locale: 'pl',
+			title, description: null, themeId, locale,
 			settings: { defaultTimeLimit: 20, streakBonus: true, nicknameMode: 'random-or-custom', teamMode: false, lateJoin: true, phoneAnswerText: true, playerLanguage },
 			questions: [{ type: 'truefalse', prompt: 'Prawda?', promptTranslation: null, imageMediaId: null, timeLimit: 20, pointsMultiplier: 1, data: { type: 'truefalse', correct: true, thumbs: false } }]
 		};
@@ -69,6 +69,16 @@ try {
 	await ph3.waitForSelector('text=albo wpisz własny');
 	const vivid = await ph3.$eval('.langpick', (l) => { const c = getComputedStyle(l); return [c.color, c.backgroundColor]; });
 	ok(vivid[0] !== vivid[1], `wybór języka czytelny w stylu kolorowym (${vivid.join(' na ')})`);
+	// ── Quiz po angielsku, panel po polsku: przyciski i okna prowadzącego w języku quizu, bez mieszania ──
+	const g4 = await game('English lesson', true, 'theme_proem', 'en');
+	await g4.host.waitForSelector('text=Open audience screen');
+	ok(await g4.host.isVisible('text=Sound test') && !(await g4.host.isVisible('text=Otwórz ekran dla widzów')) && !(await g4.host.isVisible('text=Wycisz muzykę')),
+		'quiz po angielsku: przyciski prowadzącego po angielsku (panel po polsku)');
+	await g4.host.click('button:has-text("End game")');
+	await g4.host.waitForSelector('dialog.pq-dialog[open]');
+	const dlg = await g4.host.textContent('dialog.pq-dialog');
+	ok(/End the game now/.test(dlg) && /Cancel/.test(dlg) && !/Anuluj|Zakończ/.test(dlg), `okno prowadzącego po angielsku (${dlg.replace(/\s+/g, ' ').trim()})`);
+	await g4.host.click('dialog.pq-dialog button.secondary');
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);
 } finally {
