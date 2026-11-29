@@ -220,9 +220,10 @@
 		const st = hs?.state;
 		// Muzyka gra w pętli przez cały quiz; milknie na pytaniu z muzyką (wraca po nim) i na podium.
 		const audioQuestion = !!hs?.question?.audio && (st === 'intro' || st === 'question' || st === 'reveal');
-		// Na podium wyciszamy łagodnie (fanfara i tak zaczyna się z opóźnieniem), przycisk „Wycisz” – od razu.
-		if (st === 'ended' && !musicOff) music.fadeOut();
-		else if (musicOff || !set || set.music === 'none' || st === 'ended') music.stop();
+		// Na podium i przyciskiem „Wycisz muzykę” – łagodne wyciszenie (po „Włącz” muzyka gra dalej od tego miejsca).
+		if (st === 'ended') music.fadeOut();
+		else if (musicOff) music.pause(1000);
+		else if (!set || set.music === 'none') music.stop();
 		else if (audioQuestion) music.pause();
 		else music.play(set.music ?? 'background', set.musicUrl, st === 'lobby' || st === 'leaderboard' ? 1 : 0.6);
 	}

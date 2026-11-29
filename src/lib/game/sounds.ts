@@ -38,6 +38,7 @@ export class Music {
 	private current = '';
 	private fade: ReturnType<typeof setInterval> | null = null;
 	private fadingOut = false;
+	private pausing = false;
 
 	play(kind: MusicKind, url?: string | null, volume = 1) {
 		const k = musicKind(kind);
@@ -48,6 +49,7 @@ export class Music {
 			if (this.fade) clearInterval(this.fade);
 			this.fade = null;
 			this.fadingOut = false;
+			this.pausing = false;
 			this.audio.volume = target;
 			if (this.audio.paused) this.audio.play().catch(() => {});
 			return;
@@ -67,16 +69,18 @@ export class Music {
 	}
 
 	/** Pauza z łagodnym wyciszeniem; play() tej samej muzyki wznawia od tego miejsca. */
-	pause() {
+	pause(ms = 400) {
 		const a = this.audio;
 		if (!a || a.paused) return;
+		if (this.pausing || this.fadingOut) return; // kolejne stany gry nie zaczynają wyciszania od nowa
 		if (this.fade) clearInterval(this.fade);
-		this.fadingOut = false;
-		const step = a.volume / 10;
+		this.pausing = true;
+		const step = a.volume / Math.max(1, Math.round(ms / 40));
 		this.fade = setInterval(() => {
 			if (a.volume - step <= 0.01) {
 				if (this.fade) clearInterval(this.fade);
 				this.fade = null;
+				this.pausing = false;
 				a.pause();
 				return;
 			}
@@ -103,6 +107,7 @@ export class Music {
 		if (this.fade) clearInterval(this.fade);
 		this.fade = null;
 		this.fadingOut = false;
+		this.pausing = false;
 		this.current = '';
 		if (this.audio) {
 			this.audio.pause();
