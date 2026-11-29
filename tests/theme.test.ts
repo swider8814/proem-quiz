@@ -23,6 +23,8 @@ ok(textOnSurface(s('#ffffff', '#ffffff')) === '#1d1236', 'styl kolorowy: biały 
 ok(textOnSurface(s('#1d1236', '#ffffff')) === undefined, 'ciemna karta i biały tekst → zostaje tekst motywu');
 ok(textOnSurface(s('#1d1236', '#111111')) === '#ffffff', 'ciemna karta i ciemny tekst → biały napis');
 ok(textOnSurface(s('#ffffff', '#111111')) === undefined && textOnSurface(null) === undefined, 'jasna karta i ciemny tekst → tekst motywu');
+ok(textOnSurface(s('#888888', '#111111')) === undefined, 'szara karta #888 i tekst #111 (kontrast 5,3:1) → zostaje tekst motywu (review Codexa)');
+ok(textOnSurface(s('#888888', '#777777')) === '#1d1236', 'szara karta i szary tekst → ciemny napis, mocniej kontrastujący niż biały');
 // Rysunki postaci: tyle, ile losuje serwer (AVATARS w engine.js), bez skryptów i odnośników.
 ok(AVATAR_ART.length === 24 && AVATAR_ART.every((a) => a.includes('class="eyes"') && !/<script|href|on\w+=/i.test(a)), 'postacie: 24 rysunki z oczami, bez skryptów i odnośników');
 if (failed) { console.log(`\n${failed} błędów`); process.exit(1); }
