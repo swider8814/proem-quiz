@@ -55,6 +55,17 @@ export function isDark(hex: string | undefined): boolean {
 	return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4;
 }
 
+/**
+ * Kolor napisu na powierzchni „Karta / pole” (np. pigułka wyboru języka), gdy tekst motywu jest dobrany
+ * do tła gry (styl kolorowy: biały). undefined = tekst motywu jest czytelny na tej powierzchni.
+ */
+export function textOnSurface(theme: GameTheme): string | undefined {
+	const surface = theme?.colors.surface ?? '#ffffff';
+	const text = theme?.colors.text ?? '#111111';
+	if (isDark(surface) !== isDark(text)) return undefined;
+	return isDark(surface) ? '#ffffff' : '#1d1236';
+}
+
 /** Logo na tło gry: na ciemnym tle wersja „na ciemne tło”, gdy jest; inaczej zwykła. */
 export function logoFor(theme: GameTheme): string | null {
 	if (!theme) return null;

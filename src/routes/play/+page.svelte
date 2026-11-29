@@ -15,7 +15,7 @@
 	import { backOut } from 'svelte/easing';
 	import { ask, deviceId, gameSocket, keepAwake, remaining, resumePlayer, store } from '#lib/game/client.js';
 	import { errText, t } from '#lib/game/i18n.js';
-	import { logoFor, shapeColor, themeVars, type GameTheme } from '#lib/game/theme.js';
+	import { logoFor, textOnSurface, shapeColor, themeVars, type GameTheme } from '#lib/game/theme.js';
 	// Kopia modułu z serwera – podgląd nicka zgadza się z tym, co zobaczy prowadzący.
 	import { hasCyrillic, translit } from '#lib/game/translit.js';
 
@@ -107,6 +107,8 @@
 	const shownNick = $derived(quizLocale !== 'uk' && hasCyrillic(nick) ? cleanNick(translit(cleanNick(nick))) : '');
 	const L = $derived(t(locale));
 	const theme = $derived(gs?.theme ?? info?.theme ?? null);
+	// Pigułka języka ma tło „Karta / pole”, a tekst motywu bywa dobrany do tła gry (styl kolorowy: biały).
+	const langColor = $derived(textOnSurface(theme));
 	const style = $derived(theme?.style ?? 'poster');
 	const team = $derived(gs?.teamMode ?? info?.teamMode ?? false);
 	const left = $derived.by(() => {
@@ -328,7 +330,7 @@
 	{#if (phase === 'pin' || (phase === 'nick' && info)) && langAllowed}
 		<!-- Język napisów na telefonie: natywna lista (wygodna na telefonie, czytelna dla czytnika ekranu). -->
 		<div class="langrow">
-			<label class="langpick">
+			<label class="langpick" style:color={langColor}>
 				<Icon name="languages" weight={2.5} />
 				<select value={locale} onchange={(e) => pickLang(e.currentTarget.value)} aria-label={L.language}>
 					{#each LANGS as l (l.id)}<option value={l.id} lang={l.id}>{l.name}</option>{/each}
@@ -616,9 +618,6 @@
 	/* Wybór języka: mała pigułka w prawym górnym rogu kolumny (w przepływie strony – nie zasłania tytułu). */
 	.langrow { display: flex; justify-content: flex-end; }
 	.langpick { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; min-height: 44px; border-radius: 999px; background: var(--surface); color: var(--text); border: 2px solid rgba(0, 0, 0, 0.12); font-weight: 800; font-size: 0.95rem; }
-	/* Styl „kolorowy” ma biały --text (na ciemne tło), a pigułka jest biała – kolor jak w .g-box,
-	   inaczej napis i ikony znikają (biały na białym). */
-	:global(.game[data-style='vivid']) .langpick { color: #1d1236; }
 	.langpick select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit; padding: 0; margin: 0; min-height: 40px; cursor: pointer; }
 	.langpick select:focus-visible { outline: none; }
 	.langpick:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }

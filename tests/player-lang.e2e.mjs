@@ -12,11 +12,11 @@ try {
 	await hctx.addCookies([{ name: 'pq_session', value: admin.jar.pq_session, url: srv.base }]);
 
 	/** Quiz po polsku; zwraca PIN uruchomionej gry. */
-	async function game(title, playerLanguage) {
+	async function game(title, playerLanguage, themeId = 'theme_proem') {
 		const c = await admin.req('/panel?/create', { method: 'POST', form: { title } });
 		const id = c.loc.split('/').pop();
 		const quiz = {
-			title, description: null, themeId: 'theme_proem', locale: 'pl',
+			title, description: null, themeId, locale: 'pl',
 			settings: { defaultTimeLimit: 20, streakBonus: true, nicknameMode: 'random-or-custom', teamMode: false, lateJoin: true, phoneAnswerText: true, playerLanguage },
 			questions: [{ type: 'truefalse', prompt: 'Prawda?', promptTranslation: null, imageMediaId: null, timeLimit: 20, pointsMultiplier: 1, data: { type: 'truefalse', correct: true, thumbs: false } }]
 		};
@@ -35,20 +35,6 @@ try {
 	const ph = waitForHydration(await pctx.newPage());
 	await ph.goto(`${srv.base}/play`);
 	ok(await ph.isVisible('text=Wpisz PIN gry'), 'ekran PIN domyślnie po polsku');
-	// Styl „kolorowy” (biały tekst motywu, biała pigułka) – napis musi być ciemny, nie biały na białym.
-	const vividColors = await ph.evaluate(() => {
-		const g = document.querySelector('.game');
-		const old = [g.dataset.style, g.getAttribute('style')];
-		g.dataset.style = 'vivid';
-		g.style.setProperty('--text', '#ffffff');
-		g.style.setProperty('--surface', '#ffffff');
-		const l = getComputedStyle(document.querySelector('.langpick'));
-		const r = [l.color, l.backgroundColor];
-		g.dataset.style = old[0];
-		g.setAttribute('style', old[1] ?? '');
-		return r;
-	});
-	ok(vividColors[0] !== vividColors[1], `wybór języka czytelny w stylu kolorowym (${vividColors.join(' na ')})`);
 	await ph.selectOption('.langpick select', 'uk');
 	ok(await ph.isVisible('text=Введіть PIN гри'), 'po wyborze ukraińskiego ekran PIN po ukraińsku');
 	await ph.fill('#pin', g1.pin);
@@ -73,6 +59,16 @@ try {
 	await ph2.waitForSelector('text=Dołącz do gry');
 	ok(!(await ph2.isVisible('.langpick')), 'quiz blokuje – przycisku języka nie ma');
 	ok(await ph2.isVisible('text=albo wpisz własny'), 'quiz blokuje – napisy w języku quizu mimo zapamiętanego wyboru');
+
+	// ── Styl „kolorowy” (biały tekst motywu, biała pigułka): napis wyboru języka nie może zniknąć ──
+	const g3 = await game('Kolorowy', true, 'theme_proem_vivid');
+	const ph3 = waitForHydration(await (await browser.newContext({ ...devices['iPhone 14'] })).newPage());
+	await ph3.goto(`${srv.base}/play`);
+	await ph3.fill('#pin', g3.pin);
+	await ph3.click('button:has-text("Dalej")');
+	await ph3.waitForSelector('text=albo wpisz własny');
+	const vivid = await ph3.$eval('.langpick', (l) => { const c = getComputedStyle(l); return [c.color, c.backgroundColor]; });
+	ok(vivid[0] !== vivid[1], `wybór języka czytelny w stylu kolorowym (${vivid.join(' na ')})`);
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);
 } finally {
