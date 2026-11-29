@@ -116,6 +116,18 @@ try {
 	await screen.waitForFunction(() => document.querySelectorAll('.players .player').length === 3);
 	await host.waitForSelector('text=Ekran widzów połączony');
 	ok(true, 'prowadzący widzi, że ekran widzów jest połączony');
+	ok(await host.isVisible('.screen-hint:not(.warn):has-text("drugi ekran")'), 'w poczekalni wskazówka: okno widzów na drugi ekran');
+	// Schowane okno widzów (pełny ekran na innym biurku tego samego monitora) – przeglądarka go nie rysuje
+	const setHidden = (h) => screen.evaluate((v) => {
+		Object.defineProperty(document, 'hidden', { configurable: true, get: () => v });
+		document.dispatchEvent(new Event('visibilitychange'));
+	}, h);
+	await setHidden(true);
+	await host.waitForSelector('.screen-hint.warn:has-text("schowany")', { timeout: 3000 });
+	ok(true, 'prowadzący widzi ostrzeżenie, gdy okno widzów jest schowane');
+	await setHidden(false);
+	await host.waitForSelector('.screen-hint.warn', { state: 'detached', timeout: 3000 });
+	ok(true, 'ostrzeżenie znika, gdy okno widzów znów jest widoczne');
 	await snap(screen, '04b-ekran-widzow-poczekalnia');
 
 	// ── Pytanie 1: audio ──────────────────────────────────────────────────

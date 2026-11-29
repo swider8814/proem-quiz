@@ -59,7 +59,8 @@
 	type ScreenMsg =
 		| { t: 'state'; hs: HS; offset: number; answered: { count: number; total: number }; playing: boolean; qr: string; joinHost: string }
 		| { t: 'closed' }
-		| { t: 'hello' | 'ping' | 'bye' | 'next' | 'replay' | 'op' | 'op-bye' };
+		| { t: 'hello' | 'ping' | 'vis'; hidden?: boolean }
+		| { t: 'bye' | 'next' | 'replay' | 'op' | 'op-bye' };
 
 	let socket: Socket | null = null;
 	let hs = $state<HS | null>(null);
@@ -251,6 +252,8 @@
 	let channel: BroadcastChannel | null = null;
 	let screenSeen = $state(0);
 	let screenClosed = $state(false);
+	/** Okno widzów jest schowane (za innym oknem, na innym biurku) – Chrome go wtedy nie odświeża. */
+	let screenHidden = $state(false);
 	/** Ekran widzów: kiedy ostatnio odezwało się okno prowadzącego (0 = pożegnało się). */
 	let opSeen = $state(0);
 	const opLost = $derived(isScreen && hs !== null && now - opSeen > 6000);
@@ -318,10 +321,14 @@
 			}
 			return;
 		}
-		if (m.t === 'hello' || m.t === 'ping') {
+		if (m.t === 'hello' || m.t === 'ping' || m.t === 'vis') {
 			screenSeen = Date.now();
+			screenHidden = m.hidden === true;
 			if (m.t === 'hello') broadcast();
-		} else if (m.t === 'bye') screenSeen = 0;
+		} else if (m.t === 'bye') {
+			screenSeen = 0;
+			screenHidden = false;
+		}
 		else if (m.t === 'next') next();
 		else if (m.t === 'replay' && q?.audio) playClip();
 	}
@@ -343,8 +350,12 @@
 		}
 		const tick = setInterval(() => (now = Date.now()), 200);
 		if (isScreen) {
-			post({ t: 'hello' });
-			const ping = setInterval(() => post({ t: 'ping' }), 2000);
+			// Schowane okno (np. pełny ekran na osobnym biurku tego samego monitora) przeglądarka przestaje
+			// rysować – prowadzący dostaje o tym znać i widzi podpowiedź, żeby przenieść okno na drugi ekran.
+			post({ t: 'hello', hidden: document.hidden });
+			const ping = setInterval(() => post({ t: 'ping', hidden: document.hidden }), 2000);
+			const vis = () => post({ t: 'vis', hidden: document.hidden });
+			addEventListener('visibilitychange', vis);
 			const bye = () => post({ t: 'bye' });
 			addEventListener('pagehide', bye);
 			wakeCursor();
@@ -352,6 +363,7 @@
 			return () => {
 				bye();
 				removeEventListener('pagehide', bye);
+				removeEventListener('visibilitychange', vis);
 				clearInterval(ping);
 				clearInterval(tick);
 				if (cursorTimer) clearTimeout(cursorTimer);
@@ -744,6 +756,9 @@
 		{/if}
 		</div>
 
+		{#if !isScreen && screenOn && (screenHidden || hs.state === 'lobby')}
+			<p class="screen-hint" class:warn={screenHidden} role={screenHidden ? 'alert' : 'note'}><Icon name="screen" /> {screenHidden ? PH.screenHidden : PH.screenDragHint}</p>
+		{/if}
 		{#if !isScreen}
 		<footer class="controls">
 			{#if error}<span class="err" role="alert">{error}</span>{/if}
@@ -786,6 +801,9 @@
 	.side .sc { font-variant-numeric: tabular-nums; }
 	.screen.nocursor, .screen.nocursor * { cursor: none; }
 	.screen-wait { text-align: center; padding: 2em; }
+	.screen-hint { margin: 0; display: flex; align-items: center; gap: 0.5em; padding: 0.5em 0.8em; border-radius: 10px; background: rgba(255, 255, 255, 0.92); color: #1d1236; font-size: max(14px, 0.75em); font-weight: 600; line-height: 1.35; }
+	.screen-hint :global(.icon) { flex: none; }
+	.screen-hint.warn { background: #fff4d6; color: #5c3b00; border: 2px solid #e0a800; }
 	.screen-on { font-size: 0.8em; display: inline-flex; align-items: center; gap: 0.4em; }
 	.tick { display: inline-flex; }
 	.answers.with-images .g-tile { min-height: 0; padding: 0.6vh 1.2vw; }
