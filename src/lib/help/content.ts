@@ -151,6 +151,7 @@ export const HELP: HelpSection[] = [
 				'Podłącz komputer do projektora lub telewizora i do głośników albo wyślij obraz z tabletu na telewizor (AirPlay, Chromecast). Otwórz quiz i kliknij **Uruchom grę**.',
 				'Na ekranie pojawi się **PIN** i kod QR. Gracze wchodzą na **quiz.proem.pl** na telefonie i wpisują PIN (albo skanują kod).',
 				'Komputer z drugim ekranem: **Otwórz ekran dla widzów** – otwiera osobne okno. Przeciągnij je na projektor i naciśnij **F** (pełny ekran). Na Twoim ekranie zostaje widok prowadzącego.',
+				'Okno widzów musi być widoczne na drugim ekranie. Pełny ekran na tym samym monitorze, za którym przełączasz się do prowadzenia (np. Ctrl + strzałka na Macu), przeglądarka usypia i obraz się nie odświeża. Gdy tak się stanie, widok prowadzącego pokaże ostrzeżenie.',
 				'Tablet albo jeden ekran powielony na telewizor: zostań w widoku prowadzącego i kliknij **Pełny ekran**. Widzowie widzą to samo co Ty.',
 				'Kliknij **Test dźwięku**, zanim wejdą gracze. Jeśli przeglądarka zablokuje dźwięk, kliknij dowolny przycisk na stronie.',
 				'Przy graczu w poczekalni: strzałka w kółku nadaje nowy losowy nick, **×** usuwa gracza (nie wróci z tego telefonu).',
@@ -166,6 +167,7 @@ export const HELP: HelpSection[] = [
 				'Connect the computer to the projector or TV and to the speakers, or send the tablet screen to the TV (AirPlay, Chromecast). Open the quiz and click **Start game**.',
 				'The screen shows a **PIN** and a QR code. Players go to **quiz.proem.pl** on their phones and enter the PIN (or scan the code).',
 				'Computer with a second screen: **Open audience screen** – opens a separate window. Drag it to the projector and press **F** (full screen). The host view stays on your screen.',
+				'The audience window must stay visible on the second screen. In full screen on the same monitor that you switch away from to host (e.g. Ctrl + arrow on a Mac), the browser puts it to sleep and the picture stops refreshing. When that happens, the host view shows a warning.',
 				'Tablet or one screen mirrored to the TV: stay in the host view and click **Full screen**. The audience sees the same as you.',
 				'Click **Sound test** before players join. If the browser blocks sound, click any button on the page.',
 				'Next to a player in the lobby: the circular arrow gives a new random nickname, **×** removes the player (they cannot rejoin from that phone).',
@@ -181,6 +183,7 @@ export const HELP: HelpSection[] = [
 				'Підключіть комп’ютер до проєктора чи телевізора та до колонок або передайте зображення з планшета на телевізор (AirPlay, Chromecast). Відкрийте вікторину й натисніть **Почати гру**.',
 				'На екрані з’являться **PIN** і QR-код. Гравці відкривають **quiz.proem.pl** на телефоні й вводять PIN (або сканують код).',
 				'Комп’ютер із другим екраном: **Відкрити екран для глядачів** – відкриває окреме вікно. Перетягніть його на проєктор і натисніть **F** (повний екран). На вашому екрані залишається вигляд ведучого.',
+				'Вікно для глядачів має бути видимим на другому екрані. На повному екрані того самого монітора, з якого ви перемикаєтеся до керування (напр. Ctrl + стрілка на Mac), браузер присипляє його, і зображення не оновлюється. Тоді вигляд ведучого покаже попередження.',
 				'Планшет або один екран, продубльований на телевізор: залишайтеся у вигляді ведучого й натисніть **Повний екран**. Глядачі бачать те саме, що й ви.',
 				'Натисніть **Тест звуку**, перш ніж приєднаються гравці. Якщо браузер заблокує звук, натисніть будь-яку кнопку на сторінці.',
 				'Біля гравця в лобі: стрілка в колі дає новий випадковий нікнейм, **×** видаляє гравця (з цього телефона він не повернеться).',
@@ -365,9 +368,9 @@ export const HELP_TIPS = {
 	},
 	screen: {
 		section: 'host',
-		pl: 'Komputer z drugim ekranem: otwiera osobne okno dla projektora. Przeciągnij je na drugi ekran i naciśnij F. Na Twoim ekranie zostaje widok prowadzącego z graczami i przyciskami. Tablet z obrazem na telewizorze: wystarczy Pełny ekran.',
-		en: 'Computer with a second screen: opens a separate window for the projector. Drag it to the second screen and press F. Your screen keeps the host view with players and buttons. Tablet mirrored to a TV: just use Full screen.',
-		uk: 'Комп’ютер із другим екраном: відкриває окреме вікно для проєктора. Перетягніть його на другий екран і натисніть F. На вашому екрані залишається вигляд ведучого з гравцями й кнопками. Планшет із зображенням на телевізорі: достатньо «Повний екран».'
+		pl: 'Komputer z drugim ekranem: otwiera osobne okno dla projektora. Przeciągnij je na drugi ekran i naciśnij F (nie na swoim monitorze – schowane okno się nie odświeża). Na Twoim ekranie zostaje widok prowadzącego z graczami i przyciskami. Tablet z obrazem na telewizorze: wystarczy Pełny ekran.',
+		en: 'Computer with a second screen: opens a separate window for the projector. Drag it to the second screen and press F (not on your own monitor – a hidden window does not refresh). Your screen keeps the host view with players and buttons. Tablet mirrored to a TV: just use Full screen.',
+		uk: 'Комп’ютер із другим екраном: відкриває окреме вікно для проєктора. Перетягніть його на другий екран і натисніть F (не на своєму моніторі – сховане вікно не оновлюється). На вашому екрані залишається вигляд ведучого з гравцями й кнопками. Планшет із зображенням на телевізорі: достатньо «Повний екран».'
 	},
 	share: {
 		section: 'reports',
