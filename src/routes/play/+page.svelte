@@ -309,7 +309,7 @@
 	<li class:me={r.me}>
 		<span class="rk">{r.rank}.</span>
 		{#if r.avatar != null}<Avatar id={r.avatar} size="1.5rem" />{/if}
-		<span class="nk">{r.nick}{#if r.me}<small> · {L.you}</small>{/if}</span>
+		<span class="nk">{r.nick}{#if r.me}<small class="you">{L.you}</small>{/if}</span>
 		<span class="pt">{pts(r.score)}</span>
 	</li>
 {/snippet}
@@ -560,7 +560,7 @@
 					{#if gs.me.avatar != null && !(gs.state === 'ended' && gs.rank && gs.rank <= 3)}<div class="medal-wrap"><Avatar id={gs.me.avatar} size="4.5rem" animated /></div>{/if}
 					{#if gs.rank}
 						{#if gs.state === 'ended' && gs.rank <= 3}<div class="medal-wrap" in:scale={{ start: 0.3, duration: 700, delay: 300, easing: backOut }}><Medal place={gs.rank} size="5rem" /></div>{/if}
-						<p class="place">{gs.rank}.</p><p>{L.place}{#if gs.players} · {L.inGame(gs.players)}{/if}</p>
+						<p class="place">{gs.rank}.</p><p>{L.place}{#if gs.players}{' · '}{L.inGame(gs.players)}{/if}</p>
 					{/if}
 					<p class="g-chip">{pts(gs.me.score)} {L.points}</p>
 					{#if gs.state !== 'ended'}
@@ -640,6 +640,7 @@
 	.linkish { background: none; border: 0; font: inherit; font-weight: 700; text-decoration: underline; color: inherit; cursor: pointer; padding: 6px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; }
 	.msg { text-align: center; }
 	.msg p { margin: 0; }
+	.msg .g-chip { align-self: center; }
 	.huge { font-size: 1.9rem; font-weight: 900; }
 	.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 	.nick { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
@@ -708,7 +709,8 @@
 	.rows li.me { background: var(--accent); color: #111; }
 	.rows .rk { min-width: 2.6ch; text-align: right; font-variant-numeric: tabular-nums; }
 	.rows .nk { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.rows .nk small { font-weight: 600; opacity: 0.8; }
+	/* „Ty” jako mała plakietka obok nicka (spacja przed kropką ginęła przy kompilacji – „Beaver· Ty”). */
+	.rows .nk small.you { display: inline-block; margin-left: 0.45em; padding: 0.1em 0.5em; border-radius: 999px; background: rgba(0, 0, 0, 0.12); font-size: 0.72em; font-weight: 700; vertical-align: 0.15em; }
 	.rows .pt { font-variant-numeric: tabular-nums; }
 	.rows .gap { justify-content: center; padding: 0; opacity: 0.5; letter-spacing: 0.2em; }
 	.rank { font-weight: 800; }

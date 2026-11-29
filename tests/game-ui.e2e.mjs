@@ -26,7 +26,7 @@ try {
 		questions: [
 			{ ...base, type: 'audio', prompt: 'Jaka to kolęda?', promptTranslation: 'Which carol is this?', data: { type: 'audio', answers: ['Cicha noc', 'Wśród nocnej ciszy', 'Lulajże, Jezuniu', 'Dzisiaj w Betlejem'], correct: [0], audioMediaId: audio.id, startMs: 500, endMs: 3500, loop: false, revealEndMs: null } },
 			{ ...base, type: 'truefalse', prompt: 'Boże Narodzenie jest 25 grudnia', data: { type: 'truefalse', correct: true, thumbs: true } },
-			{ ...base, type: 'text', prompt: 'Jak ma na imię renifer z czerwonym nosem?', data: { type: 'text', accepted: ['Rudolf', 'Rudolph'], typoTolerance: 1 } },
+			{ ...base, type: 'text', prompt: 'Jak ma na imię renifer z czerwonym nosem?', data: { type: 'text', accepted: ['Rudolf', 'Rudolph', 'Rudi', 'Rudolfek Czerwononosy', 'Rudy'], typoTolerance: 1 } },
 			{ ...base, type: 'order', prompt: 'Ułóż zdanie', data: { type: 'order', items: ['I', 'love', 'Christmas'], partialCredit: false } }
 		]
 	};
@@ -262,6 +262,12 @@ try {
 	await phones[2].click('button:has-text("Wyślij")');
 	await phones[2].waitForSelector('text=Dobrze!');
 	ok(true, 'odpowiedź tekstowa z literówką zaliczona');
+	// Ekran: każda akceptowana odpowiedź na osobnym kafelku, tekst nie wychodzi poza kafelek
+	await host.waitForSelector('.answers.accepted .g-tile');
+	await sleep(700);
+	const acc = await host.$$eval('.answers.accepted .g-tile', (els) => els.map((e) => ({ t: e.textContent.trim(), fits: e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1 })));
+	ok(acc.length === 5 && acc.every((a) => a.fits), `akceptowane odpowiedzi: ${acc.length} osobnych kafelków, tekst się mieści`);
+	await snap(host, '10b-prowadzacy-akceptowane');
 
 	// ── Pytanie 4: kolejność ──────────────────────────────────────────────
 	await nextQ();
@@ -343,6 +349,8 @@ try {
 	await phones[0].waitForSelector('text=Koniec gry!');
 	await snap(host, '12-prowadzacy-podium');
 	await snap(phones[0], '13-telefon-koniec');
+	ok(/miejsce · Graczy w grze/.test(await phones[0].textContent('.msg')) && (await phones[0].textContent('.rows li.me .you')) === 'Ty',
+		'koniec gry na telefonie: spacja przed kropką, „Ty” jako plakietka przy nicku');
 	const first = await host.textContent('.step.s1 .who');
 	ok(first === 'Kasia', `zwyciężczyni na podium: ${first}`);
 	await screen.waitForSelector('.podium');
