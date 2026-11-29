@@ -77,7 +77,10 @@ export function textOnSurface(theme: GameTheme): string | undefined {
 	// Tekst motywu, jeśli jest czytelny (WCAG AA 4,5:1); inaczej ten z dwóch zapasowych, który kontrastuje mocniej
 	// (porównanie kontrastu, a nie progu „ciemny/jasny” – review Codexa: szara karta #888 z tekstem #111).
 	if (contrast(text, surface) >= 4.5) return undefined;
-	return contrast('#ffffff', surface) > contrast('#1d1236', surface) ? '#ffffff' : '#1d1236';
+	// Zapasowe po kolei (granat jak w kartach, biel, czerń) – pierwszy z progiem 4,5:1; przy szarej karcie
+	// granat i biel mogą go nie osiągnąć, czerń tak (review Codexa). Gdy żaden – najmocniej kontrastujący.
+	const fallback = ['#1d1236', '#ffffff', '#000000'];
+	return fallback.find((c) => contrast(c, surface) >= 4.5) ?? fallback.reduce((x, y) => (contrast(y, surface) > contrast(x, surface) ? y : x));
 }
 
 /** Logo na tło gry: na ciemnym tle wersja „na ciemne tło”, gdy jest; inaczej zwykła. */

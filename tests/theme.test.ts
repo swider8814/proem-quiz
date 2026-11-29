@@ -1,5 +1,5 @@
 // Wybór logo do tła gry.   npx tsx tests/theme.test.ts
-import { isDark, logoFor, textOnSurface } from '../src/lib/game/theme.ts';
+import { contrast, isDark, logoFor, textOnSurface } from '../src/lib/game/theme.ts';
 import { AVATAR_ART } from '../src/lib/game/avatar-art.ts';
 
 let failed = 0;
@@ -24,7 +24,15 @@ ok(textOnSurface(s('#1d1236', '#ffffff')) === undefined, 'ciemna karta i biały 
 ok(textOnSurface(s('#1d1236', '#111111')) === '#ffffff', 'ciemna karta i ciemny tekst → biały napis');
 ok(textOnSurface(s('#ffffff', '#111111')) === undefined && textOnSurface(null) === undefined, 'jasna karta i ciemny tekst → tekst motywu');
 ok(textOnSurface(s('#888888', '#111111')) === undefined, 'szara karta #888 i tekst #111 (kontrast 5,3:1) → zostaje tekst motywu (review Codexa)');
-ok(textOnSurface(s('#888888', '#777777')) === '#1d1236', 'szara karta i szary tekst → ciemny napis, mocniej kontrastujący niż biały');
+ok(textOnSurface(s('#7c7c7c', '#777777')) === '#000000', 'szara karta #7c7c7c i szary tekst → czerń (granat i biel poniżej 4,5:1)');
+// Każda karta: wybrany kolor ma co najmniej 4,5:1, o ile to w ogóle możliwe (review Codexa: #7c7c7c)
+let worst = 21;
+for (let v = 0; v < 256; v += 3) {
+	const hex = '#' + v.toString(16).padStart(2, '0').repeat(3);
+	const c = textOnSurface(s(hex, hex)) ?? hex;
+	worst = Math.min(worst, contrast(c, hex));
+}
+ok(worst >= 4.5, `napis na każdej szarej karcie ma kontrast ≥ 4,5:1 (najgorszy ${worst.toFixed(2)}:1)`);
 // Rysunki postaci: tyle, ile losuje serwer (AVATARS w engine.js), bez skryptów i odnośników.
 ok(AVATAR_ART.length === 24 && AVATAR_ART.every((a) => a.includes('class="eyes"') && !/<script|href|on\w+=/i.test(a)), 'postacie: 24 rysunki z oczami, bez skryptów i odnośników');
 if (failed) { console.log(`\n${failed} błędów`); process.exit(1); }
