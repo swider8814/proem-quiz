@@ -73,19 +73,11 @@ export class Music {
 		const a = this.audio;
 		if (!a || a.paused) return;
 		if (this.pausing || this.fadingOut) return; // kolejne stany gry nie zaczynają wyciszania od nowa
-		if (this.fade) clearInterval(this.fade);
 		this.pausing = true;
-		const step = a.volume / Math.max(1, Math.round(ms / 40));
-		this.fade = setInterval(() => {
-			if (a.volume - step <= 0.01) {
-				if (this.fade) clearInterval(this.fade);
-				this.fade = null;
-				this.pausing = false;
-				a.pause();
-				return;
-			}
-			a.volume -= step;
-		}, 40);
+		this.ramp(a, ms, () => {
+			this.pausing = false;
+			a.pause();
+		});
 	}
 
 	/** Łagodne wyciszenie do zera, potem stop() – np. przy przejściu na podium (bez urwania w pół taktu). */
@@ -93,14 +85,29 @@ export class Music {
 		const a = this.audio;
 		if (!a || a.paused) return this.stop();
 		if (this.fadingOut) return; // kolejne stany „ended” nie zaczynają wyciszania od nowa
-		if (this.fade) clearInterval(this.fade);
 		this.fadingOut = true;
-		const steps = Math.max(1, Math.round(ms / 50));
-		const step = a.volume / steps;
+		this.ramp(a, ms, () => this.stop());
+	}
+
+	/**
+	 * Głośność do zera w ciągu `ms`, liczona z faktycznie upływającego czasu: w karcie w tle przeglądarka
+	 * wywołuje setInterval rzadziej (ok. raz na sekundę), a stały krok wydłużałby wyciszanie wielokrotnie
+	 * (review Codexa). Najpóźniej ok. 1 s po czasie wyciszenie i tak się kończy.
+	 */
+	private ramp(a: HTMLAudioElement, ms: number, done: () => void) {
+		if (this.fade) clearInterval(this.fade);
+		const v0 = a.volume;
+		const t0 = performance.now();
 		this.fade = setInterval(() => {
-			if (a.volume - step <= 0.01) return this.stop();
-			a.volume -= step;
-		}, 50);
+			const k = (performance.now() - t0) / ms;
+			if (k >= 1 || v0 * (1 - k) <= 0.01) {
+				if (this.fade) clearInterval(this.fade);
+				this.fade = null;
+				done();
+				return;
+			}
+			a.volume = v0 * (1 - k);
+		}, 40);
 	}
 
 	stop() {
