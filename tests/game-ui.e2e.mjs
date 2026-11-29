@@ -103,6 +103,9 @@ try {
 	const muting = await host.evaluate(() => ({ paused: window.__music?.paused, volume: window.__music?.volume }));
 	ok(muting.paused === false && muting.volume < 0.45, `wyciszanie przyciskiem stopniowe (głośność ${muting.volume?.toFixed(2)})`);
 	await host.waitForFunction(() => window.__music?.paused === true, null, { timeout: 3000 });
+	await host.mouse.click(5, 300);
+	await sleep(200);
+	ok(await host.evaluate(() => window.__music?.paused === true), 'kliknięcie w stronę nie wznawia wyciszonej muzyki');
 	await host.click('button:has-text("Włącz muzykę")');
 	await host.waitForFunction(() => window.__music?.paused === false && window.__music.volume > 0.4, null, { timeout: 3000 });
 	ok(true, 'po wyciszeniu muzyka się zatrzymuje, „Włącz muzykę” wznawia');

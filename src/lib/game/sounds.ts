@@ -39,6 +39,8 @@ export class Music {
 	private fade: ReturnType<typeof setInterval> | null = null;
 	private fadingOut = false;
 	private pausing = false;
+	/** Wstrzymana celowo (pause/fadeOut) – resume() po kliknięciu jej nie wznawia, tylko play(). */
+	private held = false;
 
 	play(kind: MusicKind, url?: string | null, volume = 1) {
 		const k = musicKind(kind);
@@ -50,6 +52,7 @@ export class Music {
 			this.fade = null;
 			this.fadingOut = false;
 			this.pausing = false;
+			this.held = false;
 			this.audio.volume = target;
 			if (this.audio.paused) this.audio.play().catch(() => {});
 			return;
@@ -65,6 +68,7 @@ export class Music {
 
 	/** Przeglądarka wstrzymuje dźwięk do pierwszego kliknięcia na stronie – wznawiamy wtedy. */
 	resume() {
+		if (this.held || this.pausing || this.fadingOut) return; // wyciszona przyciskiem / pytanie z muzyką (review Codexa)
 		if (this.audio?.paused) this.audio.play().catch(() => {});
 	}
 
@@ -76,6 +80,7 @@ export class Music {
 		this.pausing = true;
 		this.ramp(a, ms, () => {
 			this.pausing = false;
+			this.held = true;
 			a.pause();
 		});
 	}
@@ -115,6 +120,7 @@ export class Music {
 		this.fade = null;
 		this.fadingOut = false;
 		this.pausing = false;
+		this.held = false;
 		this.current = '';
 		if (this.audio) {
 			this.audio.pause();

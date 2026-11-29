@@ -36,4 +36,12 @@ m.pause(1000);
 now = 1200; tick?.();
 ok(a.paused && (m as unknown as { audio: unknown }).audio === a, 'pause(1000): po czasie wstrzymana, ten sam utwór do wznowienia');
 
+// Kliknięcie/klawisz (resume) nie wznawia muzyki wyciszonej przyciskiem; play() – tak
+m.resume();
+ok(a.paused, 'resume() po ręcznym wyciszeniu nie wznawia muzyki (review Codexa)');
+// Autoodtwarzanie zablokowane (audio wstrzymane przez przeglądarkę, nie przez pause) – resume() wznawia
+const b = fakeAudio(); b.paused = true; const m2 = withAudio(b);
+m2.resume();
+ok(!b.paused, 'resume() wznawia muzykę wstrzymaną przez przeglądarkę do pierwszego kliknięcia');
+
 process.exit(failed ? 1 : 0);
