@@ -658,7 +658,10 @@
 							{/if}
 						</div>
 					{:else if q.type === 'text' && hs.state === 'reveal' && hs.solution?.accepted}
-						<div class="answers list"><p class="label">{L.accepted}:</p><div class="g-tile a3" in:scale={{ start: 0.85, duration: 350, easing: backOut }}>{hs.solution.accepted.join(' / ')}</div></div>
+						<!-- Każda akceptowana odpowiedź na osobnym kafelku (zamiast „A / B / C” łamanego w jednym, które nachodziło na dolną krawędź). -->
+						<div class="answers list accepted" class:many={hs.solution.accepted.length > 4}><p class="label">{L.accepted}:</p>
+							{#each hs.solution.accepted as a, i (i)}<div class="g-tile a3" in:scale={{ start: 0.85, delay: i * 70, duration: 350, easing: backOut }}>{a}</div>{/each}
+						</div>
 					{/if}
 			</section>
 		{:else if hs.state === 'leaderboard' || hs.state === 'ended'}
@@ -894,6 +897,9 @@
 	.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5vh 1.2vw; }
 	.answers .g-tile { min-height: 9vh; padding: 0 1.5vw; font-size: 1.5em; cursor: default; }
 	.answers.list { grid-template-columns: 1fr 1fr; }
+	.answers.accepted .g-tile { padding: 1vh 1.5vw 1.6vh; overflow-wrap: anywhere; }
+	.answers.accepted.many { grid-template-columns: repeat(3, 1fr); }
+	.answers.accepted.many .g-tile { font-size: 1.25em; min-height: 7vh; }
 	.label { grid-column: 1 / -1; margin: 0; font-weight: 800; }
 	.tick { margin-left: auto; font-size: 1.4em; }
 	.board { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 2vh; }
