@@ -42,6 +42,7 @@ try {
 		const play = HTMLMediaElement.prototype.play;
 		HTMLMediaElement.prototype.play = function () {
 			window.__plays.push(new URL(this.src, location.href).pathname);
+			if (this.src.includes('/sounds/music-')) window.__music = this;
 			return play.call(this).catch(() => {});
 		};
 	});
@@ -96,6 +97,18 @@ try {
 	await host.waitForFunction(() => document.querySelectorAll('.players .player').length === 3);
 	ok(true, 'prowadzący widzi 3 graczy');
 	ok((await host.$('button:has-text("Wycisz muzykę")')) !== null, 'muzyka w poczekalni z przyciskiem wyciszenia');
+	// „Wycisz muzykę” – łagodnie, nie ucina; „Włącz muzykę” – gra dalej
+	await host.click('button:has-text("Wycisz muzykę")');
+	await sleep(300);
+	const muting = await host.evaluate(() => ({ paused: window.__music?.paused, volume: window.__music?.volume }));
+	ok(muting.paused === false && muting.volume < 0.45, `wyciszanie przyciskiem stopniowe (głośność ${muting.volume?.toFixed(2)})`);
+	await host.waitForFunction(() => window.__music?.paused === true, null, { timeout: 3000 });
+	await host.mouse.click(5, 300);
+	await sleep(200);
+	ok(await host.evaluate(() => window.__music?.paused === true), 'kliknięcie w stronę nie wznawia wyciszonej muzyki');
+	await host.click('button:has-text("Włącz muzykę")');
+	await host.waitForFunction(() => window.__music?.paused === false && window.__music.volume > 0.4, null, { timeout: 3000 });
+	ok(true, 'po wyciszeniu muzyka się zatrzymuje, „Włącz muzykę” wznawia');
 	ok((await host.evaluate(() => window.__plays)).includes('/sounds/music-background.mp3'), 'w poczekalni gra nagranie muzyki w tle');
 	await snap(host, '04-prowadzacy-poczekalnia');
 
@@ -311,8 +324,16 @@ try {
 	await phones[2].waitForSelector('text=Prowadzący usunął Cię z gry.');
 	await host.waitForFunction(() => document.querySelectorAll('.side li').length === 2);
 	ok(true, 'wyrzucenie w trakcie gry: gracz dostaje komunikat, znika z rankingu');
+	const musicBefore = await host.evaluate(() => ({ paused: window.__music?.paused, volume: window.__music?.volume }));
 	await host.keyboard.press('Space'); // podium
 	await host.waitForSelector('.podium');
+	// Muzyka w tle na podium wycisza się łagodnie, a nie urywa
+	await sleep(300);
+	const musicFading = await host.evaluate(() => ({ paused: window.__music?.paused, volume: window.__music?.volume }));
+	ok(musicBefore.paused === false && musicFading.paused === false && musicFading.volume < musicBefore.volume,
+		`na podium muzyka cichnie stopniowo (${musicBefore.volume?.toFixed(2)} → ${musicFading.volume?.toFixed(2)}), nie urywa się`);
+	await host.waitForFunction(() => window.__music?.paused === true, null, { timeout: 4000 });
+	ok(true, 'po wyciszeniu muzyka się zatrzymuje');
 	// Podium po kolei: 3. → 2. → 1. miejsce (na początku zwycięzcy jeszcze nie widać)
 	const op = (sel) => host.$eval(sel, (e) => Number(getComputedStyle(e).opacity)).catch(() => 1);
 	const early = await op('.step.s1');
