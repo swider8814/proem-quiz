@@ -37,6 +37,7 @@ export class Music {
 	private audio: HTMLAudioElement | null = null;
 	private current = '';
 	private fade: ReturnType<typeof setInterval> | null = null;
+	private fadingOut = false;
 
 	play(kind: MusicKind, url?: string | null, volume = 1) {
 		const k = musicKind(kind);
@@ -46,6 +47,7 @@ export class Music {
 		if (this.current === id && this.audio) {
 			if (this.fade) clearInterval(this.fade);
 			this.fade = null;
+			this.fadingOut = false;
 			this.audio.volume = target;
 			if (this.audio.paused) this.audio.play().catch(() => {});
 			return;
@@ -69,6 +71,7 @@ export class Music {
 		const a = this.audio;
 		if (!a || a.paused) return;
 		if (this.fade) clearInterval(this.fade);
+		this.fadingOut = false;
 		const step = a.volume / 10;
 		this.fade = setInterval(() => {
 			if (a.volume - step <= 0.01) {
@@ -81,9 +84,25 @@ export class Music {
 		}, 40);
 	}
 
+	/** Łagodne wyciszenie do zera, potem stop() – np. przy przejściu na podium (bez urwania w pół taktu). */
+	fadeOut(ms = 1500) {
+		const a = this.audio;
+		if (!a || a.paused) return this.stop();
+		if (this.fadingOut) return; // kolejne stany „ended” nie zaczynają wyciszania od nowa
+		if (this.fade) clearInterval(this.fade);
+		this.fadingOut = true;
+		const steps = Math.max(1, Math.round(ms / 50));
+		const step = a.volume / steps;
+		this.fade = setInterval(() => {
+			if (a.volume - step <= 0.01) return this.stop();
+			a.volume -= step;
+		}, 50);
+	}
+
 	stop() {
 		if (this.fade) clearInterval(this.fade);
 		this.fade = null;
+		this.fadingOut = false;
 		this.current = '';
 		if (this.audio) {
 			this.audio.pause();
