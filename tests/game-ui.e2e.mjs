@@ -123,8 +123,14 @@ try {
 		document.dispatchEvent(new Event('visibilitychange'));
 	}, h);
 	await setHidden(true);
-	await host.waitForSelector('.screen-hint.warn:has-text("schowany")', { timeout: 3000 });
-	ok(true, 'prowadzący widzi ostrzeżenie, gdy okno widzów jest schowane');
+	// 1 s: wystarczy komunikat „vis” z visibilitychange (ping jest co 2 s)
+	await host.waitForSelector('.screen-hint.warn:has-text("schowany")', { timeout: 1000 });
+	ok(true, 'prowadzący od razu widzi ostrzeżenie, gdy okno widzów jest schowane');
+	// Schowane okno przestaje wysyłać sygnały (wstrzymane timery) – ostrzeżenie zostaje
+	await host.evaluate(() => { const real = (window.__realNow = Date.now); Date.now = () => real() + 10000; });
+	await sleep(500);
+	ok(await host.isVisible('.screen-hint.warn'), 'ostrzeżenie zostaje, gdy schowane okno przestało wysyłać sygnały');
+	await host.evaluate(() => { Date.now = window.__realNow; });
 	await setHidden(false);
 	await host.waitForSelector('.screen-hint.warn', { state: 'detached', timeout: 3000 });
 	ok(true, 'ostrzeżenie znika, gdy okno widzów znów jest widoczne');

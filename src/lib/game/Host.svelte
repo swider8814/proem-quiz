@@ -355,7 +355,7 @@
 			post({ t: 'hello', hidden: document.hidden });
 			const ping = setInterval(() => post({ t: 'ping', hidden: document.hidden }), 2000);
 			const vis = () => post({ t: 'vis', hidden: document.hidden });
-			addEventListener('visibilitychange', vis);
+			document.addEventListener('visibilitychange', vis);
 			const bye = () => post({ t: 'bye' });
 			addEventListener('pagehide', bye);
 			wakeCursor();
@@ -363,7 +363,7 @@
 			return () => {
 				bye();
 				removeEventListener('pagehide', bye);
-				removeEventListener('visibilitychange', vis);
+				document.removeEventListener('visibilitychange', vis);
 				clearInterval(ping);
 				clearInterval(tick);
 				if (cursorTimer) clearTimeout(cursorTimer);
@@ -756,7 +756,8 @@
 		{/if}
 		</div>
 
-		{#if !isScreen && screenOn && (screenHidden || hs.state === 'lobby')}
+		<!-- Ostrzeżenie trzyma się mimo braku sygnałów: schowane okno może przestać je wysyłać (review Codexa). -->
+		{#if !isScreen && (screenHidden || (screenOn && hs.state === 'lobby'))}
 			<p class="screen-hint" class:warn={screenHidden} role={screenHidden ? 'alert' : 'note'}><Icon name="screen" /> {screenHidden ? PH.screenHidden : PH.screenDragHint}</p>
 		{/if}
 		{#if !isScreen}
