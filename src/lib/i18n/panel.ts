@@ -412,7 +412,10 @@ const pl = {
 		musicOn: 'Włącz muzykę',
 		hidePlayers: 'Ukryj graczy',
 		kickConfirm: (nick: string) => `Wyrzucić gracza „${nick}” z gry? Z tego urządzenia nie dołączy już ponownie.`,
-		endConfirm: 'Zakończyć grę teraz i pokazać podium?'
+		endConfirm: 'Zakończyć grę teraz i pokazać podium?',
+		endGameBtn: 'Zakończ grę',
+		closeGameBtn: 'Zamknij grę',
+		kickBtn: 'Wyrzuć gracza'
 	},
 	reports: {
 		title: 'Raporty z gier',
@@ -1103,7 +1106,10 @@ const en: PanelDict = {
 		musicOn: 'Play music',
 		hidePlayers: 'Hide players',
 		kickConfirm: (nick: string) => `Remove “${nick}” from the game? They will not be able to rejoin from this device.`,
-		endConfirm: 'End the game now and show the podium?'
+		endConfirm: 'End the game now and show the podium?',
+		endGameBtn: 'End game',
+		closeGameBtn: 'Close game',
+		kickBtn: 'Remove player'
 	},
 	reports: {
 		title: 'Game reports',
@@ -1796,7 +1802,10 @@ const uk: PanelDict = {
 		musicOn: 'Увімкнути музику',
 		hidePlayers: 'Сховати гравців',
 		kickConfirm: (nick: string) => `Видалити «${nick}» з гри? З цього пристрою не можна буде приєднатися знову.`,
-		endConfirm: 'Завершити гру зараз і показати п’єдестал?'
+		endConfirm: 'Завершити гру зараз і показати п’єдестал?',
+		endGameBtn: 'Завершити гру',
+		closeGameBtn: 'Закрити гру',
+		kickBtn: 'Видалити гравця'
 	},
 	reports: {
 		title: 'Звіти про ігри',

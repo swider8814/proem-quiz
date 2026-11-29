@@ -272,6 +272,12 @@ try {
 	// Spacja przy otwartym oknie „Usunąć gracza?” klika zaznaczone „Anuluj”, a nie przechodzi dalej (review Codexa)
 	await host.click('.side li:has-text("Ola") .mini');
 	await host.waitForSelector('dialog.pq-dialog[open]');
+	// Hover na czerwonym przycisku: globalne panel.css (button.danger:hover) nie może dać białego napisu na jasnym tle
+	await host.hover('dialog.pq-dialog button.danger');
+	await sleep(250);
+	const dangerHover = await host.$eval('dialog.pq-dialog button.danger', (b) => { const c = getComputedStyle(b); return [c.color, c.backgroundColor]; });
+	ok(dangerHover[1] === 'rgb(138, 13, 35)' && dangerHover[0] === 'rgb(255, 255, 255)', `okno z pytaniem: czerwony przycisk po najechaniu nadal czytelny (${dangerHover.join(' na ')})`);
+	ok(await host.isVisible('dialog.pq-dialog button.danger:has-text("Wyrzuć gracza")'), 'przycisk w oknie w języku panelu');
 	await host.keyboard.press('Space');
 	await host.waitForSelector('dialog.pq-dialog[open]', { state: 'detached' }).catch(() => {});
 	await sleep(400);
