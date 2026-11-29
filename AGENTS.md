@@ -27,6 +27,10 @@ Model zagrożeń: `docs/threat-model.md`.
   nazwany czynnością („Usuń”, „Zablokuj”), przy akcjach niszczących czerwony.
 - W testach przeglądarkowych odpowiadaj na okno przez `appDialogs(page)` z `tests/_helpers.mjs`.
 
+## Pull requesty
+- Po otwarciu PR-a i po każdej poprawce do uwag Codexa poproś o review: `scripts/codex-review.sh <numer PR>`
+  (dodaje tylko komentarz „@codex review”). Automatyczne review w Codexie jest wyłączone.
+
 ## Code Review Rules
 - Pisz review **po polsku**.
 - Priorytety: (1) bezpieczeństwo kont i 2FA, (2) stabilność procesu podczas gry na żywo,

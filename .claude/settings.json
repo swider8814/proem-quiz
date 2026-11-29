@@ -1,0 +1,8 @@
+{
+	"permissions": {
+		"allow": [
+			"Bash(scripts/codex-review.sh:*)",
+			"Bash(./scripts/codex-review.sh:*)"
+		]
+	}
+}
