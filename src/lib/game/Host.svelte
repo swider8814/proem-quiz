@@ -2,7 +2,6 @@
 	import { ask as askDialog, dialogState } from '#lib/dialog.svelte.js';
 	import { page } from '$app/state';
 	import { panelDict } from '#lib/i18n/panel.js';
-	const PH = $derived(panelDict(page.data.lang).host);
 	import { onMount, tick } from 'svelte';
 	import type { Socket } from 'socket.io-client';
 	import './game.css';
@@ -74,6 +73,10 @@
 	let playing = $state(false);
 
 	const L = $derived(t(hs?.locale));
+	// Widok prowadzącego w języku quizu (jak ekran i telefony), a nie panelu – przy tablecie z obrazem na
+	// telewizorze widzowie widzą też przyciski prowadzącego. Przed pierwszym stanem gry: język panelu.
+	const PD = $derived(panelDict(hs?.locale ?? page.data.lang));
+	const PH = $derived(PD.host);
 	const theme = $derived(hs?.theme ?? null);
 	const style = $derived(theme?.style ?? 'poster');
 	const left = $derived.by(() => {
@@ -247,11 +250,11 @@
 	}
 
 	async function kickPlayer(p: { id: string; nick: string }) {
-		if (await askDialog({ message: PH.kickConfirm(p.nick), confirmLabel: PH.kickBtn, danger: true })) cmd('host:kick', { playerId: p.id });
+		if (await askDialog({ message: PH.kickConfirm(p.nick), confirmLabel: PH.kickBtn, cancelLabel: PD.common.cancel, danger: true })) cmd('host:kick', { playerId: p.id });
 	}
 
 	async function endGame() {
-		if (await askDialog({ message: PH.endConfirm, confirmLabel: PH.endGameBtn })) cmd('host:end');
+		if (await askDialog({ message: PH.endConfirm, confirmLabel: PH.endGameBtn, cancelLabel: PD.common.cancel })) cmd('host:end');
 	}
 
 	// ── Okno dla widzów ────────────────────────────────────────────────
@@ -428,7 +431,7 @@
 	}
 
 	async function closeGame() {
-		if (!(await askDialog({ message: PH.closeConfirm, confirmLabel: PH.closeGameBtn, danger: true }))) return;
+		if (!(await askDialog({ message: PH.closeConfirm, confirmLabel: PH.closeGameBtn, cancelLabel: PD.common.cancel, danger: true }))) return;
 		await cmd('host:close');
 		post({ t: 'closed' });
 		onClosed();
