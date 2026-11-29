@@ -3,6 +3,12 @@
 		"allow": [
 			"Bash(scripts/codex-review.sh:*)",
 			"Bash(./scripts/codex-review.sh:*)"
+		],
+		"deny": [
+			"Edit(scripts/codex-review.sh)",
+			"Write(scripts/codex-review.sh)",
+			"Edit(.claude/settings.json)",
+			"Write(.claude/settings.json)"
 		]
 	}
 }
