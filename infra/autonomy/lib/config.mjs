@@ -64,7 +64,10 @@ export const DEFAULTS = {
 		cleanPattern: "Didn't find any major issues",
 		limitPattern: 'usage limit',
 		notConnectedPattern: 'create a Codex account',
-		waitMinutes: 20
+		waitMinutes: 20,
+		// Limit Codexa lub brak odpowiedzi: nowa prośba po 60, 120, 240, 240… min, łącznie do 24 h.
+		retryMinutes: [60, 120, 240],
+		retryForHours: 24
 	},
 	claude: {
 		bin: 'claude',
@@ -119,7 +122,7 @@ export function isPaused(cfg, kind) {
 // Supervisor i Opiekun działają równolegle i dzielą jeden plik stanu. Każdy zapis to
 // odczyt–modyfikacja–zapis pod wspólną blokadą `state.lock`, więc żaden nie nadpisze cudzych zmian.
 
-const EMPTY = () => ({ leases: {}, published: {}, reviewRequests: {}, notices: {}, costs: {}, attempts: {} });
+const EMPTY = () => ({ leases: {}, published: {}, reviewRequests: {}, notices: {}, costs: {}, attempts: {}, codexRetries: {} });
 
 export class State {
 	constructor(dir) {

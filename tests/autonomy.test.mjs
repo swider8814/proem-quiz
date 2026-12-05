@@ -8,7 +8,7 @@ import { DEFAULTS, State } from '../infra/autonomy/lib/config.mjs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checksVerdict, codexVerdict, parseCodexState } from '../infra/autonomy/keeper/run-once.mjs';
+import { checksVerdict, codexVerdict, parseCodexState, codexRetryPlan } from '../infra/autonomy/keeper/run-once.mjs';
 import { failedUiFiles } from '../infra/autonomy/supervisor/run-once.mjs';
 
 let n = 0;
@@ -199,6 +199,27 @@ t('Codex: odpowiedź „załóż konto Codexa” (prośba od bota) → not-conne
 	const codex = DEFAULTS.codex;
 	const c = { user: { login: codex.login }, created_at: '2026-12-05T18:39:00Z', body: 'To use Codex here, [create a Codex account and connect to github](https://chatgpt.com/codex).' };
 	assert.equal(codexVerdict({ issueComments: [c], reviews: [], reviewComments: [] }, codex, '2026-12-05T18:38:34Z', 'abc'), 'not-connected');
+});
+
+t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24 h', () => {
+	const codex = DEFAULTS.codex;
+	const h = 3_600_000;
+	const t0 = Date.parse('2026-12-05T22:00:00Z');
+	const at = (ms) => new Date(t0 + ms).toISOString();
+	// pierwsza porażka: prośba z 22:00, teraz 22:30 → czekaj do 23:00
+	assert.deepEqual(codexRetryPlan(undefined, at(0), codex, t0 + 0.5 * h), { action: 'wait', nextAt: t0 + h });
+	assert.equal(codexRetryPlan(undefined, at(0), codex, t0 + h).action, 'retry');
+	// po 1. ponowieniu (o 23:00) → następna za 2 h
+	const r1 = { count: 1, firstAt: at(0) };
+	assert.equal(codexRetryPlan(r1, at(h), codex, t0 + 2.5 * h).action, 'wait');
+	assert.equal(codexRetryPlan(r1, at(h), codex, t0 + 3 * h).action, 'retry');
+	// dalej co 4 h (ostatnia wartość powtarzana)
+	assert.equal(codexRetryPlan({ count: 5, firstAt: at(0) }, at(10 * h), codex, t0 + 13.9 * h).action, 'wait');
+	assert.equal(codexRetryPlan({ count: 5, firstAt: at(0) }, at(10 * h), codex, t0 + 14 * h).action, 'retry');
+	// stan zapisany przy pierwszym wykryciu (count 0): po 24 h od niego → człowiek, nawet bez żadnego ponowienia
+	assert.equal(codexRetryPlan({ count: 0, firstAt: at(0) }, at(0), codex, t0 + 25 * h).action, 'give-up');
+	// po 24 h od pierwszej porażki → człowiek
+	assert.equal(codexRetryPlan({ count: 7, firstAt: at(0) }, at(22 * h), codex, t0 + 24.1 * h).action, 'give-up');
 });
 
 console.log(`\nautonomy: ${n} testów OK`);

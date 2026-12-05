@@ -299,9 +299,9 @@ async function work(cfg, state, gh, it) {
 }
 
 /** Idempotentnie: klucz = PR + head SHA zapisany w stanie (jedna prośba na SHA). */
-export async function requestCodexReview(cfg, state, gh, pr, sha, home) {
+export async function requestCodexReview(cfg, state, gh, pr, sha, home, { force = false } = {}) {
 	const key = `${pr}:${sha}`;
-	if (state.data.reviewRequests[key]) return state.data.reviewRequests[key].url;
+	if (!force && state.data.reviewRequests[key]) return state.data.reviewRequests[key].url;
 	// Brak wpisu w stanie = nowa prośba. Daty commitów nie wiążą komentarza z SHA
 	// (commit mógł powstać przed prośbą o poprzedni head), więc niczego nie „odzyskujemy” z historii.
 	const script = join(cfg.trustedCheckout, 'scripts/codex-review.sh');
