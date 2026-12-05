@@ -35,6 +35,21 @@ export function checksVerdict(checkRuns, required) {
 	return { verdict, detail };
 }
 
+/**
+ * Plan ponowienia prośby o review (limit Codexa albo brak odpowiedzi).
+ * retry: { count, firstAt } | undefined; zwraca { action: 'retry' | 'wait' | 'give-up', nextAt? }.
+ * Kolejna prośba po retryMinutes[count] (ostatnia wartość powtarzana), aż minie retryForHours od pierwszej porażki.
+ */
+export function codexRetryPlan(retry, requestedAt, codex, now = Date.now()) {
+	const count = retry?.count ?? 0;
+	const firstAt = Date.parse(retry?.firstAt ?? new Date(now).toISOString());
+	if (now - firstAt > codex.retryForHours * 3_600_000) return { action: 'give-up' };
+	const delays = codex.retryMinutes;
+	const delay = delays[Math.min(count, delays.length - 1)] * 60_000;
+	const nextAt = Date.parse(requestedAt) + delay;
+	return now >= nextAt ? { action: 'retry' } : { action: 'wait', nextAt };
+}
+
 /** Ustrukturyzowany stan z komentarza-podsumowania Codexa: <!-- codex-review-state:v1 {...} --> */
 export function parseCodexState(body) {
 	const m = String(body ?? '').match(/codex-review-state:v1\s+(\{.*?\})\s*-->/s);
@@ -167,16 +182,32 @@ async function handle(cfg, state, gh, p, mergePaused) {
 		req.at,
 		sha
 	);
-	if (codex === 'limit') return toHuman(cfg, state, gh, N, sha, 'codex-limit', 'Codex zgłosił limit użycia. Odbierz PR ręcznie albo wyślij `@codex review` później.');
+	// Limit Codexa albo brak odpowiedzi: czekamy i ponawiamy prośbę z coraz dłuższą przerwą, do skutku
+	// (maks. retryForHours od pierwszej porażki) – dopiero potem człowiek.
+	const waited = (Date.now() - Date.parse(req.at)) / 60_000;
+	if (codex === 'limit' || (codex === 'pending' && waited > cfg.codex.waitMinutes)) {
+		const why = codex === 'limit' ? 'limit użycia Codexa' : `brak odpowiedzi Codexa po ${Math.round(waited)} min`;
+		const retry = state.data.codexRetries[key];
+		const plan = codexRetryPlan(retry, req.at, cfg.codex);
+		if (plan.action === 'give-up') {
+			return toHuman(cfg, state, gh, N, sha, 'codex-retry-exhausted', `${why}; ponawiałem prośbę o review przez ${cfg.codex.retryForHours} h bez skutku. Wyślij \`@codex review\` ręcznie albo odbierz PR sam.`);
+		}
+		if (plan.action === 'wait') {
+			return log(`#${N}: ${why} – kolejna prośba o review o ${new Date(plan.nextAt).toISOString().slice(11, 16)} UTC (próba ${(retry?.count ?? 0) + 1}).`);
+		}
+		if (!APPLY) return log(`#${N}: ${why} – z --apply ponowię prośbę o review.`);
+		await requestCodexReview(cfg, state, gh, N, sha, mkdtempSync(join(tmpdir(), 'keeper-')), { force: true });
+		state.update((d) => {
+			const r = d.codexRetries[key] ?? { count: 0, firstAt: new Date().toISOString() };
+			d.codexRetries[key] = { ...r, count: r.count + 1, lastReason: why };
+		});
+		return log(`#${N}: ${why} – ponowiono prośbę o review (próba ${(retry?.count ?? 0) + 1}).`);
+	}
 	if (codex === 'not-connected') {
 		return toHuman(cfg, state, gh, N, sha, 'codex-account', 'Codex nie przyjął prośby: autor komentarza nie ma konta połączonego z Codexem. Sprawdź token w `codexRequesterEnvPath` (doctor) albo wyślij `@codex review` ręcznie.');
 	}
 	if (codex === 'findings') return toHuman(cfg, state, gh, N, sha, 'codex-findings', 'Codex zgłosił uwagi. Na tym etapie poprawki prowadzi człowiek.');
 	if (codex === 'pending') {
-		const waited = (Date.now() - Date.parse(req.at)) / 60_000;
-		if (waited > cfg.codex.waitMinutes) {
-			return toHuman(cfg, state, gh, N, sha, 'codex-timeout', `brak odpowiedzi Codexa po ${Math.round(waited)} min. Prośba: ${req.url}`);
-		}
 		return log(`#${N}: czekam na Codexa (${Math.round(waited)}/${cfg.codex.waitMinutes} min), CI: ${checks.verdict}.`);
 	}
 

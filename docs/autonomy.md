@@ -20,6 +20,7 @@ Kod: `infra/autonomy/`. Testy: `tests/autonomy.test.mjs` (część `npm test`).
 | sprawdzić koszty | Claude Console → workspace `proem-quiz` (limit 200 USD/mies.) |
 | zaktualizować automat po zmianach w `infra/` | na workerze: `cd ~/trusted && git pull --ff-only` |
 | sprawdzić, czy worker jest zdrowy | `node infra/autonomy/doctor.mjs` |
+| Codex ma limit / nie odpowiada | nic – Opiekun sam ponawia prośbę o review po 1 h, 2 h, potem co 4 h; po 24 h bez skutku oznacza PR `automation:needs-human` |
 
 ## Granice
 
