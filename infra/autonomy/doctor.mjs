@@ -96,8 +96,24 @@ async function main() {
 	}
 	help.includes('--max-budget-usd') ? ok('claude: limit kosztu na bieg (--max-budget-usd)') : warn('claude bez --max-budget-usd – limit tylko przez budżet miesięczny');
 
-	if (cfg.chromePath && existsSync(cfg.chromePath)) ok(`Chromium: ${cfg.chromePath}`);
-	else bad(`chromePath nie wskazuje przeglądarki: ${cfg.chromePath}`);
+	// Piaskownica: kod kodera i testy NIE mogą czytać kluczy ani zmieniać zaufanego checkoutu.
+	const box = cfg.sandboxUser;
+	const asBox = (cmd, args) => run(cmd, args, { env, asUser: box });
+	if (!box) bad('sandboxUser nie ustawiony – testy działałyby jako worker');
+	else if ((await asBox('true', [])).code !== 0) bad(`sudo -n -u ${box} nie działa – dodaj /etc/sudoers.d/proem-test`);
+	else {
+		ok(`piaskownica: sudo -u ${box} działa`);
+		for (const p of [cfg.privateKeyPath, cfg.anthropicEnvPath, join(cfg.stateDir, 'state.json'), cfg.configPath]) {
+			(await asBox('test', ['-r', p])).code === 0 ? bad(`${box} może czytać ${p} – ustaw chmod 700 ${process.env.HOME}`) : ok(`${box} nie czyta ${p}`);
+		}
+		(await asBox('test', ['-w', join(cfg.trustedCheckout, 'scripts/codex-review.sh')])).code === 0
+			? bad(`${box} może zmienić zaufany skrypt codex-review.sh`)
+			: ok(`${box} nie zmieni zaufanego checkoutu`);
+		(await asBox('test', ['-w', cfg.sandboxRoot])).code === 0 ? ok(`${box} pisze do ${cfg.sandboxRoot}`) : bad(`${box} nie może pisać do ${cfg.sandboxRoot}`);
+		cfg.chromePath && (await asBox('test', ['-x', cfg.chromePath])).code === 0
+			? ok(`Chromium dla ${box}: ${cfg.chromePath}`)
+			: bad(`chromePath nie jest uruchamialny dla ${box}: ${cfg.chromePath}`);
+	}
 
 	const tc = cfg.trustedCheckout;
 	if (!existsSync(join(tc, 'scripts/codex-review.sh'))) bad(`zaufany checkout: brak ${tc}/scripts/codex-review.sh`);

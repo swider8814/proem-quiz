@@ -1,7 +1,16 @@
 // Uruchamianie poleceń bez powłoki, z jawnie zbudowanym środowiskiem.
 import { spawn } from 'node:child_process';
-import { createWriteStream, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { createWriteStream, mkdirSync, existsSync } from 'node:fs';
+import { dirname, join, isAbsolute } from 'node:path';
+
+const SAFE_PATH = ['/usr/local/bin', '/usr/bin', '/bin'];
+
+/** Pełna ścieżka polecenia z bezpiecznego PATH (sudo i tak go nadpisuje). */
+export function resolveCmd(cmd) {
+	if (isAbsolute(cmd)) return cmd;
+	for (const d of SAFE_PATH) if (existsSync(join(d, cmd))) return join(d, cmd);
+	return cmd;
+}
 
 /**
  * Czyste środowisko: tylko to, co podane. Nie dziedziczy GH_TOKEN, ANTHROPIC_API_KEY,
@@ -25,7 +34,7 @@ export function cleanEnv(home, extra = {}) {
  * `log` – plik, do którego dopisywane jest wyjście (stdout+stderr).
  * `secretValues` – napisy wycinane z logu (np. tokeny), gdyby polecenie je wypisało.
  */
-export function run(cmd, args, { cwd, env, timeoutMs = 30 * 60_000, input, log, secretValues = [] } = {}) {
+export function run(cmd, args, { cwd, env, timeoutMs = 30 * 60_000, input, log, secretValues = [], asUser } = {}) {
 	return new Promise((resolve) => {
 		const t0 = Date.now();
 		let out;
@@ -35,7 +44,10 @@ export function run(cmd, args, { cwd, env, timeoutMs = 30 * 60_000, input, log, 
 			out.write(`\n$ ${cmd} ${args.join(' ')}\n`);
 		}
 		const scrub = (s) => secretValues.filter(Boolean).reduce((acc, v) => acc.split(v).join('***'), s);
-		const child = spawn(cmd, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+		// asUser: osobny użytkownik piaskownicy (sudoers: worker ALL=(proem-test) NOPASSWD:SETENV: ALL).
+		// Środowisko idzie przez -E (nie przez argumenty, więc klucz nie jest widoczny w `ps`).
+		const [bin, argv] = asUser ? ['/usr/bin/sudo', ['-n', '-E', '-u', asUser, '--', resolveCmd(cmd), ...args]] : [cmd, args];
+		const child = spawn(bin, argv, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
 		let stdout = '';
 		let stderr = '';
 		child.stdout.on('data', (d) => {
@@ -48,7 +60,8 @@ export function run(cmd, args, { cwd, env, timeoutMs = 30 * 60_000, input, log, 
 		});
 		const timer = setTimeout(() => {
 			stderr += `\n[timeout po ${Math.round(timeoutMs / 1000)} s]`;
-			child.kill('SIGKILL');
+			child.kill('SIGTERM'); // sudo przekazuje SIGTERM do procesu w piaskownicy
+			setTimeout(() => child.kill('SIGKILL'), 10_000).unref();
 		}, timeoutMs);
 		child.on('error', (e) => {
 			stderr += String(e);

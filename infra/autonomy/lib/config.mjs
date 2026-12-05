@@ -1,6 +1,6 @@
 // Konfiguracja hosta: zaufany plik poza repo (domyślnie ~/.config/proem/autonomy.json).
 // Polityka (ścieżki, checki, limity) pochodzi WYŁĄCZNIE z tego pliku, nigdy z gałęzi ani issue.
-import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, openSync, closeSync, unlinkSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, openSync, closeSync, unlinkSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 
@@ -14,8 +14,12 @@ export const DEFAULTS = {
 	anthropicEnvPath: join(HOME, '.config/proem/anthropic.env'),
 	trustedCheckout: join(HOME, 'trusted'),
 	workRoot: join(HOME, 'runs'),
+	// Kod kodera, Claude i testy działają jako osobny użytkownik bez dostępu do ~worker
+	// (klucze, stan, zaufany checkout). Katalog: proem-test:worker, tryb 2770.
+	sandboxUser: 'proem-test',
+	sandboxRoot: '/srv/proem-runs',
 	stateDir: join(HOME, '.local/state/proem-autonomy'),
-	npmCache: join(HOME, '.cache/proem-npm'),
+	npmCache: '/srv/proem-runs/.npm-cache',
 	chromePath: null,
 	baseBranch: 'main',
 	branchPrefix: 'automation/issue-',
@@ -108,22 +112,57 @@ export function isPaused(cfg, kind) {
 }
 
 // ── Stan (dzierżawy, idempotencja, koszt) ─────────────────────────────────────
+// Supervisor i Opiekun działają równolegle i dzielą jeden plik stanu. Każdy zapis to
+// odczyt–modyfikacja–zapis pod wspólną blokadą `state.lock`, więc żaden nie nadpisze cudzych zmian.
+
+const EMPTY = () => ({ leases: {}, published: {}, reviewRequests: {}, notices: {}, costs: {}, attempts: {} });
 
 export class State {
 	constructor(dir) {
 		this.dir = dir;
 		this.file = join(dir, 'state.json');
+		this.lockFile = join(dir, 'state.lock');
 		mkdirSync(dir, { recursive: true, mode: 0o700 });
-		this.data = existsSync(this.file)
-			? JSON.parse(readFileSync(this.file, 'utf8'))
-			: { leases: {}, published: {}, reviewRequests: {}, notices: {}, costs: {}, attempts: {} };
-		for (const k of ['leases', 'published', 'reviewRequests', 'notices', 'costs', 'attempts']) this.data[k] ??= {};
 	}
 
-	save() {
-		const tmp = `${this.file}.tmp`;
-		writeFileSync(tmp, JSON.stringify(this.data, null, 2), { mode: 0o600 });
-		renameSync(tmp, this.file);
+	/** Świeży odczyt (zawsze z dysku). */
+	get data() {
+		const d = existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : EMPTY();
+		for (const [k, v] of Object.entries(EMPTY())) d[k] ??= v;
+		return d;
+	}
+
+	/** Atomowa zmiana: blokada → świeży odczyt → fn(data) → zapis. Zwraca wynik fn. */
+	update(fn) {
+		const deadline = Date.now() + 10_000;
+		let fd;
+		for (;;) {
+			try {
+				fd = openSync(this.lockFile, 'wx', 0o600);
+				break;
+			} catch (e) {
+				if (e.code !== 'EEXIST') throw e;
+				// Blokada starsza niż 30 s = po awarii procesu.
+				try {
+					if (Date.now() - statSync(this.lockFile).mtimeMs > 30_000) unlinkSync(this.lockFile);
+				} catch {}
+				if (Date.now() > deadline) throw new Error('Nie udało się zablokować state.json w 10 s');
+				Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+			}
+		}
+		try {
+			const d = this.data;
+			const out = fn(d);
+			const tmp = `${this.file}.${process.pid}.tmp`;
+			writeFileSync(tmp, JSON.stringify(d, null, 2), { mode: 0o600 });
+			renameSync(tmp, this.file);
+			return out;
+		} finally {
+			closeSync(fd);
+			try {
+				unlinkSync(this.lockFile);
+			} catch {}
+		}
 	}
 
 	monthKey(d = new Date()) {
@@ -132,20 +171,22 @@ export class State {
 
 	addCost(usd) {
 		const k = this.monthKey();
-		this.data.costs[k] = Math.round(((this.data.costs[k] ?? 0) + usd) * 10000) / 10000;
-		this.save();
+		this.update((d) => {
+			d.costs[k] = Math.round(((d.costs[k] ?? 0) + usd) * 10000) / 10000;
+		});
 	}
 
 	monthCost() {
 		return this.data.costs[this.monthKey()] ?? 0;
 	}
 
-	/** Jedna wiadomość na (klucz) – np. `pr:12:sha:abc:red-ci`; zwraca true, gdy jeszcze nie wysłana. */
+	/** Jedna wiadomość na klucz – np. `pr:12:abc:red-ci`; zwraca true, gdy jeszcze nie wysłana. */
 	once(key) {
-		if (this.data.notices[key]) return false;
-		this.data.notices[key] = new Date().toISOString();
-		this.save();
-		return true;
+		return this.update((d) => {
+			if (d.notices[key]) return false;
+			d.notices[key] = new Date().toISOString();
+			return true;
+		});
 	}
 }
 

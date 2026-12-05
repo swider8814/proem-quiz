@@ -7,12 +7,26 @@ zostaje ręczne.
 
 Kod: `infra/autonomy/`. Testy: `tests/autonomy.test.mjs` (część `npm test`).
 
+## Codzienna obsługa (ściąga)
+
+| Chcę… | Robię |
+|---|---|
+| zlecić zadanie | issue na GitHubie z opisem i kryteriami odbioru + etykiety `automation:ready` i `role:code` |
+| zobaczyć postęp | komentarze automatu pod issue i PR-em (link do PR-a, testy, koszt) |
+| zareagować na problem | filtr etykiety `automation:needs-human` – komentarz mówi dlaczego; popraw sam albo zdejmij etykietę i nadaj `automation:ready` ponownie |
+| wdrożyć na Mikrusa | jak dotąd: Actions → „Build i deploy” → Run workflow |
+| pozwolić scalać więcej plików | dopisz ścieżki do `autoMergePaths` w `~/.config/proem/autonomy.json` na workerze |
+| zatrzymać automat | `touch ~/.local/state/proem-autonomy/SUPERVISOR_PAUSE` (i/lub `MERGE_PAUSE`); wznowienie: usuń plik |
+| sprawdzić koszty | Claude Console → workspace `proem-quiz` (limit 200 USD/mies.) |
+| zaktualizować automat po zmianach w `infra/` | na workerze: `cd ~/trusted && git pull --ff-only` |
+| sprawdzić, czy worker jest zdrowy | `node infra/autonomy/doctor.mjs` |
+
 ## Granice
 
 | Kto | Ma | Nie ma |
 |---|---|---|
-| Koder Claude | narzędzia Read/Glob/Grep/Edit/Write w świeżym checkoutcie, klucz API | powłoki, sieci, tokenu GitHuba |
-| Testy | świeży HOME, cache npm, `CHROME_PATH` | tokenu GitHuba, klucza API, Dockera |
+| Koder Claude (użytkownik `proem-test`) | narzędzia Read/Glob/Grep/Edit/Write w świeżym checkoutcie, klucz API | powłoki, sieci, tokenu GitHuba, dostępu do `~worker` |
+| Testy (użytkownik `proem-test`) | świeży HOME, cache npm, `CHROME_PATH` | tokenu GitHuba, klucza API, Dockera, dostępu do `~worker` |
 | Publikacja (Supervisor) | token instalacji GitHub App (1 h, w zmiennej środowiskowej) | dowolnych poleceń od modelu |
 | Opiekun PR | ten sam token, merge z `sha` = sprawdzony head | `Actions: write`, `Workflows`, administracji |
 
@@ -22,22 +36,45 @@ Kod: `infra/autonomy/`. Testy: `tests/autonomy.test.mjs` (część `npm test`).
 - Skrypty uruchamiaj z zaufanego checkoutu `main` (`~/trusted`), aktualizowanego ręcznie.
 - Pilot: auto-merge wyłącznie dla `docs/rehearsal-16-12.md`. Wszystko inne trafia do człowieka (`automation:needs-human`).
 
-## Instalacja na workerze (użytkownik `worker`)
+## Instalacja na workerze
+
+Piaskownica (jako administrator VM): osobny użytkownik `proem-test` uruchamia Claude'a, kod kodera i testy.
+Nie ma dostępu do katalogu `worker` (klucze, stan, zaufany checkout).
+
+```bash
+sudo useradd -m -s /bin/bash proem-test
+sudo chmod 700 /home/worker
+sudo install -d -o proem-test -g worker -m 2770 /srv/proem-runs
+echo 'worker ALL=(proem-test) NOPASSWD:SETENV: ALL' | sudo tee /etc/sudoers.d/proem-test
+sudo chmod 440 /etc/sudoers.d/proem-test && sudo visudo -c
+```
+
+Zaufany checkout i konfiguracja (jako `worker`):
 
 ```bash
 sudo -iu worker
 git clone https://github.com/swider8814/proem-quiz.git ~/trusted
 cd ~/trusted && npm ci --ignore-scripts
-npx --no-install playwright-core install chromium
-node --input-type=module -e 'import { chromium } from "playwright-core"; console.log(chromium.executablePath())'
 cp infra/autonomy/policy.example.json ~/.config/proem/autonomy.json
-nano ~/.config/proem/autonomy.json      # chromePath = wynik polecenia wyżej
 chmod 600 ~/.config/proem/autonomy.json
-node infra/autonomy/doctor.mjs --create-labels
+exit
+```
+
+Chromium dla piaskownicy (jako administrator):
+
+```bash
+sudo -iu proem-test bash -c 'cd /tmp && npm i --no-save playwright-core@1.65 >/dev/null && npx --no-install playwright-core install chromium && node --input-type=module -e "import { chromium } from \"playwright-core\"; console.log(chromium.executablePath())"'
+```
+
+Wynik wpisz jako `chromePath` w `~/.config/proem/autonomy.json` workera, potem jako `worker`:
+
+```bash
+cd ~/trusted && node infra/autonomy/doctor.mjs --create-labels
 ```
 
 `doctor` sprawdza klucze (chmod 600), GitHub App i jej uprawnienia, ruleset `main`, etykiety, narzędzia
-i flagi `claude`, Chromium oraz czystość zaufanego checkoutu. Zaczynamy, gdy pokaże „Wszystko gotowe”.
+i flagi `claude`, piaskownicę (czy `proem-test` NIE czyta kluczy ani nie zmienia zaufanego checkoutu),
+Chromium oraz czystość zaufanego checkoutu. Zaczynamy, gdy pokaże „Wszystko gotowe”.
 
 ## Pierwszy przebieg (pilot)
 

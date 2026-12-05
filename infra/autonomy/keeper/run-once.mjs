@@ -35,24 +35,48 @@ export function checksVerdict(checkRuns, required) {
 	return { verdict, detail };
 }
 
+/** Ustrukturyzowany stan z komentarza-podsumowania Codexa: <!-- codex-review-state:v1 {...} --> */
+export function parseCodexState(body) {
+	const m = String(body ?? '').match(/codex-review-state:v1\s+(\{.*?\})\s*-->/s);
+	if (!m) return null;
+	try {
+		return JSON.parse(m[1]);
+	} catch {
+		return null;
+	}
+}
+
 /**
- * Stan review Codexa po prośbie z chwili `requestedAt` (ISO): clean | findings | limit | pending.
- * Uwagi w kodzie (review comments) po prośbie = findings, nawet jeśli jest też komentarz „bez uwag”.
+ * Stan review Codexa dla `sha` po prośbie z chwili `requestedAt` (ISO): clean | findings | limit | pending.
+ * 1) Komentarz-podsumowanie Codexa (edytowany w miejscu) z `commit_sha` = sprawdzany head – źródło główne.
+ * 2) Zapasowo: uwagi w kodzie po prośbie = findings; tekst „bez uwag” po prośbie = clean.
  */
-export function codexVerdict({ issueComments, reviews, reviewComments }, codex, requestedAt) {
+export function codexVerdict({ issueComments, reviews, reviewComments }, codex, requestedAt, sha) {
 	const after = (d) => Date.parse(d) >= Date.parse(requestedAt);
 	const mine = (u) => u?.login === codex.login;
-	const ic = issueComments.filter((c) => mine(c.user) && after(c.created_at));
-	const rv = reviews.filter((r) => mine(r.user) && r.submitted_at && after(r.submitted_at));
-	const rc = reviewComments.filter((c) => mine(c.user) && after(c.created_at));
 	// Apostrof typograficzny (’) i zwykły (') traktujemy tak samo.
-	const norm = (s) => String(s ?? '').replace(/[‘’]/g, "'");
-	const bodies = [...ic.map((c) => norm(c.body)), ...rv.map((r) => norm(r.body))];
-	codex = { ...codex, cleanPattern: norm(codex.cleanPattern) };
+	const norm = (s) => String(s ?? '').replace(/[\u2018\u2019]/g, "'");
 	const lower = (s) => s.toLowerCase();
-	if (bodies.some((b) => lower(b).includes(lower(codex.limitPattern)))) return 'limit';
+
+	for (const c of issueComments.filter((c) => mine(c.user))) {
+		const st = parseCodexState(c.body)?.code_review;
+		if (!st || !sha || st.commit_sha !== sha) continue;
+		if (st.has_any_findings === true || st.has_unresolved_findings === true) return 'findings';
+		if (st.has_any_findings === false && !['running', 'queued', 'pending'].includes(st.status)) return 'clean';
+		if (lower(norm(c.body)).includes(lower(codex.limitPattern))) return 'limit';
+		return 'pending';
+	}
+
+	// Zapasowo: tylko review i uwagi jawnie przypięte do tego SHA (commit_id). Komentarze bez SHA
+	// nie zatwierdzają niczego – co najwyżej sygnalizują limit użycia po naszej prośbie.
+	if (issueComments.some((c) => mine(c.user) && after(c.updated_at ?? c.created_at) && lower(norm(c.body)).includes(lower(codex.limitPattern)))) {
+		return 'limit';
+	}
+	if (!sha) return 'pending';
+	const rv = reviews.filter((r) => mine(r.user) && r.commit_id === sha);
+	const rc = reviewComments.filter((c) => mine(c.user) && (c.commit_id === sha || c.original_commit_id === sha));
 	if (rc.length) return 'findings';
-	if (bodies.some((b) => b.includes(codex.cleanPattern))) return 'clean';
+	if (rv.some((r) => norm(r.body).includes(norm(codex.cleanPattern)))) return 'clean';
 	return 'pending';
 }
 
@@ -128,7 +152,8 @@ async function handle(cfg, state, gh, p, mergePaused) {
 			reviewComments: await gh.all(gh.r(`/pulls/${N}/comments`))
 		},
 		cfg.codex,
-		req.at
+		req.at,
+		sha
 	);
 	if (codex === 'limit') return toHuman(cfg, state, gh, N, sha, 'codex-limit', 'Codex zgłosił limit użycia. Odbierz PR ręcznie albo wyślij `@codex review` później.');
 	if (codex === 'findings') return toHuman(cfg, state, gh, N, sha, 'codex-findings', 'Codex zgłosił uwagi. Na tym etapie poprawki prowadzi człowiek.');
@@ -148,8 +173,9 @@ async function handle(cfg, state, gh, p, mergePaused) {
 	if (!APPLY) return;
 	if (mergePaused) return log(`#${N}: MERGE_PAUSE – nie scalam.`);
 	const m = await gh.api('PUT', gh.r(`/pulls/${N}/merge`), { merge_method: cfg.mergeMethod, sha });
-	state.data.notices[`merged:${N}`] = { sha, mergeSha: m.sha, at: new Date().toISOString() };
-	state.save();
+	state.update((d) => {
+		d.notices[`merged:${N}`] = { sha, mergeSha: m.sha, at: new Date().toISOString() };
+	});
 	log(`#${N}: scalono (${cfg.mergeMethod}) → ${m.sha.slice(0, 7)}.`);
 }
 

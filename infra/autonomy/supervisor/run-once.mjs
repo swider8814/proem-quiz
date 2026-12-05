@@ -100,9 +100,13 @@ function fill(tpl, vars) {
 async function work(cfg, state, gh, it) {
 	const N = it.number;
 	const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+	// Prywatny katalog workera (raport, logi, publikacja) i osobny katalog piaskownicy (kod, Claude, testy).
 	const runDir = join(cfg.workRoot, `issue-${N}-${stamp}`);
-	const dirs = { work: join(runDir, 'work'), pub: join(runDir, 'publish'), home: join(runDir, 'home'), testHome: join(runDir, 'test-home') };
-	for (const d of Object.values(dirs).slice(2)) mkdirSync(d, { recursive: true, mode: 0o700 });
+	const boxDir = join(cfg.sandboxRoot, `issue-${N}-${stamp}`);
+	const dirs = { work: join(boxDir, 'work'), home: join(boxDir, 'home'), testHome: join(boxDir, 'test-home'), pub: join(runDir, 'publish'), privHome: join(runDir, 'home') };
+	mkdirSync(dirs.privHome, { recursive: true, mode: 0o700 });
+	const box = cfg.sandboxUser;
+	if (!box && !cfg.allowNoSandbox) throw new Error('Brak sandboxUser w konfiguracji – odmawiam uruchomienia kodu kodera jako worker.');
 	const logFile = join(runDir, 'run.log');
 	const report = { issue: N, title: it.title, startedAt: new Date().toISOString(), runDir, steps: [] };
 	const step = (name, data) => {
@@ -111,9 +115,10 @@ async function work(cfg, state, gh, it) {
 		log(`• ${name}`, data ? JSON.stringify(data) : '');
 	};
 
-	state.data.attempts[N] = (state.data.attempts[N] ?? 0) + 1;
-	state.data.leases[N] = { runDir, pid: process.pid, at: report.startedAt };
-	state.save();
+	state.update((d) => {
+		d.attempts[N] = (d.attempts[N] ?? 0) + 1;
+		d.leases[N] = { runDir, pid: process.pid, at: report.startedAt };
+	});
 	await gh.addLabels(N, [cfg.labels.running]);
 	await gh.removeLabel(N, cfg.labels.ready);
 
@@ -123,8 +128,10 @@ async function work(cfg, state, gh, it) {
 		report.baseSha = base;
 		const url = `https://github.com/${cfg.repo}.git`;
 		const gitEnv = cleanEnv(dirs.home);
-		await must('git', ['clone', '--quiet', '--no-tags', '--depth', '50', url, dirs.work], { env: gitEnv, log: logFile });
-		await must('git', ['-C', dirs.work, 'checkout', '--quiet', '--detach', base], { env: gitEnv, log: logFile });
+		const sb = { env: gitEnv, asUser: box };
+		await must('mkdir', ['-p', '-m', '0750', dirs.work, dirs.home, dirs.testHome], sb);
+		await must('git', ['clone', '--quiet', '--no-tags', '--depth', '50', url, dirs.work], { ...sb, log: logFile });
+		await must('git', ['-C', dirs.work, 'checkout', '--quiet', '--detach', base], { ...sb, log: logFile });
 		step('checkout', { base });
 
 		// 2. Koder Claude: tylko narzędzia plikowe, klucz API jako jedyny sekret w środowisku.
@@ -139,11 +146,12 @@ async function work(cfg, state, gh, it) {
 		const apiKey = readEnvFile(cfg.anthropicEnvPath).ANTHROPIC_API_KEY;
 		if (!apiKey) throw new Error(`Brak ANTHROPIC_API_KEY w ${cfg.anthropicEnvPath}`);
 		const args = [...cfg.claude.args];
-		const help = await run(cfg.claude.bin, ['--help'], { env: cleanEnv(dirs.home) });
+		const help = await run(cfg.claude.bin, ['--help'], { env: cleanEnv(dirs.privHome) });
 		if (help.stdout.includes('--max-budget-usd')) args.push('--max-budget-usd', String(cfg.budgets.perRun));
 		const c = await run(cfg.claude.bin, args, {
 			cwd: dirs.work,
 			env: cleanEnv(dirs.home, { ANTHROPIC_API_KEY: apiKey }),
+			asUser: box,
 			input: task,
 			timeoutMs: cfg.claude.timeoutMinutes * 60_000,
 			log: join(runDir, 'claude.log'),
@@ -162,16 +170,16 @@ async function work(cfg, state, gh, it) {
 		writeFileSync(join(runDir, 'handoff.md'), handoff, { mode: 0o600 });
 
 		// 3. Rzeczywisty diff (z nowymi plikami, zmianą nazw i trybu).
-		await must('git', ['-C', dirs.work, 'add', '-A'], { env: gitEnv });
-		const ns = (await must('git', ['-C', dirs.work, 'diff', '--cached', '--name-status', '-M', base], { env: gitEnv })).stdout;
-		const summary = (await must('git', ['-C', dirs.work, 'diff', '--cached', '--summary', base], { env: gitEnv })).stdout;
+		await must('git', ['-C', dirs.work, 'add', '-A'], sb);
+		const ns = (await must('git', ['-C', dirs.work, 'diff', '--cached', '--name-status', '-M', base], sb)).stdout;
+		const summary = (await must('git', ['-C', dirs.work, 'diff', '--cached', '--summary', base], sb)).stdout;
 		const changes = parseNameStatus(ns);
 		const verdict = classifyChanges(changes, cfg, { modeChanges: parseModeChanges(summary) });
 		step('diff', { files: changes.map((x) => x.path), autoMerge: verdict.autoMerge, reasons: verdict.reasons });
 		if (!changes.length) throw new Error(`Koder nie wprowadził zmian. Jego podsumowanie:\n\n${handoff}`);
-		const ws = await run('git', ['-C', dirs.work, 'diff', '--cached', '--check', base], { env: gitEnv });
+		const ws = await run('git', ['-C', dirs.work, 'diff', '--cached', '--check', base], sb);
 		if (ws.code !== 0) throw new Error(`git diff --check zgłasza błędy białych znaków:\n${ws.stdout.slice(0, 1500)}`);
-		const patch = (await must('git', ['-C', dirs.work, 'diff', '--cached', '--binary', base], { env: gitEnv })).stdout;
+		const patch = (await must('git', ['-C', dirs.work, 'diff', '--cached', '--binary', base], sb)).stdout;
 		writeFileSync(join(runDir, 'change.patch'), patch, { mode: 0o600 });
 
 		// 4. Testy na tym samym drzewie – bez tokenów i bez klucza API.
@@ -181,7 +189,7 @@ async function work(cfg, state, gh, it) {
 		});
 		const results = [];
 		for (const t of cfg.tests) {
-			const r = await run(t[0], t.slice(1), { cwd: dirs.work, env: testEnv, log: join(runDir, 'tests.log'), timeoutMs: 40 * 60_000 });
+			const r = await run(t[0], t.slice(1), { cwd: dirs.work, env: testEnv, asUser: box, log: join(runDir, 'tests.log'), timeoutMs: 40 * 60_000 });
 			results.push({ cmd: t.join(' '), code: r.code, seconds: Math.round(r.ms / 1000) });
 			if (r.code !== 0) {
 				step('tests', { results });
@@ -194,7 +202,7 @@ async function work(cfg, state, gh, it) {
 		// 5. Publikacja z osobnego checkoutu – jedyne miejsce z tokenem (przez env, nie argumenty).
 		const bot = await gh.botLogin();
 		const botUser = await gh.api('GET', `/users/${encodeURIComponent(bot)}`);
-		const authEnv = cleanEnv(dirs.home, {
+		const authEnv = cleanEnv(dirs.privHome, {
 			GIT_CONFIG_COUNT: '1',
 			GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
 			GIT_CONFIG_VALUE_0: await gh.gitAuthHeader(),
@@ -232,20 +240,22 @@ async function work(cfg, state, gh, it) {
 		step('pr', { number: pr.number, url: pr.html_url });
 
 		// 6. Prośba o review Codexa – zaufana kopia skryptu, tylko numer PR jako argument.
-		const reviewUrl = await requestCodexReview(cfg, state, gh, pr.number, pr.head.sha, dirs.home);
+		const reviewUrl = await requestCodexReview(cfg, state, gh, pr.number, pr.head.sha, dirs.privHome);
 		step('codex-request', { url: reviewUrl });
 
-		state.data.published[N] = { pr: pr.number, branch, head, base, costUsd: cost, at: new Date().toISOString() };
-		delete state.data.leases[N];
-		state.save();
+		state.update((d) => {
+			d.published[N] = { pr: pr.number, branch, head, base, costUsd: cost, at: new Date().toISOString() };
+			delete d.leases[N];
+		});
 		await gh.removeLabel(N, cfg.labels.running);
 		await gh.comment(N, `🤖 PR gotowy: #${pr.number}. Testy lokalne przeszły, poproszono Codexa o review. Dalej prowadzi go Opiekun PR.`);
 		report.finishedAt = new Date().toISOString();
 		step('done', { pr: pr.number });
 	} catch (e) {
 		step('error', { message: String(e.message ?? e).slice(0, 2000) });
-		delete state.data.leases[N];
-		state.save();
+		state.update((d) => {
+			delete d.leases[N];
+		});
 		await toHuman(gh, state, cfg, N, `${String(e.message ?? e).slice(0, 3000)}\n\nKatalog biegu na workerze: \`${runDir}\``);
 		process.exitCode = 1;
 	}
@@ -272,8 +282,9 @@ export async function requestCodexReview(cfg, state, gh, pr, sha, home) {
 		if (r.code !== 0) throw new Error(`codex-review.sh → kod ${r.code}: ${r.stderr.slice(-300)}`);
 		url = r.stdout.trim();
 	}
-	state.data.reviewRequests[key] = { url, at: new Date().toISOString() };
-	state.save();
+	state.update((d) => {
+		d.reviewRequests[key] = { url, at: new Date().toISOString() };
+	});
 	return url;
 }
 

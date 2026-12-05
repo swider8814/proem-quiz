@@ -4,8 +4,11 @@ import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { globToRegExp, classifyChanges, parseNameStatus, parseModeChanges, changesFromPullFiles } from '../infra/autonomy/lib/policy.mjs';
 import { appJwt } from '../infra/autonomy/lib/github.mjs';
 import { cleanEnv } from '../infra/autonomy/lib/sh.mjs';
-import { DEFAULTS } from '../infra/autonomy/lib/config.mjs';
-import { checksVerdict, codexVerdict } from '../infra/autonomy/keeper/run-once.mjs';
+import { DEFAULTS, State } from '../infra/autonomy/lib/config.mjs';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checksVerdict, codexVerdict, parseCodexState } from '../infra/autonomy/keeper/run-once.mjs';
 
 let n = 0;
 const t = (name, fn) => {
@@ -97,19 +100,57 @@ t('checki: wszystkie success → ok; failure → red; brak → pending; liczy si
 	);
 });
 
-t('Codex: odpowiedź sprzed prośby się nie liczy; uwagi w kodzie wygrywają z „bez uwag”; limit', () => {
+t('Codex (zapasowo): liczy się tylko review przypięte do SHA; komentarz bez SHA nie zatwierdza', () => {
 	const codex = DEFAULTS.codex;
 	const at = '2026-12-05T10:00:00Z';
 	const u = { login: codex.login };
-	const clean = { user: u, created_at: '2026-12-05T10:05:00Z', body: 'Codex Review: Didn’t find any major issues. 👍' };
-	const old = { ...clean, created_at: '2026-12-05T09:00:00Z' };
-	const inline = { user: u, created_at: '2026-12-05T10:06:00Z', body: 'P1: …' };
 	const none = { issueComments: [], reviews: [], reviewComments: [] };
-	assert.equal(codexVerdict({ ...none, issueComments: [old] }, codex, at), 'pending');
-	assert.equal(codexVerdict({ ...none, issueComments: [clean] }, codex, at), 'clean');
-	assert.equal(codexVerdict({ ...none, issueComments: [clean], reviewComments: [inline] }, codex, at), 'findings');
-	assert.equal(codexVerdict({ ...none, issueComments: [{ ...clean, body: 'You have reached your Codex usage limit.' }] }, codex, at), 'limit');
-	assert.equal(codexVerdict({ ...none, issueComments: [{ ...clean, user: { login: 'ktos' } }] }, codex, at), 'pending');
+	const cleanComment = { user: u, created_at: '2026-12-05T10:05:00Z', body: 'Codex Review: Didn’t find any major issues. 👍' };
+	assert.equal(codexVerdict({ ...none, issueComments: [cleanComment] }, codex, at, 'B'), 'pending');
+	const reviewB = { user: u, commit_id: 'B', submitted_at: '2026-12-05T10:05:00Z', body: "Didn't find any major issues." };
+	assert.equal(codexVerdict({ ...none, reviews: [reviewB] }, codex, at, 'B'), 'clean');
+	// review commita A opublikowane PO prośbie o B nie zatwierdza B
+	assert.equal(codexVerdict({ ...none, reviews: [{ ...reviewB, commit_id: 'A' }] }, codex, at, 'B'), 'pending');
+	const inline = { user: u, commit_id: 'B', created_at: '2026-12-05T10:06:00Z', body: 'P1' };
+	assert.equal(codexVerdict({ ...none, reviews: [reviewB], reviewComments: [inline] }, codex, at, 'B'), 'findings');
+	assert.equal(codexVerdict({ ...none, reviews: [{ ...reviewB, user: { login: 'ktos' } }] }, codex, at, 'B'), 'pending');
+	assert.equal(codexVerdict({ ...none, issueComments: [{ ...cleanComment, body: 'You have reached your Codex usage limit.' }] }, codex, at, 'B'), 'limit');
+});
+
+t('stan: dwie instancje (Supervisor i Opiekun) nie gubią swoich zapisów', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'state-'));
+	const sup = new State(dir);
+	const kee = new State(dir);
+	sup.addCost(4);
+	assert.equal(kee.once('pr:1:abc:red-ci'), true);
+	kee.update((d) => {
+		d.reviewRequests['1:abc'] = { url: 'u', at: 'x' };
+	});
+	sup.update((d) => {
+		d.attempts[7] = 1;
+	});
+	assert.equal(kee.monthCost(), 4);
+	assert.equal(sup.data.reviewRequests['1:abc'].url, 'u');
+	assert.equal(kee.data.attempts[7], 1);
+	assert.equal(sup.once('pr:1:abc:red-ci'), false);
+});
+
+t('Codex: podsumowanie codex-review-state dla aktualnego SHA ma pierwszeństwo', () => {
+	const codex = DEFAULTS.codex;
+	const u = { login: codex.login };
+	const at = '2026-12-05T10:00:00Z';
+	const st = (sha, extra) =>
+		`<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 ${JSON.stringify({ code_review: { commit_sha: sha, ...extra } })} -->\nCodex Review Summary`;
+	// komentarz założony PRZED prośbą, ale edytowany w miejscu – liczy się SHA, nie data
+	const c = (body) => ({ user: u, created_at: '2026-12-05T08:00:00Z', updated_at: '2026-12-05T10:03:00Z', body });
+	const none = { reviews: [], reviewComments: [] };
+	assert.equal(parseCodexState(st('abc', { status: 'running' })).code_review.commit_sha, 'abc');
+	assert.equal(codexVerdict({ ...none, issueComments: [c(st('abc', { status: 'running', has_any_findings: null }))] }, codex, at, 'abc'), 'pending');
+	assert.equal(codexVerdict({ ...none, issueComments: [c(st('abc', { status: 'completed', has_any_findings: false }))] }, codex, at, 'abc'), 'clean');
+	assert.equal(codexVerdict({ ...none, issueComments: [c(st('abc', { status: 'completed', has_any_findings: true }))] }, codex, at, 'abc'), 'findings');
+	// stan dla innego (starego) SHA nie zatwierdza nowego heada
+	assert.equal(codexVerdict({ ...none, issueComments: [c(st('old', { status: 'completed', has_any_findings: false }))] }, codex, at, 'abc'), 'pending');
+	assert.equal(parseCodexState('zwykły komentarz'), null);
 });
 
 console.log(`\nautonomy: ${n} testów OK`);
