@@ -216,6 +216,8 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 	// dalej co 4 h (ostatnia wartość powtarzana)
 	assert.equal(codexRetryPlan({ count: 5, firstAt: at(0) }, at(10 * h), codex, t0 + 13.9 * h).action, 'wait');
 	assert.equal(codexRetryPlan({ count: 5, firstAt: at(0) }, at(10 * h), codex, t0 + 14 * h).action, 'retry');
+	// stan zapisany przy pierwszym wykryciu (count 0): po 24 h od niego → człowiek, nawet bez żadnego ponowienia
+	assert.equal(codexRetryPlan({ count: 0, firstAt: at(0) }, at(0), codex, t0 + 25 * h).action, 'give-up');
 	// po 24 h od pierwszej porażki → człowiek
 	assert.equal(codexRetryPlan({ count: 7, firstAt: at(0) }, at(22 * h), codex, t0 + 24.1 * h).action, 'give-up');
 });

@@ -187,7 +187,9 @@ async function handle(cfg, state, gh, p, mergePaused) {
 	const waited = (Date.now() - Date.parse(req.at)) / 60_000;
 	if (codex === 'limit' || (codex === 'pending' && waited > cfg.codex.waitMinutes)) {
 		const why = codex === 'limit' ? 'limit użycia Codexa' : `brak odpowiedzi Codexa po ${Math.round(waited)} min`;
-		const retry = state.data.codexRetries[key];
+		// Początek okna zapisany przy PIERWSZYM wykryciu porażki – limit 24 h liczy się od niej,
+		// także gdy worker był wyłączony między biegami (review Codexa #106).
+		const retry = state.update((d) => (d.codexRetries[key] ??= { count: 0, firstAt: new Date().toISOString(), lastReason: why }));
 		const plan = codexRetryPlan(retry, req.at, cfg.codex);
 		if (plan.action === 'give-up') {
 			return toHuman(cfg, state, gh, N, sha, 'codex-retry-exhausted', `${why}; ponawiałem prośbę o review przez ${cfg.codex.retryForHours} h bez skutku. Wyślij \`@codex review\` ręcznie albo odbierz PR sam.`);
@@ -198,7 +200,7 @@ async function handle(cfg, state, gh, p, mergePaused) {
 		if (!APPLY) return log(`#${N}: ${why} – z --apply ponowię prośbę o review.`);
 		await requestCodexReview(cfg, state, gh, N, sha, mkdtempSync(join(tmpdir(), 'keeper-')), { force: true });
 		state.update((d) => {
-			const r = d.codexRetries[key] ?? { count: 0, firstAt: new Date().toISOString() };
+			const r = d.codexRetries[key];
 			d.codexRetries[key] = { ...r, count: r.count + 1, lastReason: why };
 		});
 		return log(`#${N}: ${why} – ponowiono prośbę o review (próba ${(retry?.count ?? 0) + 1}).`);
