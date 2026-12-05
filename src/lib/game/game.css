@@ -137,10 +137,11 @@
 	transition: transform 0.06s, opacity 0.2s;
 }
 .g-tile:active { transform: translate(3px, 3px); }
-.g-tile.a0 { background: var(--a0); }
-.g-tile.a1 { background: var(--a1); }
-.g-tile.a2 { background: var(--a2); }
-.g-tile.a3 { background: var(--a3); }
+/* --aN-text: czytelny napis na kaflu danego koloru (tileText w theme.ts); brak = --tile-text stylu */
+.g-tile.a0 { background: var(--a0); color: var(--a0-text, var(--tile-text)); }
+.g-tile.a1 { background: var(--a1); color: var(--a1-text, var(--tile-text)); }
+.g-tile.a2 { background: var(--a2); color: var(--a2-text, var(--tile-text)); }
+.g-tile.a3 { background: var(--a3); color: var(--a3-text, var(--tile-text)); }
 .g-tile.dim { opacity: 0.25; }
 .g-tile .shape { flex-shrink: 0; }
 .game[data-style='calm'] .g-tile { background: var(--surface); }
