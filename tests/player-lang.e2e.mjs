@@ -39,9 +39,9 @@ try {
 	ok(await ph.isVisible('text=Введіть PIN гри'), 'po wyborze ukraińskiego ekran PIN po ukraińsku');
 	await ph.fill('#pin', g1.pin);
 	await ph.click('button:has-text("Далі")');
-	await ph.waitForSelector('text=або введіть свій');
+	await ph.waitForSelector('button:has-text("Введіть свій нік")');
 	ok(await ph.isVisible('.langpick'), 'quiz pozwala – wybór języka widoczny na ekranie nicka');
-	await ph.click('text=або введіть свій');
+	await ph.click('button:has-text("Введіть свій нік")');
 	await ph.fill('input[aria-label="Ваш нік"]', 'Олена     Щука');
 	ok(await ph.isVisible('text=На екрані: Olena Shchuka'), 'podgląd scala spacje jak serwer (review Codexa)');
 	await ph.fill('input[aria-label="Ваш нік"]', 'Олена');
@@ -58,7 +58,7 @@ try {
 	await ph2.goto(`${srv.base}/play?pin=${g2.pin}`);
 	await ph2.waitForSelector('text=Dołącz do gry');
 	ok(!(await ph2.isVisible('.langpick')), 'quiz blokuje – przycisku języka nie ma');
-	ok(await ph2.isVisible('text=albo wpisz własny'), 'quiz blokuje – napisy w języku quizu mimo zapamiętanego wyboru');
+	ok(await ph2.isVisible('button:has-text("Wpisz własny nick")'), 'quiz blokuje – napisy w języku quizu mimo zapamiętanego wyboru');
 
 	// ── Styl „kolorowy” (biały tekst motywu, biała pigułka): napis wyboru języka nie może zniknąć ──
 	const g3 = await game('Kolorowy', true, 'theme_proem_vivid');
@@ -66,7 +66,7 @@ try {
 	await ph3.goto(`${srv.base}/play`);
 	await ph3.fill('#pin', g3.pin);
 	await ph3.click('button:has-text("Dalej")');
-	await ph3.waitForSelector('text=albo wpisz własny');
+	await ph3.waitForSelector('button:has-text("Wpisz własny nick")');
 	const vivid = await ph3.$eval('.langpick', (l) => { const c = getComputedStyle(l); return [c.color, c.backgroundColor]; });
 	ok(vivid[0] !== vivid[1], `wybór języka czytelny w stylu kolorowym (${vivid.join(' na ')})`);
 	// ── Quiz po angielsku, panel po polsku: przyciski i okna prowadzącego w języku quizu, bez mieszania ──
