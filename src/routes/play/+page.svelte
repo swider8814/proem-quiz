@@ -515,8 +515,8 @@
 			{:else if q.type === 'truefalse'}
 				<main class="tiles two text">
 					{#if q.thumbs}
-						<button class="g-tile a1 thumb" aria-label={L.true} onclick={() => answer({ choice: true })} in:scale={{ start: 0.8, duration: 320, easing: backOut }}><Icon name="thumbUp" size="5rem" /></button>
-						<button class="g-tile a0 thumb" aria-label={L.false} onclick={() => answer({ choice: false })} in:scale={{ start: 0.8, delay: 70, duration: 320, easing: backOut }}><Icon name="thumbDown" size="5rem" /></button>
+						<button class="g-tile a1 thumb" onclick={() => answer({ choice: true })} in:scale={{ start: 0.8, duration: 320, easing: backOut }}><Icon name="thumbUp" size="5rem" /><span class="thumb-label">{L.true}</span></button>
+						<button class="g-tile a0 thumb" onclick={() => answer({ choice: false })} in:scale={{ start: 0.8, delay: 70, duration: 320, easing: backOut }}><Icon name="thumbDown" size="5rem" /><span class="thumb-label">{L.false}</span></button>
 					{:else}
 						<button class="g-tile a1" onclick={() => answer({ choice: true })}><Shape i={1} size={34} color={shapeColor(style)} /><span class="tile-text">{L.true}</span></button>
 						<button class="g-tile a0" onclick={() => answer({ choice: false })}><Shape i={0} size={34} color={shapeColor(style)} /><span class="tile-text">{L.false}</span></button>
@@ -667,7 +667,8 @@
 	.result.bad :global(.g-box) { background: var(--a0); }
 	.plus { align-self: center; font-size: 1.6rem; }
 	.cd { width: 7rem; height: 7rem; border-radius: 50%; display: grid; place-items: center; font-size: 3.4rem; font-weight: 900; background: var(--accent); font-variant-numeric: tabular-nums; }
-	.tiles .g-tile.thumb { justify-content: center; }
+	.tiles .g-tile.thumb { justify-content: center; flex-direction: column; gap: 4px; }
+	.thumb-label { font-size: 1rem; font-weight: 700; line-height: 1.2; }
 	.tiles.pics .g-tile { flex-direction: column; justify-content: center; gap: 6px; padding: 8px; }
 	.pic { width: 100%; flex: 1; min-height: 0; max-height: 22vh; object-fit: contain; background: #fff; border-radius: 6px; }
 	.small-label { font-size: 1rem; }

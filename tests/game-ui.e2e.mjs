@@ -240,10 +240,15 @@ try {
 	};
 
 	// ── Pytanie 2: prawda/fałsz ───────────────────────────────────────────
-	await phones[0].waitForSelector('button.thumb[aria-label="Prawda"] svg');
+	await phones[0].waitForSelector('button.thumb svg');
 	ok((await host.$$('.answers .thumb svg')).length === 2, 'prawda/fałsz jako kciuki: telefon i ekran');
+	// Podpis pod kciukiem i dostępna nazwa przycisku ze słowem (młodsze dzieci, czytniki ekranu)
+	await phones[0].getByRole('button', { name: 'Prawda', exact: true }).waitFor();
+	await phones[0].getByRole('button', { name: 'Fałsz', exact: true }).waitFor();
+	const thumbLabels = await phones[0].$$eval('button.thumb .thumb-label', (els) => els.map((e) => ({ t: e.textContent.trim(), visible: e.getBoundingClientRect().height > 0 })));
+	ok(JSON.stringify(thumbLabels.map((l) => l.t)) === '["Prawda","Fałsz"]' && thumbLabels.every((l) => l.visible), `podpisy pod kciukami widoczne: ${JSON.stringify(thumbLabels)}`);
 	await snap(phones[0], '09e-telefon-kciuki');
-	for (const p of phones) await p.click('button[aria-label="Prawda"]');
+	for (const p of phones) await p.getByRole('button', { name: 'Prawda', exact: true }).click();
 	await phones[0].waitForSelector('text=Dobrze!');
 	ok(true, 'prawda/fałsz działa');
 	await host.waitForSelector('.dist .barv');
