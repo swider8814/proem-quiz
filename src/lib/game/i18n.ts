@@ -18,7 +18,7 @@ const pl = {
 	yourNick: 'Twój nick',
 	teamName: 'Nazwa drużyny',
 	drawAgain: 'Wylosuj inny',
-	ownNick: 'albo wpisz własny',
+	ownNick: 'Wpisz własny nick',
 	youAreIn: 'Jesteś w grze!',
 	waitForStart: 'Patrz na ekran – zaraz zaczynamy.',
 	question: 'Pytanie',
@@ -128,7 +128,7 @@ type Dict = typeof pl;
 const en: Dict = {
 	...pl,
 	enterPin: 'Enter game PIN', pinHint: 'The PIN is on the host’s screen', go: 'Next', join: 'Join game', yourNick: 'Your nickname',
-	teamName: 'Team name', drawAgain: 'Draw another', ownNick: 'or type your own', youAreIn: 'You’re in!', waitForStart: 'Watch the screen – we’re about to start.',
+	teamName: 'Team name', drawAgain: 'Draw another', ownNick: 'Type your own nickname', youAreIn: 'You’re in!', waitForStart: 'Watch the screen – we’re about to start.',
 	question: 'Question', of: 'of', getReady: 'Get ready…', answerSent: 'Answer sent!', waitOthers: 'Waiting for the others…', correct: 'Correct!',
 	wrong: 'Not quite', missed: 'Time’s up', points: 'pts', streak: 'Streak', bonus: 'bonus', place: 'place', inGame: (n: number) => `Players in the game: ${n}`, youAre: 'You are in', atPlace: (n: number) => `You are in place ${n}`,
 	behind: 'pts behind the player ahead', leader: 'You’re in the lead!', gameOver: 'Game over!', thanks: 'Thanks for playing', topAndYou: 'Ranking', showAll: (n: number) => `Show everyone (${n})`, hideAll: 'Collapse list', you: 'You',
@@ -159,7 +159,7 @@ const en: Dict = {
 const uk: Dict = {
 	...pl,
 	enterPin: 'Введіть PIN гри', pinHint: 'PIN видно на екрані ведучого', go: 'Далі', join: 'Приєднатися', yourNick: 'Ваш нік',
-	teamName: 'Назва команди', drawAgain: 'Інший нік', ownNick: 'або введіть свій', youAreIn: 'Ви в грі!', waitForStart: 'Дивіться на екран – зараз почнемо.',
+	teamName: 'Назва команди', drawAgain: 'Інший нік', ownNick: 'Введіть свій нік', youAreIn: 'Ви в грі!', waitForStart: 'Дивіться на екран – зараз почнемо.',
 	question: 'Питання', of: 'з', getReady: 'Приготуйтеся…', answerSent: 'Відповідь надіслано!', waitOthers: 'Чекаємо на інших…', correct: 'Правильно!',
 	wrong: 'На жаль, ні', missed: 'Час минув', points: 'балів', streak: 'Серія', bonus: 'бонус', place: 'місце', inGame: (n: number) => `Гравців у грі: ${n}`, youAre: 'Ви на', atPlace: (n: number) => `Ви на ${n}-му місці`,
 	behind: 'балів до гравця попереду', leader: 'Ви лідер!', gameOver: 'Кінець гри!', thanks: 'Дякуємо за гру', topAndYou: 'Рейтинг', showAll: (n: number) => `Показати всіх (${n})`, hideAll: 'Згорнути список', you: 'Ви',

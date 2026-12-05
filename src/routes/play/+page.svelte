@@ -382,7 +382,7 @@
 					<div class="nick-show">{#if info.avatars !== false}<Avatar id={avatar} size="1.5em" animated />{/if}<span>{suggestion}</span></div>
 					<button type="button" class="g-btn ghost wide" onclick={reroll}><Icon name="dice" /> {L.drawAgain}</button>
 					{#if info.nicknameMode !== 'random-only'}
-						<button type="button" class="linkish" onclick={() => (ownNick = true)}>{L.ownNick}</button>
+						<button type="button" class="g-btn ghost wide own-nick" onclick={() => (ownNick = true)}><Icon name="edit" /> {L.ownNick}</button>
 					{/if}
 				{:else}
 					<input class="g-input" maxlength="20" bind:value={nick} autocomplete="off" autocapitalize="words" aria-label={team ? L.teamName : L.yourNick} aria-describedby={shownNick ? 'nick-latin' : undefined} />
@@ -638,6 +638,8 @@
 	.nick-show span { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
 	@media (max-width: 519px) { .nick-show { font-size: 1.55rem; } }
 	.linkish { background: none; border: 0; font: inherit; font-weight: 700; text-decoration: underline; color: inherit; cursor: pointer; padding: 6px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; }
+	/* Drugorzędny względem „Wylosuj inny”: ta sama szerokość, lżejszy wygląd, cel dotyku ≥ 44 px. */
+	.own-nick { font-size: 1rem; min-height: 46px; padding-block: 0.5em; box-shadow: none; }
 	.msg { text-align: center; }
 	.msg p { margin: 0; }
 	.msg .g-chip { align-self: center; }

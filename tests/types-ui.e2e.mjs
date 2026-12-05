@@ -55,7 +55,7 @@ try {
 	const phone = await (await browser.newContext({ ...devices['iPhone 14'] })).newPage();
 	phone.on('pageerror', (e) => errors.push(String(e)));
 	await phone.goto(`${srv.base}/play?pin=${pin}`);
-	await phone.click('text=albo wpisz własny');
+	await phone.click('button:has-text("Wpisz własny nick")');
 	await phone.fill('input[aria-label="Twój nick"]', '=1+1 Ola');
 	await phone.click('button:has-text("Dołącz do gry")');
 	await phone.waitForSelector('text=Jesteś w grze!');

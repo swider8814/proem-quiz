@@ -73,7 +73,7 @@ try {
 	await phones[0].click('button:has-text("Dalej")');
 	await phones[0].waitForSelector('.nick-show');
 	await snap(phones[0], '02-telefon-nick');
-	await phones[0].click('text=albo wpisz własny');
+	await phones[0].click('button:has-text("Wpisz własny nick")');
 	await phones[0].fill('input[aria-label="Twój nick"]', 'Kasia');
 	await phones[0].click('button:has-text("Dołącz do gry")');
 	await phones[0].waitForSelector('text=Jesteś w grze!');
@@ -84,7 +84,7 @@ try {
 	await phones[1].waitForSelector('text=Jesteś w grze!');
 	// Telefon 3: wulgarny nick odrzucony, potem poprawny
 	await phones[2].goto(`${srv.base}/play?pin=${pin}`);
-	await phones[2].click('text=albo wpisz własny');
+	await phones[2].click('button:has-text("Wpisz własny nick")');
 	await phones[2].fill('input[aria-label="Twój nick"]', 'kurwa');
 	await phones[2].click('button:has-text("Dołącz do gry")');
 	await phones[2].waitForSelector('text=Wybierz inny nick.');

@@ -81,6 +81,23 @@ try {
 		await host.waitForFunction((n) => document.querySelectorAll('.players .player').length === n, i + 1);
 		ok((await countText()) === (i === 0 ? '1 gracz' : '2 gracze'), `lobby: „${await countText()}”`);
 	}
+	// „Wpisz własny nick” jako przycisk (#98): szerokość jak „Wylosuj inny”, ≥ 44 px, widoczny bez przewijania
+	// na iPhonie SE 2./3. generacji (375×667) – nie chowa się pod przypiętym paskiem „Dołącz do gry”.
+	{
+		const se = await (await browser.newContext({ ...devices['iPhone SE'], viewport: { width: 375, height: 667 } })).newPage();
+		await se.goto(`${srv.base}/play?pin=${pin}`);
+		await se.waitForSelector('button.own-nick');
+		await se.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+		const m = await se.evaluate(() => {
+			const btn = document.querySelector('button.own-nick');
+			const own = btn.getBoundingClientRect(), reroll = btn.previousElementSibling.getBoundingClientRect(), bar = document.querySelector('.join-bar').getBoundingClientRect();
+			return { h: Math.round(own.height), w: Math.round(own.width), rerollW: Math.round(reroll.width), below: reroll.bottom <= own.top, top: Math.round(own.top), bottom: Math.round(own.bottom), barTop: Math.round(bar.top), scrollY };
+		});
+		ok(m.h >= 44 && m.w === m.rerollW && m.below && m.top >= 0 && m.bottom <= m.barTop && m.scrollY === 0, `iPhone SE: „Wpisz własny nick” pod „Wylosuj inny”, widoczny bez przewijania ${JSON.stringify(m)}`);
+		await se.click('button:has-text("Wpisz własny nick")');
+		await se.waitForSelector('input[aria-label="Twój nick"]');
+		ok(true, 'przycisk przełącza na pole własnego nicka');
+	}
 	await snap(host, 'ux-04-prowadzacy-lobby');
 	// Pasek prowadzącego: „Zaczynamy” jako jedyny przycisk główny, na końcu paska.
 	const bar = await host.$$eval('.controls .g-btn', (bs) => bs.map((b) => ({ t: b.textContent.trim(), primary: b.classList.contains('primary') })));
