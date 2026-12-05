@@ -1,0 +1,15 @@
+[Unit]
+Description=Proem Quiz – Opiekun PR: CI + Codex → merge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/trusted
+# Domyślnie tryb tylko do odczytu. Wykonanie: w ~/.config/proem/keeper.env ustaw PROEM_ARGS=--apply
+Environment=PROEM_ARGS=
+EnvironmentFile=-%h/.config/proem/keeper.env
+ExecStart=/usr/bin/node infra/autonomy/keeper/run-once.mjs $PROEM_ARGS
+TimeoutStartSec=90min
+Nice=5
+NoNewPrivileges=yes

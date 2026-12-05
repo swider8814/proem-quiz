@@ -1,0 +1,13 @@
+# Kontrakt ról (docelowy). Na etapie pilota działa tylko rola `code` z jednym slotem.
+# Kolejne role (qa, design, write, review_docs) włączamy po udanym pilocie – pakiety C–E.
+repository: swider8814/proem-quiz
+max_workers: 4
+max_auto_attempts: 2
+roles:
+  code:        { label: "role:code", max_workers: 2 }   # pilot: 1
+  qa:          { label: "role:qa", max_workers: 1 }     # później
+  design:      { label: "role:design", max_workers: 1 } # później
+  write:       { label: "role:write", max_workers: 1 }  # później
+  review_docs: { label: "role:review-docs", max_workers: 1 } # później
+timers_seconds: { supervisor: 60, keeper: 300, librarian: 86400 }
+budgets_usd: { monthly_provider_cap: 200, pause_at: 160, pilot_total: 20 }

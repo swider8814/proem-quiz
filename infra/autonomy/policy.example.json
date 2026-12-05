@@ -1,0 +1,17 @@
+{
+	"repo": "swider8814/proem-quiz",
+	"appId": 5987821,
+	"installationId": 187377842,
+	"privateKeyPath": "/home/worker/.config/proem/app.pem",
+	"anthropicEnvPath": "/home/worker/.config/proem/anthropic.env",
+	"trustedCheckout": "/home/worker/trusted",
+	"workRoot": "/home/worker/runs",
+	"stateDir": "/home/worker/.local/state/proem-autonomy",
+	"chromePath": "/home/worker/.cache/ms-playwright/chromium-XXXX/chrome-linux/chrome",
+	"allowedLabelers": ["swider8814"],
+	"requiredChecks": ["check", "image-smoke"],
+	"mergeMethod": "squash",
+	"autoMergePaths": ["docs/rehearsal-16-12.md"],
+	"budgets": { "monthlyProviderCap": 200, "pauseAt": 160, "perRun": 4 },
+	"maxAutoAttempts": 2
+}
