@@ -10,6 +10,13 @@ const forms = (locale: Locale, f: [one: string, few: string, many: string]) => (
 	return r === 'one' ? f[0] : r === 'few' ? f[1] : f[2];
 };
 
+/** Angielski liczebnik porządkowy: 1st, 2nd, 3rd, 4th, 11th–13th, 21st, 22nd… */
+const ordinalEn = (n: number) => {
+	const tens = n % 100, ones = n % 10;
+	const suffix = tens >= 11 && tens <= 13 ? 'th' : ones === 1 ? 'st' : ones === 2 ? 'nd' : ones === 3 ? 'rd' : 'th';
+	return `${n}${suffix}`;
+};
+
 const pl = {
 	enterPin: 'Wpisz PIN gry',
 	pinHint: 'PIN widać na ekranie prowadzącego',
@@ -67,12 +74,12 @@ const pl = {
 	slideLook: 'Patrz na ekran',
 	moveUp: 'Wyżej',
 	moveDown: 'Niżej',
-	stayInGame: 'Jesteś w grze. Aby z niej wyjść, zamknij kartę przeglądarki.',
+	stayInGame: 'Nadal grasz! Przycisk ‚Wstecz’ nie wyrzuca z gry.',
 	rejoinHint: 'Rozłączyło Cię? Zeskanuj kod – wrócisz z punktami.',
 	disconnected: (n: number) => `Rozłączeni: ${n}`,
 	lookAtScreen: 'Odpowiedzi widać na ekranie prowadzącego',
 	kicked: 'Prowadzący usunął Cię z gry.',
-	replaced: 'Gra została otwarta na innym urządzeniu.',
+	replaced: 'Grasz teraz na innym urządzeniu.',
 	reconnecting: 'Łączenie…',
 	/** Wybór języka napisów na telefonie (etykieta dla czytnika ekranu). */
 	language: 'Język',
@@ -130,16 +137,16 @@ const en: Dict = {
 	enterPin: 'Enter game PIN', pinHint: 'The PIN is on the host’s screen', go: 'Next', join: 'Join game', yourNick: 'Your nickname',
 	teamName: 'Team name', drawAgain: 'Draw another', ownNick: 'or type your own', youAreIn: 'You’re in!', waitForStart: 'Watch the screen – we’re about to start.',
 	question: 'Question', of: 'of', getReady: 'Get ready…', answerSent: 'Answer sent!', waitOthers: 'Waiting for the others…', correct: 'Correct!',
-	wrong: 'Not quite', missed: 'Time’s up', points: 'pts', streak: 'Streak', bonus: 'bonus', place: 'place', inGame: (n: number) => `Players in the game: ${n}`, youAre: 'You are in', atPlace: (n: number) => `You are in place ${n}`,
+	wrong: 'Not quite', missed: 'Time’s up', points: 'pts', streak: 'Streak', bonus: 'bonus', place: 'place', inGame: (n: number) => `Players in the game: ${n}`, youAre: 'You are in', atPlace: (n: number) => `You’re in ${ordinalEn(n)} place`,
 	behind: 'pts behind the player ahead', leader: 'You’re in the lead!', gameOver: 'Game over!', thanks: 'Thanks for playing', topAndYou: 'Ranking', showAll: (n: number) => `Show everyone (${n})`, hideAll: 'Collapse list', you: 'You',
 	true: 'True', false: 'False', typeAnswer: 'Type your answer', send: 'Send', tapInOrder: 'Tap in the correct order', reset: 'Reset',
 	dragToOrder: 'Drag the items or use the arrows', avatarNames: ['cat', 'dog', 'bear', 'rabbit', 'fox', 'owl', 'penguin', 'frog', 'pig', 'lion', 'mouse', 'chick', 'panda', 'koala', 'tiger', 'cow', 'sheep', 'hedgehog', 'squirrel', 'raccoon', 'monkey', 'elephant', 'wolf', 'duckling'], moveUp: 'Up', moveDown: 'Down',
 	members: 'Team members (optional)', memberName: (n: number) => `Name ${n}`, addMember: 'add person', teamTalk: 'Talk it over!', pickAvatar: 'Pick a character',
 	average: 'Average answer', closeEnough: (n: number) => `Close or exact: ${n}`, voted: 'Thanks for voting!', voteCounted: 'Your vote is counted.',
 	noVote: 'You didn’t vote.', yourAnswer: 'Your answer', slideLook: 'Look at the screen',
-	stayInGame: 'You are in the game. To leave, close the browser tab.', rejoinHint: 'Dropped out? Scan the code – you keep your points.',
+	stayInGame: 'Still playing! The ‘Back’ button doesn’t take you out of the game.', rejoinHint: 'Dropped out? Scan the code – you keep your points.',
 	disconnected: (n: number) => `Disconnected: ${n}`,
-	lookAtScreen: 'Answers are on the host’s screen', kicked: 'The host removed you from the game.', replaced: 'The game was opened on another device.',
+	lookAtScreen: 'Answers are on the host’s screen', kicked: 'The host removed you from the game.', replaced: 'You’re now playing on another device.',
 	reconnecting: 'Connecting…',
 	language: 'Language',
 	shownAs: (n: string) => `On the screen: ${n}`,
@@ -168,9 +175,9 @@ const uk: Dict = {
 	members: 'Учасники команди (необов’язково)', memberName: (n: number) => `Ім’я ${n}`, addMember: 'додати людину', teamTalk: 'Порадьтеся!', pickAvatar: 'Оберіть персонажа',
 	average: 'Середня відповідь', closeEnough: (n: number) => `Близько або точно: ${n}`, voted: 'Дякуємо за голос!', voteCounted: 'Ваш голос враховано.',
 	noVote: 'Ви не проголосували.', yourAnswer: 'Ваша відповідь', slideLook: 'Дивіться на екран',
-	stayInGame: 'Ви в грі. Щоб вийти, закрийте вкладку браузера.', rejoinHint: 'Випали з гри? Скануйте код – бали збережуться.',
+	stayInGame: 'Ви все ще граєте! Кнопка «Назад» не виводить із гри.', rejoinHint: 'Випали з гри? Скануйте код – бали збережуться.',
 	disconnected: (n: number) => `Від’єднані: ${n}`,
-	lookAtScreen: 'Відповіді на екрані ведучого', kicked: 'Ведучий видалив вас із гри.', replaced: 'Гру відкрито на іншому пристрої.',
+	lookAtScreen: 'Відповіді на екрані ведучого', kicked: 'Ведучий видалив вас із гри.', replaced: 'Ви тепер граєте на іншому пристрої.',
 	reconnecting: 'З’єднання…',
 	language: 'Мова',
 	shownAs: (n: string) => `На екрані: ${n}`,

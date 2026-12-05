@@ -19,6 +19,16 @@ ok([1, 2, 4, 5, 12, 22, 25].map((n) => `${n} ${pl.players(n)}`).join(', ') === '
 ok(`${pl.answers(1)} ${pl.answers(3)} ${pl.answers(7)}` === 'odpowiedź odpowiedzi odpowiedzi', 'odmiana: odpowiedź / odpowiedzi');
 ok(`${t('en').players(1)} ${t('en').players(2)}` === 'player players', 'odmiana EN: player / players');
 ok(pl.avatarNames.length === 24 && t('en').avatarNames.length === 24 && t('uk').avatarNames.length === 24, 'nazwy wszystkich 24 postaci w każdym języku');
+// Miejsce po angielsku z liczebnikiem porządkowym (zgłoszenie #95)
+{
+	const got = [1, 2, 3, 4, 11, 12, 13, 21, 22].map((n) => t('en').atPlace(n)).join(' | ');
+	const want = ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd'].map((o) => `You’re in ${o} place`).join(' | ');
+	ok(got === want, `atPlace EN: ${got}`);
+}
+// „Wstecz” w grze: informacja, że nic się nie stało, a nie instrukcja wyjścia (zgłoszenie #95)
+ok(pl.stayInGame === 'Nadal grasz! Przycisk ‚Wstecz’ nie wyrzuca z gry.', 'stayInGame PL');
+ok(pl.replaced === 'Grasz teraz na innym urządzeniu.', 'replaced PL');
+for (const l of ['pl', 'en', 'uk']) ok(!/zamknij|close|закрийте/i.test(t(l).stayInGame), `stayInGame ${l}: bez instrukcji zamykania karty`);
 
 const srv = await startServer();
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
