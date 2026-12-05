@@ -90,6 +90,25 @@ export function changesFromPullFiles(files) {
 	}));
 }
 
+/**
+ * Zmiany trybu dla zmienionych ścieżek na podstawie drzew Gita (GET /git/trees/{sha}?recursive=1).
+ * Zwraca ścieżki, których tryb różni się od bazy albo – dla nowych plików – nie jest zwykłym 100644
+ * (plik wykonywalny, dowiązanie symboliczne, submoduł).
+ */
+export function modeChangesFromTrees(changes, baseTree, headTree) {
+	const mode = (tree) => new Map(tree.filter((e) => e.type !== 'tree').map((e) => [e.path, e.mode]));
+	const base = mode(baseTree);
+	const head = mode(headTree);
+	const out = [];
+	for (const ch of changes) {
+		const h = head.get(ch.path);
+		if (!h) continue; // usunięty plik
+		const b = base.get(ch.previous ?? ch.path);
+		if (b ? b !== h : h !== '100644') out.push(ch.path);
+	}
+	return out;
+}
+
 /** Etykieta roli z issue → nazwa roli z konfiguracji ról. */
 export function roleOf(labels, roles) {
 	const names = labels.map((l) => (typeof l === 'string' ? l : l.name));

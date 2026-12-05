@@ -261,27 +261,20 @@ async function work(cfg, state, gh, it) {
 	}
 }
 
-/** Idempotentnie: klucz = PR + head SHA. Najpierw sprawdza istniejące komentarze. */
+/** Idempotentnie: klucz = PR + head SHA zapisany w stanie (jedna prośba na SHA). */
 export async function requestCodexReview(cfg, state, gh, pr, sha, home) {
 	const key = `${pr}:${sha}`;
 	if (state.data.reviewRequests[key]) return state.data.reviewRequests[key].url;
-	const bot = await gh.botLogin();
-	const commit = await gh.api('GET', gh.r(`/commits/${sha}`));
-	const since = commit.commit.committer.date;
-	const existing = (await gh.all(gh.r(`/issues/${pr}/comments?since=${encodeURIComponent(since)}`))).find(
-		(c) => c.user.login === bot && c.body.trim() === cfg.codex.requestBody
-	);
-	let url = existing?.html_url;
-	if (!url) {
-		const script = join(cfg.trustedCheckout, 'scripts/codex-review.sh');
-		if (!existsSync(script)) throw new Error(`Brak zaufanego skryptu ${script}`);
-		const r = await run('bash', [script, String(pr)], {
-			env: cleanEnv(home, { GH_TOKEN: await gh.installationToken() }),
-			secretValues: [gh.token]
-		});
-		if (r.code !== 0) throw new Error(`codex-review.sh → kod ${r.code}: ${r.stderr.slice(-300)}`);
-		url = r.stdout.trim();
-	}
+	// Brak wpisu w stanie = nowa prośba. Daty commitów nie wiążą komentarza z SHA
+	// (commit mógł powstać przed prośbą o poprzedni head), więc niczego nie „odzyskujemy” z historii.
+	const script = join(cfg.trustedCheckout, 'scripts/codex-review.sh');
+	if (!existsSync(script)) throw new Error(`Brak zaufanego skryptu ${script}`);
+	const r = await run('bash', [script, String(pr)], {
+		env: cleanEnv(home, { GH_TOKEN: await gh.installationToken() }),
+		secretValues: [gh.token]
+	});
+	if (r.code !== 0) throw new Error(`codex-review.sh → kod ${r.code}: ${r.stderr.slice(-300)}`);
+	const url = r.stdout.trim();
 	state.update((d) => {
 		d.reviewRequests[key] = { url, at: new Date().toISOString() };
 	});

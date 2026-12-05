@@ -1,7 +1,7 @@
 // Testy automatyzacji (infra/autonomy): polityka ścieżek, JWT GitHub App, werdykty Opiekuna PR.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { globToRegExp, classifyChanges, parseNameStatus, parseModeChanges, changesFromPullFiles } from '../infra/autonomy/lib/policy.mjs';
+import { globToRegExp, classifyChanges, parseNameStatus, parseModeChanges, changesFromPullFiles, modeChangesFromTrees } from '../infra/autonomy/lib/policy.mjs';
 import { appJwt } from '../infra/autonomy/lib/github.mjs';
 import { cleanEnv } from '../infra/autonomy/lib/sh.mjs';
 import { DEFAULTS, State } from '../infra/autonomy/lib/config.mjs';
@@ -64,6 +64,18 @@ t('git --name-status / --summary / pliki PR-a', () => {
 	]);
 	assert.deepEqual(parseModeChanges(' mode change 100644 => 100755 docs/x.md\n create mode 100644 y'), ['docs/x.md']);
 	assert.deepEqual(changesFromPullFiles([{ status: 'renamed', filename: 'b', previous_filename: 'a' }]), [{ status: 'renamed', path: 'b', previous: 'a' }]);
+});
+
+t('Opiekun: tryb pliku z drzew Gita – +x, nowy plik wykonywalny, symlink → człowiek', () => {
+	const e = (path, mode) => ({ path, mode, type: mode === '040000' ? 'tree' : 'blob' });
+	const base = [e('docs', '040000'), e('docs/rehearsal-16-12.md', '100644')];
+	const ch = [{ status: 'modified', path: 'docs/rehearsal-16-12.md' }];
+	assert.deepEqual(modeChangesFromTrees(ch, base, [e('docs/rehearsal-16-12.md', '100755')]), ['docs/rehearsal-16-12.md']);
+	assert.deepEqual(modeChangesFromTrees(ch, base, [e('docs/rehearsal-16-12.md', '100644')]), []);
+	assert.deepEqual(modeChangesFromTrees([{ status: 'added', path: 'docs/n.md' }], base, [e('docs/n.md', '120000')]), ['docs/n.md']);
+	assert.deepEqual(modeChangesFromTrees([{ status: 'added', path: 'docs/n.md' }], base, [e('docs/n.md', '100644')]), []);
+	const v = classifyChanges(ch, policy, { modeChanges: modeChangesFromTrees(ch, base, [e('docs/rehearsal-16-12.md', '100755')]) });
+	assert.equal(v.autoMerge, false);
 });
 
 t('JWT GitHub App: RS256, iss = App ID, ważność ≤ 10 min', () => {

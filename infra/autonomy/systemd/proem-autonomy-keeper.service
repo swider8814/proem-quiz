@@ -12,4 +12,3 @@ EnvironmentFile=-%h/.config/proem/keeper.env
 ExecStart=/usr/bin/node infra/autonomy/keeper/run-once.mjs $PROEM_ARGS
 TimeoutStartSec=90min
 Nice=5
-NoNewPrivileges=yes

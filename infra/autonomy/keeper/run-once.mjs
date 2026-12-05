@@ -7,7 +7,7 @@
 import { fileURLToPath } from 'node:url';
 import { loadConfig, State, acquireLock, isPaused } from '../lib/config.mjs';
 import { GitHub } from '../lib/github.mjs';
-import { classifyChanges, changesFromPullFiles } from '../lib/policy.mjs';
+import { classifyChanges, changesFromPullFiles, modeChangesFromTrees } from '../lib/policy.mjs';
 import { requestCodexReview } from '../supervisor/run-once.mjs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -130,7 +130,13 @@ async function handle(cfg, state, gh, p, mergePaused) {
 	if (pr.base.ref !== cfg.baseBranch) return toHuman(cfg, state, gh, N, sha, 'base', `PR celuje w \`${pr.base.ref}\`, nie w \`${cfg.baseBranch}\`.`);
 
 	const files = await gh.all(gh.r(`/pulls/${N}/files`));
-	const policy = classifyChanges(changesFromPullFiles(files), cfg);
+	const changes = changesFromPullFiles(files);
+	// Tryby plików liczone na aktualnym SHA (lista plików PR-a ich nie zawiera).
+	const [baseTree, headTree] = await Promise.all(
+		[pr.base.sha, sha].map((s) => gh.api('GET', gh.r(`/git/trees/${s}?recursive=1`)))
+	);
+	if (baseTree.truncated || headTree.truncated) return toHuman(cfg, state, gh, N, sha, 'tree', 'drzewo repo zbyt duże, by sprawdzić tryby plików.');
+	const policy = classifyChanges(changes, cfg, { modeChanges: modeChangesFromTrees(changes, baseTree.tree, headTree.tree) });
 	if (!policy.autoMerge) return toHuman(cfg, state, gh, N, sha, 'policy', `polityka nie pozwala scalić automatycznie – ${policy.reasons.join('; ')}.`);
 
 	const checks = checksVerdict(await gh.all(gh.r(`/commits/${sha}/check-runs`)), cfg.requiredChecks);
