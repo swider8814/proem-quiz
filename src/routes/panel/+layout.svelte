@@ -64,11 +64,14 @@
 					</nav>
 				{/if}
 				<div class="who">
+					<!-- Awatar, imię i rola jako jeden link do „Moje konto” (ta sama nazwa co pozycja w menu). -->
+					<a class="profile" href="/panel/security" aria-label={t.nav.security} aria-current={page.route.id === '/panel/security' ? 'page' : undefined}>
 					<span class="avatar" aria-hidden="true">{initials(data.user.name)}</span>
 					<span class="id">
 						<strong>{data.user.name}</strong>
 						{#if data.user.role === 'admin'}<span class="role">{t.nav.admin}</span>{/if}
 					</span>
+					</a>
 					<span class="acts compact-m">
 						<LangSwitch />
 						<form method="POST" action="/logout" onsubmit={clearAllDrafts}><button class="secondary">{t.nav.logout}</button></form>
@@ -118,6 +121,11 @@
 	nav a:hover { background: var(--bg); }
 	nav a[aria-current='page'] { background: var(--soft); color: var(--text); font-weight: 600; }
 	.who { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.75rem; font-size: 0.9rem; }
+	/* Cel dotyku ≥ 44 px; hover tylko przy prawdziwym kursorze – na iOS nie „przykleja się” po dotknięciu. */
+	.profile { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; min-height: 44px; margin: -0.3rem; padding: 0.3rem; border-radius: var(--radius-s); color: inherit; text-decoration: none; }
+	@media (hover: hover) { .profile:hover { background: var(--bg); } }
+	.profile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.profile[aria-current='page'] { background: var(--soft); }
 	.avatar { flex: none; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--gold); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.02em; }
 	.id { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 	.id strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
