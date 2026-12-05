@@ -1,0 +1,224 @@
+// Konfiguracja hosta: zaufany plik poza repo (domyślnie ~/.config/proem/autonomy.json).
+// Polityka (ścieżki, checki, limity) pochodzi WYŁĄCZNIE z tego pliku, nigdy z gałęzi ani issue.
+import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, openSync, closeSync, unlinkSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, dirname } from 'node:path';
+
+const HOME = homedir();
+
+export const DEFAULTS = {
+	repo: 'swider8814/proem-quiz',
+	appId: null,
+	installationId: null,
+	privateKeyPath: join(HOME, '.config/proem/app.pem'),
+	anthropicEnvPath: join(HOME, '.config/proem/anthropic.env'),
+	trustedCheckout: join(HOME, 'trusted'),
+	workRoot: join(HOME, 'runs'),
+	// Kod kodera, Claude i testy działają jako osobny użytkownik bez dostępu do ~worker
+	// (klucze, stan, zaufany checkout). Katalog: proem-test:worker, tryb 2770.
+	sandboxUser: 'proem-test',
+	sandboxRoot: '/srv/proem-runs',
+	stateDir: join(HOME, '.local/state/proem-autonomy'),
+	npmCache: '/srv/proem-runs/.npm-cache',
+	chromePath: null,
+	baseBranch: 'main',
+	branchPrefix: 'automation/issue-',
+	requiredChecks: ['check', 'image-smoke'],
+	mergeMethod: 'squash',
+	autoMergePaths: ['docs/rehearsal-16-12.md'],
+	protectedPaths: [
+		'.github/**',
+		'.claude/**',
+		'AGENTS.md',
+		'CLAUDE.md',
+		'scripts/**',
+		'infra/**',
+		'Dockerfile',
+		'docker-compose*.yml',
+		'.dockerignore',
+		'package.json',
+		'package-lock.json',
+		'drizzle/**',
+		'drizzle.config.ts',
+		'src/lib/server/db/**',
+		'src/lib/server/auth*',
+		'src/hooks.server.*',
+		'server/**',
+		'.env*'
+	],
+	labels: {
+		ready: 'automation:ready',
+		running: 'automation:running',
+		needsHuman: 'automation:needs-human',
+		hold: 'keeper:hold'
+	},
+	roles: { code: { label: 'role:code', maxWorkers: 1 } },
+	budgets: { monthlyProviderCap: 200, pauseAt: 160, perRun: 4 },
+	maxAutoAttempts: 2,
+	codex: {
+		login: 'chatgpt-codex-connector[bot]',
+		requestBody: '@codex review',
+		cleanPattern: "Didn't find any major issues",
+		limitPattern: 'usage limit',
+		waitMinutes: 20
+	},
+	claude: {
+		bin: 'claude',
+		timeoutMinutes: 30,
+		args: [
+			'-p',
+			'--permission-mode', 'acceptEdits',
+			'--tools', 'Read,Glob,Grep,Edit,Write',
+			'--output-format', 'json'
+		]
+	},
+	tests: [
+		['npm', 'ci'],
+		['npm', 'run', 'check'],
+		['npm', 'run', 'build'],
+		['npm', 'test'],
+		['npm', 'run', 'test:e2e'],
+		['npm', 'run', 'test:ui']
+	],
+	pauseFiles: {
+		supervisor: 'SUPERVISOR_PAUSE',
+		merge: 'MERGE_PAUSE'
+	}
+};
+
+export function loadConfig(path = process.env.PROEM_AUTONOMY_CONFIG ?? join(HOME, '.config/proem/autonomy.json')) {
+	if (!existsSync(path)) throw new Error(`Brak konfiguracji hosta: ${path} (wzór: infra/autonomy/policy.example.json)`);
+	const user = JSON.parse(readFileSync(path, 'utf8'));
+	const cfg = { ...DEFAULTS, ...user };
+	for (const k of ['labels', 'budgets', 'codex', 'claude', 'pauseFiles']) cfg[k] = { ...DEFAULTS[k], ...(user[k] ?? {}) };
+	if (!cfg.appId || !cfg.installationId) throw new Error('Konfiguracja: ustaw appId i installationId');
+	cfg.configPath = path;
+	return cfg;
+}
+
+/** KEY=VALUE z pliku env (bez interpretacji powłoki). */
+export function readEnvFile(path) {
+	const env = {};
+	for (const line of readFileSync(path, 'utf8').split('\n')) {
+		const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+		if (m) env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+	}
+	return env;
+}
+
+export function isPaused(cfg, kind) {
+	const name = cfg.pauseFiles[kind];
+	return process.env[name] === '1' || existsSync(join(cfg.stateDir, name));
+}
+
+// ── Stan (dzierżawy, idempotencja, koszt) ─────────────────────────────────────
+// Supervisor i Opiekun działają równolegle i dzielą jeden plik stanu. Każdy zapis to
+// odczyt–modyfikacja–zapis pod wspólną blokadą `state.lock`, więc żaden nie nadpisze cudzych zmian.
+
+const EMPTY = () => ({ leases: {}, published: {}, reviewRequests: {}, notices: {}, costs: {}, attempts: {} });
+
+export class State {
+	constructor(dir) {
+		this.dir = dir;
+		this.file = join(dir, 'state.json');
+		this.lockFile = join(dir, 'state.lock');
+		mkdirSync(dir, { recursive: true, mode: 0o700 });
+	}
+
+	/** Świeży odczyt (zawsze z dysku). */
+	get data() {
+		const d = existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : EMPTY();
+		for (const [k, v] of Object.entries(EMPTY())) d[k] ??= v;
+		return d;
+	}
+
+	/** Atomowa zmiana: blokada → świeży odczyt → fn(data) → zapis. Zwraca wynik fn. */
+	update(fn) {
+		const deadline = Date.now() + 10_000;
+		let fd;
+		for (;;) {
+			try {
+				fd = openSync(this.lockFile, 'wx', 0o600);
+				break;
+			} catch (e) {
+				if (e.code !== 'EEXIST') throw e;
+				// Blokada starsza niż 30 s = po awarii procesu.
+				try {
+					if (Date.now() - statSync(this.lockFile).mtimeMs > 30_000) unlinkSync(this.lockFile);
+				} catch {}
+				if (Date.now() > deadline) throw new Error('Nie udało się zablokować state.json w 10 s');
+				Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+			}
+		}
+		try {
+			const d = this.data;
+			const out = fn(d);
+			const tmp = `${this.file}.${process.pid}.tmp`;
+			writeFileSync(tmp, JSON.stringify(d, null, 2), { mode: 0o600 });
+			renameSync(tmp, this.file);
+			return out;
+		} finally {
+			closeSync(fd);
+			try {
+				unlinkSync(this.lockFile);
+			} catch {}
+		}
+	}
+
+	monthKey(d = new Date()) {
+		return d.toISOString().slice(0, 7);
+	}
+
+	addCost(usd) {
+		const k = this.monthKey();
+		this.update((d) => {
+			d.costs[k] = Math.round(((d.costs[k] ?? 0) + usd) * 10000) / 10000;
+		});
+	}
+
+	monthCost() {
+		return this.data.costs[this.monthKey()] ?? 0;
+	}
+
+	/** Jedna wiadomość na klucz – np. `pr:12:abc:red-ci`; zwraca true, gdy jeszcze nie wysłana. */
+	once(key) {
+		return this.update((d) => {
+			if (d.notices[key]) return false;
+			d.notices[key] = new Date().toISOString();
+			return true;
+		});
+	}
+}
+
+/** Blokada na jeden bieg danego procesu (supervisor / keeper). Martwy PID = blokada przeterminowana. */
+export function acquireLock(dir, name) {
+	mkdirSync(dir, { recursive: true, mode: 0o700 });
+	const path = join(dir, `${name}.lock`);
+	for (let attempt = 0; attempt < 2; attempt++) {
+		try {
+			const fd = openSync(path, 'wx', 0o600);
+			writeFileSync(fd, String(process.pid));
+			closeSync(fd);
+			return () => {
+				try {
+					unlinkSync(path);
+				} catch {}
+			};
+		} catch (e) {
+			if (e.code !== 'EEXIST') throw e;
+			const pid = Number(readFileSync(path, 'utf8'));
+			let alive = false;
+			try {
+				process.kill(pid, 0);
+				alive = true;
+			} catch {}
+			if (alive) return null;
+			unlinkSync(path);
+		}
+	}
+	return null;
+}
+
+export function ensureDir(p) {
+	mkdirSync(dirname(p), { recursive: true, mode: 0o700 });
+}

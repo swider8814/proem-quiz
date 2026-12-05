@@ -1,0 +1,168 @@
+// Testy automatyzacji (infra/autonomy): polityka ścieżek, JWT GitHub App, werdykty Opiekuna PR.
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, createVerify } from 'node:crypto';
+import { globToRegExp, classifyChanges, parseNameStatus, parseModeChanges, changesFromPullFiles, modeChangesFromTrees } from '../infra/autonomy/lib/policy.mjs';
+import { appJwt } from '../infra/autonomy/lib/github.mjs';
+import { cleanEnv } from '../infra/autonomy/lib/sh.mjs';
+import { DEFAULTS, State } from '../infra/autonomy/lib/config.mjs';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checksVerdict, codexVerdict, parseCodexState } from '../infra/autonomy/keeper/run-once.mjs';
+
+let n = 0;
+const t = (name, fn) => {
+	fn();
+	n++;
+	console.log(`✔ ${name}`);
+};
+
+t('glob: ** obejmuje zagnieżdżone katalogi, * jeden segment', () => {
+	assert.ok(globToRegExp('.github/**').test('.github/workflows/deploy.yml'));
+	assert.ok(globToRegExp('docs/**/*.md').test('docs/a.md'));
+	assert.ok(globToRegExp('docs/**/*.md').test('docs/ux/b/c.md'));
+	assert.ok(!globToRegExp('docs/*.md').test('docs/ux/c.md'));
+	assert.ok(globToRegExp('docker-compose*.yml').test('docker-compose.local.yml'));
+	assert.ok(!globToRegExp('docs/rehearsal-16-12.md').test('docs/rehearsal-16-12.mdx'));
+	assert.ok(!globToRegExp('a.b').test('axb'), 'kropka to dosłowny znak');
+});
+
+const policy = { autoMergePaths: ['docs/rehearsal-16-12.md'], protectedPaths: DEFAULTS.protectedPaths };
+
+t('polityka: tylko uzgodniony plik → auto-merge', () => {
+	const v = classifyChanges([{ status: 'A', path: 'docs/rehearsal-16-12.md' }], policy);
+	assert.equal(v.autoMerge, true);
+});
+
+t('polityka: inny plik → człowiek', () => {
+	const v = classifyChanges([{ status: 'M', path: 'src/routes/+page.svelte' }], policy);
+	assert.equal(v.autoMerge, false);
+	assert.deepEqual(v.outside, ['src/routes/+page.svelte']);
+});
+
+t('polityka: zmiana nazwy Z chronionej ścieżki też jest chroniona', () => {
+	const v = classifyChanges([{ status: 'R', previous: 'scripts/codex-review.sh', path: 'docs/rehearsal-16-12.md' }], policy);
+	assert.equal(v.autoMerge, false);
+	assert.deepEqual(v.protected, ['scripts/codex-review.sh']);
+});
+
+t('polityka: workflow, Docker, migracje, package.json, AGENTS.md chronione', () => {
+	for (const p of ['.github/workflows/deploy.yml', 'Dockerfile', 'drizzle/0001_x.sql', 'package.json', 'AGENTS.md', 'infra/autonomy/doctor.mjs', '.claude/settings.json', '.env.local']) {
+		assert.equal(classifyChanges([{ status: 'M', path: p }], policy).protected.length, 1, p);
+	}
+});
+
+t('polityka: zmiana trybu pliku i pusty diff → człowiek', () => {
+	assert.equal(classifyChanges([{ status: 'M', path: 'docs/rehearsal-16-12.md' }], policy, { modeChanges: ['docs/rehearsal-16-12.md'] }).autoMerge, false);
+	assert.equal(classifyChanges([], policy).autoMerge, false);
+});
+
+t('git --name-status / --summary / pliki PR-a', () => {
+	assert.deepEqual(parseNameStatus('A\tdocs/x.md\nR100\told.md\tnew.md\n'), [
+		{ status: 'A', path: 'docs/x.md' },
+		{ status: 'R', previous: 'old.md', path: 'new.md' }
+	]);
+	assert.deepEqual(parseModeChanges(' mode change 100644 => 100755 docs/x.md\n create mode 100644 y'), ['docs/x.md']);
+	assert.deepEqual(changesFromPullFiles([{ status: 'renamed', filename: 'b', previous_filename: 'a' }]), [{ status: 'renamed', path: 'b', previous: 'a' }]);
+});
+
+t('Opiekun: tryb pliku z drzew Gita – +x, nowy plik wykonywalny, symlink → człowiek', () => {
+	const e = (path, mode) => ({ path, mode, type: mode === '040000' ? 'tree' : 'blob' });
+	const base = [e('docs', '040000'), e('docs/rehearsal-16-12.md', '100644')];
+	const ch = [{ status: 'modified', path: 'docs/rehearsal-16-12.md' }];
+	assert.deepEqual(modeChangesFromTrees(ch, base, [e('docs/rehearsal-16-12.md', '100755')]), ['docs/rehearsal-16-12.md']);
+	assert.deepEqual(modeChangesFromTrees(ch, base, [e('docs/rehearsal-16-12.md', '100644')]), []);
+	assert.deepEqual(modeChangesFromTrees([{ status: 'added', path: 'docs/n.md' }], base, [e('docs/n.md', '120000')]), ['docs/n.md']);
+	assert.deepEqual(modeChangesFromTrees([{ status: 'added', path: 'docs/n.md' }], base, [e('docs/n.md', '100644')]), []);
+	const v = classifyChanges(ch, policy, { modeChanges: modeChangesFromTrees(ch, base, [e('docs/rehearsal-16-12.md', '100755')]) });
+	assert.equal(v.autoMerge, false);
+});
+
+t('JWT GitHub App: RS256, iss = App ID, ważność ≤ 10 min', () => {
+	const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+	const pem = privateKey.export({ type: 'pkcs1', format: 'pem' });
+	const jwt = appJwt(5987821, pem, 1_800_000_000);
+	const [h, p, s] = jwt.split('.');
+	const dec = (x) => JSON.parse(Buffer.from(x, 'base64url').toString());
+	assert.deepEqual(dec(h), { alg: 'RS256', typ: 'JWT' });
+	const payload = dec(p);
+	assert.equal(payload.iss, '5987821');
+	assert.ok(payload.exp - payload.iat <= 600);
+	const v = createVerify('RSA-SHA256');
+	v.update(`${h}.${p}`);
+	assert.ok(v.verify(publicKey, Buffer.from(s, 'base64url')));
+});
+
+t('czyste środowisko testów nie dziedziczy tokenów ani klucza API', () => {
+	process.env.GH_TOKEN = 'x';
+	process.env.ANTHROPIC_API_KEY = 'y';
+	const env = cleanEnv('/tmp/h', { npm_config_cache: '/c' });
+	for (const k of ['GH_TOKEN', 'GITHUB_TOKEN', 'ANTHROPIC_API_KEY', 'SSH_AUTH_SOCK', 'DOCKER_HOST']) assert.equal(env[k], undefined, k);
+	assert.equal(env.HOME, '/tmp/h');
+});
+
+t('checki: wszystkie success → ok; failure → red; brak → pending; liczy się najnowszy bieg', () => {
+	const r = (name, status, conclusion, started_at = '2026-12-05T10:00:00Z') => ({ name, status, conclusion, started_at });
+	assert.equal(checksVerdict([r('check', 'completed', 'success'), r('image-smoke', 'completed', 'success')], ['check', 'image-smoke']).verdict, 'ok');
+	assert.equal(checksVerdict([r('check', 'completed', 'failure'), r('image-smoke', 'in_progress', null)], ['check', 'image-smoke']).verdict, 'red');
+	assert.equal(checksVerdict([r('check', 'completed', 'success')], ['check', 'image-smoke']).verdict, 'pending');
+	assert.equal(
+		checksVerdict([r('check', 'completed', 'failure', '2026-12-05T09:00:00Z'), r('check', 'completed', 'success', '2026-12-05T10:00:00Z')], ['check']).verdict,
+		'ok'
+	);
+});
+
+t('Codex (zapasowo): liczy się tylko review przypięte do SHA; komentarz bez SHA nie zatwierdza', () => {
+	const codex = DEFAULTS.codex;
+	const at = '2026-12-05T10:00:00Z';
+	const u = { login: codex.login };
+	const none = { issueComments: [], reviews: [], reviewComments: [] };
+	const cleanComment = { user: u, created_at: '2026-12-05T10:05:00Z', body: 'Codex Review: Didn’t find any major issues. 👍' };
+	assert.equal(codexVerdict({ ...none, issueComments: [cleanComment] }, codex, at, 'B'), 'pending');
+	const reviewB = { user: u, commit_id: 'B', submitted_at: '2026-12-05T10:05:00Z', body: "Didn't find any major issues." };
+	assert.equal(codexVerdict({ ...none, reviews: [reviewB] }, codex, at, 'B'), 'clean');
+	// review commita A opublikowane PO prośbie o B nie zatwierdza B
+	assert.equal(codexVerdict({ ...none, reviews: [{ ...reviewB, commit_id: 'A' }] }, codex, at, 'B'), 'pending');
+	const inline = { user: u, commit_id: 'B', created_at: '2026-12-05T10:06:00Z', body: 'P1' };
+	assert.equal(codexVerdict({ ...none, reviews: [reviewB], reviewComments: [inline] }, codex, at, 'B'), 'findings');
+	assert.equal(codexVerdict({ ...none, reviews: [{ ...reviewB, user: { login: 'ktos' } }] }, codex, at, 'B'), 'pending');
+	assert.equal(codexVerdict({ ...none, issueComments: [{ ...cleanComment, body: 'You have reached your Codex usage limit.' }] }, codex, at, 'B'), 'limit');
+});
+
+t('stan: dwie instancje (Supervisor i Opiekun) nie gubią swoich zapisów', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'state-'));
+	const sup = new State(dir);
+	const kee = new State(dir);
+	sup.addCost(4);
+	assert.equal(kee.once('pr:1:abc:red-ci'), true);
+	kee.update((d) => {
+		d.reviewRequests['1:abc'] = { url: 'u', at: 'x' };
+	});
+	sup.update((d) => {
+		d.attempts[7] = 1;
+	});
+	assert.equal(kee.monthCost(), 4);
+	assert.equal(sup.data.reviewRequests['1:abc'].url, 'u');
+	assert.equal(kee.data.attempts[7], 1);
+	assert.equal(sup.once('pr:1:abc:red-ci'), false);
+});
+
+t('Codex: podsumowanie codex-review-state dla aktualnego SHA ma pierwszeństwo', () => {
+	const codex = DEFAULTS.codex;
+	const u = { login: codex.login };
+	const at = '2026-12-05T10:00:00Z';
+	const st = (sha, extra) =>
+		`<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 ${JSON.stringify({ code_review: { commit_sha: sha, ...extra } })} -->\nCodex Review Summary`;
+	// komentarz założony PRZED prośbą, ale edytowany w miejscu – liczy się SHA, nie data
+	const c = (body) => ({ user: u, created_at: '2026-12-05T08:00:00Z', updated_at: '2026-12-05T10:03:00Z', body });
+	const none = { reviews: [], reviewComments: [] };
+	assert.equal(parseCodexState(st('abc', { status: 'running' })).code_review.commit_sha, 'abc');
+	assert.equal(codexVerdict({ ...none, issueComments: [c(st('abc', { status: 'running', has_any_findings: null }))] }, codex, at, 'abc'), 'pending');
+	assert.equal(codexVerdict({ ...none, issueComments: [c(st('abc', { status: 'completed', has_any_findings: false }))] }, codex, at, 'abc'), 'clean');
+	assert.equal(codexVerdict({ ...none, issueComments: [c(st('abc', { status: 'completed', has_any_findings: true }))] }, codex, at, 'abc'), 'findings');
+	// stan dla innego (starego) SHA nie zatwierdza nowego heada
+	assert.equal(codexVerdict({ ...none, issueComments: [c(st('old', { status: 'completed', has_any_findings: false }))] }, codex, at, 'abc'), 'pending');
+	assert.equal(parseCodexState('zwykły komentarz'), null);
+});
+
+console.log(`\nautonomy: ${n} testów OK`);

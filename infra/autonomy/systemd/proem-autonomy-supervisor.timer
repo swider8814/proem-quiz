@@ -1,0 +1,10 @@
+[Unit]
+Description=Proem Quiz – harmonogram (supervisor)
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target
