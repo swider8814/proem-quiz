@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { globToRegExp, classifyChanges, parseNameStatus, parseModeChanges, changesFromPullFiles, modeChangesFromTrees } from '../infra/autonomy/lib/policy.mjs';
 import { appJwt, netCause } from '../infra/autonomy/lib/github.mjs';
-import { cleanEnv } from '../infra/autonomy/lib/sh.mjs';
+import { cleanEnv, sandboxInvocation, run } from '../infra/autonomy/lib/sh.mjs';
 import { DEFAULTS, State } from '../infra/autonomy/lib/config.mjs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -170,5 +170,19 @@ t('Codex: podsumowanie codex-review-state dla aktualnego SHA ma pierwszeństwo',
 	assert.equal(codexVerdict({ ...none, issueComments: [c(st('old', { status: 'completed', has_any_findings: false }))] }, codex, at, 'abc'), 'pending');
 	assert.equal(parseCodexState('zwykły komentarz'), null);
 });
+
+// Launcher piaskownicy bez sudo (sudo-rs ignoruje -E): środowisko ze stdin, reszta stdin dla polecenia.
+{
+	const env = cleanEnv('/tmp/box-home', { ANTHROPIC_API_KEY: 'sk-tajny', CHROME_PATH: '/x/chrome', MULTI: 'a\nb' });
+	const inv = sandboxInvocation('proem-test', 'bash', ['-c', 'printf "%s|%s|%s|" "$HOME" "$ANTHROPIC_API_KEY" "$CHROME_PATH"; printf "%s" "$MULTI" | wc -l; cat'], env, 'ZADANIE\nlinia 2');
+	assert.ok(!inv.argv.join(' ').includes('sk-tajny'), 'klucz nie może być w argumentach (widoczny w ps)');
+	assert.deepEqual(inv.argv.slice(0, 4), ['-n', '-u', 'proem-test', '--']);
+	const after = inv.argv.slice(4); // to, co sudo uruchomi jako proem-test
+	const r = await run(after[0], after.slice(1), { env: { PATH: '/usr/bin:/bin' }, input: inv.stdin });
+	assert.equal(r.code, 0, r.stderr);
+	assert.equal(r.stdout, '/tmp/box-home|sk-tajny|/x/chrome|1\nZADANIE\nlinia 2');
+	n++;
+	console.log('✔ piaskownica: środowisko przez stdin (sudo-rs), klucz poza argumentami, wejście polecenia nietknięte');
+}
 
 console.log(`\nautonomy: ${n} testów OK`);
