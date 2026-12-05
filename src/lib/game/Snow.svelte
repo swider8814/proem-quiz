@@ -17,7 +17,8 @@
 </div>
 
 <style>
-	.snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+	/* Ujemny z-index: śnieg pod treścią gry, ale nad tłem .game (które ma isolation: isolate w game.css). */
+	.snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
 	span { position: absolute; top: -20px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, 0.7); animation: fall linear infinite; will-change: transform; }
 	@keyframes fall {
 		0% { transform: translate3d(0, -20px, 0); }

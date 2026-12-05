@@ -173,6 +173,26 @@ try {
 	await host2.waitForFunction(() => [...document.querySelectorAll('.answers.talk img')].filter((i) => i.naturalWidth > 0).length === 4);
 	await team.waitForFunction(() => [...document.querySelectorAll('.talk-img')].filter((i) => i.naturalWidth > 0).length === 4);
 	ok(true, 'narada: obrazki odpowiedzi na ekranie i telefonie');
+	// Zgłoszenie #94: śnieg pada pod treścią gry (pytanie, „Pytanie 1 z 1”, kafelki), a nie nad nią.
+	// Śnieg ma ujemny z-index w kontekście nakładania .game (isolation), cała treść gry – auto albo wyżej.
+	const snowLayer = (p) =>
+		p.evaluate(() => {
+			const snow = document.querySelector('.game .snow');
+			if (!snow) return 'brak .snow';
+			const game = snow.closest('.game');
+			const z = Number(getComputedStyle(snow).zIndex);
+			if (!(z < 0)) return `z-index śniegu ${getComputedStyle(snow).zIndex}`;
+			if (getComputedStyle(game).isolation !== 'isolate') return 'gra bez własnego kontekstu nakładania – śnieg zniknąłby pod tłem';
+			if (getComputedStyle(snow).display === 'none') return 'śnieg ukryty';
+			const content = [...game.querySelectorAll('*')].filter((el) => !snow.contains(el));
+			const below = content.filter((el) => { const c = getComputedStyle(el).zIndex; return c !== 'auto' && Number(c) <= z; });
+			if (below.length) return `treść pod śniegiem: ${below.map((el) => el.className || el.tagName).join(', ')}`;
+			return content.some((el) => el.matches('.g-tile, .g-chip, .talk-img, img')) ? 'ok' : 'brak treści pytania';
+		});
+	const hostLayer = await snowLayer(host2);
+	const teamLayer = await snowLayer(team);
+	ok(hostLayer === 'ok', `motyw świąteczny: śnieg pod treścią na ekranie prowadzącego (${hostLayer})`);
+	ok(teamLayer === 'ok', `motyw świąteczny: śnieg pod treścią na telefonie (${teamLayer})`);
 	await snap(team, 'img-03-narada-telefon');
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);
