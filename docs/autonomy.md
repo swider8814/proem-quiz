@@ -45,7 +45,7 @@ Nie ma dostępu do katalogu `worker` (klucze, stan, zaufany checkout).
 sudo useradd -m -s /bin/bash proem-test
 sudo chmod 700 /home/worker
 sudo install -d -o proem-test -g worker -m 2770 /srv/proem-runs
-echo 'worker ALL=(proem-test) NOPASSWD:SETENV: ALL' | sudo tee /etc/sudoers.d/proem-test
+echo 'worker ALL=(proem-test) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/proem-test
 sudo chmod 440 /etc/sudoers.d/proem-test && sudo visudo -c
 ```
 

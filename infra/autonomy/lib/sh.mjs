@@ -29,6 +29,25 @@ export function cleanEnv(home, extra = {}) {
 	};
 }
 
+// Ubuntu 26.04 ma sudo-rs, które nie przekazuje środowiska (-E jest ignorowane) i czyści je
+// do minimum. Zmienne (w tym klucz API) idą więc przez stdin jako KEY=VAL zakończone bajtem NUL,
+// a pusty wpis kończy blok. Ten mały launcher eksportuje je i przekazuje resztę stdin poleceniu.
+// `read` w bash czyta z potoku bajt po bajcie, więc nie zjada wejścia przeznaczonego dla polecenia.
+export const SANDBOX_LAUNCHER = 'while IFS= read -r -d "" kv && [ -n "$kv" ]; do export "$kv"; done; exec "$@"';
+
+/** Wywołanie w piaskownicy: argumenty bez sekretów + blok środowiska na początku stdin. */
+export function sandboxInvocation(asUser, cmd, args, env, input) {
+	const block = Object.entries(env)
+		.filter(([k]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(k))
+		.map(([k, v]) => `${k}=${String(v).replace(/\0/g, '')}\0`)
+		.join('');
+	return {
+		bin: '/usr/bin/sudo',
+		argv: ['-n', '-u', asUser, '--', '/bin/bash', '-c', SANDBOX_LAUNCHER, 'proem-sandbox', resolveCmd(cmd), ...args],
+		stdin: `${block}\0${input ?? ''}`
+	};
+}
+
 /**
  * @returns {Promise<{code:number, stdout:string, stderr:string, ms:number}>}
  * `log` – plik, do którego dopisywane jest wyjście (stdout+stderr).
@@ -44,10 +63,11 @@ export function run(cmd, args, { cwd, env, timeoutMs = 30 * 60_000, input, log, 
 			out.write(`\n$ ${cmd} ${args.join(' ')}\n`);
 		}
 		const scrub = (s) => secretValues.filter(Boolean).reduce((acc, v) => acc.split(v).join('***'), s);
-		// asUser: osobny użytkownik piaskownicy (sudoers: worker ALL=(proem-test) NOPASSWD:SETENV: ALL).
-		// Środowisko idzie przez -E (nie przez argumenty, więc klucz nie jest widoczny w `ps`).
-		const [bin, argv] = asUser ? ['/usr/bin/sudo', ['-n', '-E', '-u', asUser, '--', resolveCmd(cmd), ...args]] : [cmd, args];
-		const child = spawn(bin, argv, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+		// asUser: osobny użytkownik piaskownicy (sudoers: worker ALL=(proem-test) NOPASSWD: ALL).
+		// Środowisko idzie przez stdin (sandboxInvocation), nie przez argumenty – klucza nie widać w `ps`.
+		const sb = asUser ? sandboxInvocation(asUser, cmd, args, env, input) : null;
+		const [bin, argv] = sb ? [sb.bin, sb.argv] : [cmd, args];
+		const child = spawn(bin, argv, { cwd, env: sb ? { PATH: env.PATH, LANG: env.LANG } : env, stdio: ['pipe', 'pipe', 'pipe'] });
 		let stdout = '';
 		let stderr = '';
 		child.stdout.on('data', (d) => {
@@ -73,7 +93,9 @@ export function run(cmd, args, { cwd, env, timeoutMs = 30 * 60_000, input, log, 
 			out?.end();
 			resolve({ code: code ?? 1, stdout, stderr, ms });
 		});
-		if (input != null) child.stdin.end(input);
+		child.stdin.on('error', () => {}); // polecenie mogło skończyć się przed odczytem całego wejścia
+		if (sb) child.stdin.end(sb.stdin);
+		else if (input != null) child.stdin.end(input);
 		else child.stdin.end();
 	});
 }
