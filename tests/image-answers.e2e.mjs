@@ -1,6 +1,8 @@
 // Obrazki jako odpowiedzi: edytor → gra (telefon i ekran) + dostęp do plików tylko w trakcie pytania.
 //   node tests/image-answers.e2e.mjs [katalog-na-zrzuty]   (wymaga npm run build i Chrome)
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { chromium, devices } from 'playwright-core';
 import { finish, makeAdmin, ok, sleep, startServer, upload } from './_helpers.mjs';
 
@@ -163,8 +165,9 @@ try {
 	await host2.waitForSelector('.players .members');
 	ok((await host2.textContent('.players')).includes('Ala'), 'członek drużyny widoczny w poczekalni');
 	ok((await host2.$$('.snow span')).length > 0, 'motyw świąteczny: śnieg na ekranie prowadzącego');
-	await host2.screenshot({ path: '/tmp/xmas-host.png' });
-	await team.screenshot({ path: '/tmp/xmas-phone.png' });
+	// Zrzuty do podglądu: katalog tymczasowy procesu (TMPDIR), nie stała ścieżka we wspólnym /tmp.
+	await host2.screenshot({ path: path.join(os.tmpdir(), `xmas-host-${process.pid}.png`) });
+	await team.screenshot({ path: path.join(os.tmpdir(), `xmas-phone-${process.pid}.png`) });
 	await host2.keyboard.press('Space');
 	await host2.waitForSelector('.answers.talk');
 	await host2.waitForFunction(() => [...document.querySelectorAll('.answers.talk img')].filter((i) => i.naturalWidth > 0).length === 4);

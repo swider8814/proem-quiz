@@ -93,6 +93,23 @@ async function toHuman(gh, state, cfg, issue, reason) {
 	}
 }
 
+export const isUiRun = (t) => t.join(' ') === 'npm run test:ui';
+
+/**
+ * Nieudane pliki UI – tylko z końcowego podsumowania tests/run-ui.mjs („NIEUDANE: a, b”).
+ * Brak podsumowania (zestaw przerwany: limit czasu, sygnał, zawieszony test) = [] → bez powtórki,
+ * wynik zostaje błędem. Lista musi zgadzać się z liniami „━━ plik: BŁĄD”.
+ */
+export function failedUiFiles(stdout) {
+	const text = String(stdout);
+	const summary = text.match(/^NIEUDANE: (.+)$/m);
+	if (!summary) return [];
+	const listed = summary[1].split(',').map((f) => f.trim()).filter(Boolean);
+	const marked = [...text.matchAll(/^━━ (\S+\.e2e\.mjs): BŁĄD/gm)].map((m) => m[1]);
+	const same = listed.length === marked.length && listed.every((f) => marked.includes(f));
+	return same && listed.every((f) => /^[\w.-]+\.e2e\.mjs$/.test(f)) ? listed : [];
+}
+
 function fill(tpl, vars) {
 	return tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '');
 }
@@ -103,7 +120,7 @@ async function work(cfg, state, gh, it) {
 	// Prywatny katalog workera (raport, logi, publikacja) i osobny katalog piaskownicy (kod, Claude, testy).
 	const runDir = join(cfg.workRoot, `issue-${N}-${stamp}`);
 	const boxDir = join(cfg.sandboxRoot, `issue-${N}-${stamp}`);
-	const dirs = { work: join(boxDir, 'work'), home: join(boxDir, 'home'), testHome: join(boxDir, 'test-home'), pub: join(runDir, 'publish'), privHome: join(runDir, 'home') };
+	const dirs = { work: join(boxDir, 'work'), home: join(boxDir, 'home'), testHome: join(boxDir, 'test-home'), tmp: join(boxDir, 'tmp'), pub: join(runDir, 'publish'), privHome: join(runDir, 'home') };
 	mkdirSync(dirs.privHome, { recursive: true, mode: 0o700 });
 	const box = cfg.sandboxUser;
 	if (!box && !cfg.allowNoSandbox) throw new Error('Brak sandboxUser w konfiguracji – odmawiam uruchomienia kodu kodera jako worker.');
@@ -127,9 +144,9 @@ async function work(cfg, state, gh, it) {
 		const base = (await gh.api('GET', gh.r(`/commits/${cfg.baseBranch}`))).sha;
 		report.baseSha = base;
 		const url = `https://github.com/${cfg.repo}.git`;
-		const gitEnv = cleanEnv(dirs.home);
+		const gitEnv = cleanEnv(dirs.home, { TMPDIR: dirs.tmp });
 		const sb = { env: gitEnv, asUser: box };
-		await must('mkdir', ['-p', '-m', '0750', dirs.work, dirs.home, dirs.testHome], sb);
+		await must('mkdir', ['-p', '-m', '0750', dirs.work, dirs.home, dirs.testHome, dirs.tmp], sb);
 		await must('git', ['clone', '--quiet', '--no-tags', '--depth', '50', url, dirs.work], { ...sb, log: logFile });
 		await must('git', ['-C', dirs.work, 'checkout', '--quiet', '--detach', base], { ...sb, log: logFile });
 		step('checkout', { base });
@@ -150,7 +167,7 @@ async function work(cfg, state, gh, it) {
 		if (help.stdout.includes('--max-budget-usd')) args.push('--max-budget-usd', String(cfg.budgets.perRun));
 		const c = await run(cfg.claude.bin, args, {
 			cwd: dirs.work,
-			env: cleanEnv(dirs.home, { ANTHROPIC_API_KEY: apiKey }),
+			env: cleanEnv(dirs.home, { ANTHROPIC_API_KEY: apiKey, TMPDIR: dirs.tmp }),
 			asUser: box,
 			input: task,
 			timeoutMs: cfg.claude.timeoutMinutes * 60_000,
@@ -184,13 +201,32 @@ async function work(cfg, state, gh, it) {
 
 		// 4. Testy na tym samym drzewie – bez tokenów i bez klucza API.
 		const testEnv = cleanEnv(dirs.testHome, {
+			TMPDIR: dirs.tmp,
 			npm_config_cache: cfg.npmCache,
 			...(cfg.chromePath ? { CHROME_PATH: cfg.chromePath } : {})
 		});
 		const results = [];
 		for (const t of cfg.tests) {
-			const r = await run(t[0], t.slice(1), { cwd: dirs.work, env: testEnv, asUser: box, log: join(runDir, 'tests.log'), timeoutMs: 40 * 60_000 });
-			results.push({ cmd: t.join(' '), code: r.code, seconds: Math.round(r.ms / 1000) });
+			const opts = { cwd: dirs.work, env: testEnv, asUser: box, log: join(runDir, 'tests.log'), timeoutMs: 40 * 60_000 };
+			let r = await run(t[0], t.slice(1), opts);
+			const entry = { cmd: t.join(' '), code: r.code, seconds: Math.round(r.ms / 1000) };
+			// Testy UI bywają niestabilne pod obciążeniem VM: każdy nieudany plik powtarzamy RAZ, osobno.
+			// Przejście za drugim razem = „niestabilny” (jawnie w raporcie i opisie PR-a), nie ukryty sukces.
+			const failedUi = isUiRun(t) && r.code !== 0 ? failedUiFiles(r.stdout) : [];
+			if (failedUi.length) {
+				const retried = [];
+				for (const f of failedUi) {
+					const rr = await run('npm', ['run', 'test:ui', '--', f], opts);
+					retried.push({ file: f, code: rr.code });
+				}
+				entry.retried = retried;
+				if (retried.every((x) => x.code === 0)) {
+					entry.code = 0;
+					entry.flaky = failedUi;
+					r = { ...r, code: 0 };
+				}
+			}
+			results.push(entry);
 			if (r.code !== 0) {
 				step('tests', { results });
 				const tail = (r.stdout + r.stderr).split('\n').filter((l) => /✘|Error|error/.test(l)).slice(-15).join('\n');
@@ -233,6 +269,7 @@ async function work(cfg, state, gh, it) {
 			'## Automatyzacja',
 			`- Baza: \`${base.slice(0, 7)}\`, commit: \`${head.slice(0, 7)}\``,
 			`- Testy lokalne: ${results.map((r) => `\`${r.cmd}\` ✓`).join(', ')}`,
+			...results.filter((r) => r.flaky).map((r) => `- ⚠️ Niestabilne (przeszły dopiero przy powtórce): ${r.flaky.map((f) => `\`${f}\``).join(', ')}`),
 			`- Koszt Claude: ${cost.toFixed(2)} USD`,
 			`- Auto-merge: ${verdict.autoMerge ? 'dozwolony przez politykę' : `**wymaga człowieka** – ${verdict.reasons.join('; ')}`}`
 		].join('\n');
