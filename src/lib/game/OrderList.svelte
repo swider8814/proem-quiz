@@ -116,7 +116,7 @@
 	.label { flex: 1; font-weight: 800; word-break: break-word; }
 	.arrows { display: flex; gap: 6px; }
 	.arrow {
-		width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+		width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
 		display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem;
 		background: rgba(255, 255, 255, 0.55); color: inherit;
 	}
