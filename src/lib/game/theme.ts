@@ -25,6 +25,10 @@ export function themeVars(theme: GameTheme): string {
 	const c = theme.colors;
 	const a = c.answers ?? [];
 	const font = FONT_FAMILIES[theme.headingFont ?? ''];
+	const tileVars = [0, 1, 2, 3].flatMap((i) => {
+		const t = tileText(theme, i);
+		return t ? [`--a${i}-text:${t}`] : [];
+	});
 	return [
 		...(font ? [`--font:${font}`] : []),
 		`--bg:${safe(c.background, '#dff1ff')}`,
@@ -34,14 +38,34 @@ export function themeVars(theme: GameTheme): string {
 		`--a0:${safe(a[0], '#ff5d8f')}`,
 		`--a1:${safe(a[1], '#3d7bff')}`,
 		`--a2:${safe(a[2], '#ffc93c')}`,
-		`--a3:${safe(a[3], '#2ec27e')}`
+		`--a3:${safe(a[3], '#2ec27e')}`,
+		...tileVars
 	].join(';');
 }
 
 export const styleOf = (theme: GameTheme) => theme?.style ?? 'poster';
 
-/** Kolor kształtu na kaflu: na jasnych kaflach (styl C, B) ciemny, w stylu A biały. */
-export const shapeColor = (style: string) => (style === 'vivid' ? '#ffffff' : '#111111');
+const DEFAULT_ANSWERS = ['#ff5d8f', '#3d7bff', '#ffc93c', '#2ec27e'];
+
+/**
+ * Kolor napisu i kształtu na kafelku odpowiedzi i (styl C, A – kafel w kolorze odpowiedzi; w stylu B kafel ma
+ * kolor karty, więc undefined = zostaje --tile-text). Domyślny kolor stylu (A biały, C ciemny), dopóki ma kontrast
+ * ≥ 3:1 (duży, pogrubiony tekst – WCAG 1.4.3); inaczej ciemny lub biały – ten, który kontrastuje mocniej
+ * (np. żółty kafel w motywie kolorowym i świątecznym: ciemny napis jak w motywie Proem).
+ */
+export function tileText(theme: GameTheme, i: number): string | undefined {
+	if (!theme || theme.style === 'calm') return undefined;
+	const bg = safe(theme.colors.answers?.[i], DEFAULT_ANSWERS[i] ?? DEFAULT_ANSWERS[0]);
+	const text = theme.style === 'vivid' ? '#ffffff' : '#111111';
+	if (contrast(text, bg) >= 3) return text;
+	return contrast('#111111', bg) >= contrast('#ffffff', bg) ? '#111111' : '#ffffff';
+}
+
+/**
+ * Kolor kształtu na kaflu: w stylu C i A kolor napisu kafla (currentColor – patrz tileText), w stylu B ciemny.
+ * Kształty występują tylko wewnątrz .g-tile.
+ */
+export const shapeColor = (style: string) => (style === 'calm' ? '#111111' : 'currentColor');
 
 /** Względna luminancja WCAG koloru #hex (0–1); nieprawidłowy kolor = null. */
 function luminance(hex: string | undefined): number | null {
