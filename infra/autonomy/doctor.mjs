@@ -77,8 +77,14 @@ async function main() {
 		for (const [name, color] of Object.entries(LABELS)) {
 			if (have.has(name)) ok(`etykieta ${name}`);
 			else if (CREATE) {
-				await gh.api('POST', gh.r('/labels'), { name, color });
-				ok(`etykieta ${name}: utworzona`);
+				try {
+					await gh.api('POST', gh.r('/labels'), { name, color }, { retry: true });
+					ok(`etykieta ${name}: utworzona`);
+				} catch (e) {
+					// Ponowiona próba mogła ją już założyć.
+					if (e.status === 422 && String(e.message).includes('already_exists')) ok(`etykieta ${name}`);
+					else throw e;
+				}
 			} else bad(`etykieta ${name}: brak (uruchom z --create-labels)`);
 		}
 	} catch (e) {

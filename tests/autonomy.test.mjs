@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { globToRegExp, classifyChanges, parseNameStatus, parseModeChanges, changesFromPullFiles, modeChangesFromTrees } from '../infra/autonomy/lib/policy.mjs';
-import { appJwt } from '../infra/autonomy/lib/github.mjs';
+import { appJwt, netCause } from '../infra/autonomy/lib/github.mjs';
 import { cleanEnv } from '../infra/autonomy/lib/sh.mjs';
 import { DEFAULTS, State } from '../infra/autonomy/lib/config.mjs';
 import { mkdtempSync } from 'node:fs';
@@ -76,6 +76,12 @@ t('Opiekun: tryb pliku z drzew Gita – +x, nowy plik wykonywalny, symlink → c
 	assert.deepEqual(modeChangesFromTrees([{ status: 'added', path: 'docs/n.md' }], base, [e('docs/n.md', '100644')]), []);
 	const v = classifyChanges(ch, policy, { modeChanges: modeChangesFromTrees(ch, base, [e('docs/rehearsal-16-12.md', '100755')]) });
 	assert.equal(v.autoMerge, false);
+});
+
+t('netCause: pokazuje kod błędu sieci schowany w e.cause', () => {
+	const e = new TypeError('fetch failed', { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+	assert.equal(netCause(e), 'fetch failed (ECONNRESET: read ECONNRESET)');
+	assert.equal(netCause(new Error('x')), 'x');
 });
 
 t('JWT GitHub App: RS256, iss = App ID, ważność ≤ 10 min', () => {
