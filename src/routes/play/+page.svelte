@@ -627,6 +627,8 @@
 	.logo { max-height: 64px; max-width: 70%; }
 	.big-label { font-size: 1.3rem; font-weight: 900; }
 	.pin { font-size: 2.2rem; text-align: center; letter-spacing: 0.25em; font-variant-numeric: tabular-nums; }
+	/* Wąskie telefony (320 px): mniejszy odstęp między cyframi i padding – cały PIN i „000 000” mieszczą się w polu. */
+	@media (max-width: 359px) { .pin { letter-spacing: 0.12em; padding-inline: 0.4em; } }
 	.wide { width: 100%; }
 	.join-bar { position: sticky; bottom: 0; z-index: 5; margin: 0 -22px -22px; padding: 12px 22px max(16px, env(safe-area-inset-bottom)); background: var(--surface); border-top: 2px solid rgba(0, 0, 0, 0.1); border-radius: 0 0 var(--radius) var(--radius); }
 	.hint.left { text-align: left; }
