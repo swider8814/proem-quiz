@@ -207,7 +207,7 @@ try {
 	// „Wstecz” na telefonie nie wyrzuca z gry
 	await phones[0].goBack();
 	await phones[0].waitForSelector('.toast');
-	ok(new URL(phones[0].url()).pathname === '/play' && (await phones[0].$('text=Jesteś w grze. Aby z niej wyjść')) !== null, 'wstecz w trakcie gry: zostaje w grze i widzi podpowiedź');
+	ok(new URL(phones[0].url()).pathname === '/play' && (await phones[0].$('text=Nadal grasz!')) !== null, 'wstecz w trakcie gry: zostaje w grze i widzi podpowiedź');
 	// Wyjście ze strony i powrót przez kod QR → to samo konto (nick i punkty)
 	const nickBefore = await phones[1].textContent('.g-chip.nick');
 	await phones[1].goto('about:blank');
