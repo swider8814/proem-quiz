@@ -18,6 +18,14 @@ export function appJwt(appId, privateKeyPem, now = Math.floor(Date.now() / 1000)
 	return `${header}.${payload}.${b64url(signer.sign(privateKeyPem))}`;
 }
 
+/** Czytelna przyczyna błędu sieci z fetch (undici chowa ją w e.cause). */
+export function netCause(e) {
+	const c = e?.cause;
+	if (!c) return String(e?.message ?? e);
+	const code = c.code ?? c.name ?? '';
+	return `${e.message} (${[code, c.message].filter(Boolean).join(': ')})`;
+}
+
 export class GitHubError extends Error {
 	constructor(method, path, status, body, accepted) {
 		const hint = accepted ? ` (wymagane uprawnienia: ${accepted})` : '';
@@ -36,7 +44,24 @@ export class GitHub {
 		this.slug = null;
 	}
 
-	async #raw(method, path, { body, auth, accept } = {}) {
+	async #raw(method, path, { body, auth, accept, retry } = {}) {
+		// Chwilowe błędy sieci (reset połączenia, DNS, timeout) ponawiamy z przerwą: zawsze dla
+		// GET/PUT/DELETE/PATCH (idempotentne), dla POST tylko gdy wywołujący na to pozwolił.
+		const canRetry = retry ?? method !== 'POST';
+		for (let attempt = 1; ; attempt++) {
+			try {
+				return await this.#once(method, path, { body, auth, accept });
+			} catch (e) {
+				if (e instanceof GitHubError || !canRetry || attempt >= 4) {
+					if (!(e instanceof GitHubError)) e.message = `${method} ${path.replace(API, '')}: ${netCause(e)}`;
+					throw e;
+				}
+				await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1)));
+			}
+		}
+	}
+
+	async #once(method, path, { body, auth, accept } = {}) {
 		const res = await fetch(path.startsWith('http') ? path : `${API}${path}`, {
 			method,
 			headers: {
@@ -69,6 +94,7 @@ export class GitHub {
 		if (this.token && Date.now() < this.tokenExp - 5 * 60_000) return this.token;
 		const { data } = await this.#raw('POST', `/app/installations/${this.cfg.installationId}/access_tokens`, {
 			auth: this.jwt(),
+			retry: true,
 			body: { repositories: [this.repo.split('/')[1]] }
 		});
 		this.token = data.token;
@@ -77,9 +103,10 @@ export class GitHub {
 		return this.token;
 	}
 
-	async api(method, path, body) {
+	/** `opts.retry: true` – pozwala ponawiać POST, który jest bezpieczny do powtórzenia. */
+	async api(method, path, body, opts = {}) {
 		const auth = await this.installationToken();
-		return (await this.#raw(method, path, { body, auth })).data;
+		return (await this.#raw(method, path, { body, auth, retry: opts.retry })).data;
 	}
 
 	/** GET ze stronicowaniem (Link: rel="next"). */
