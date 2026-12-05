@@ -95,9 +95,19 @@ async function toHuman(gh, state, cfg, issue, reason) {
 
 export const isUiRun = (t) => t.join(' ') === 'npm run test:ui';
 
-/** Nazwy plików z wyjścia tests/run-ui.mjs: „━━ plik.e2e.mjs: BŁĄD (37 s)”. */
+/**
+ * Nieudane pliki UI – tylko z końcowego podsumowania tests/run-ui.mjs („NIEUDANE: a, b”).
+ * Brak podsumowania (zestaw przerwany: limit czasu, sygnał, zawieszony test) = [] → bez powtórki,
+ * wynik zostaje błędem. Lista musi zgadzać się z liniami „━━ plik: BŁĄD”.
+ */
 export function failedUiFiles(stdout) {
-	return [...String(stdout).matchAll(/^━━ (\S+\.e2e\.mjs): BŁĄD/gm)].map((m) => m[1]);
+	const text = String(stdout);
+	const summary = text.match(/^NIEUDANE: (.+)$/m);
+	if (!summary) return [];
+	const listed = summary[1].split(',').map((f) => f.trim()).filter(Boolean);
+	const marked = [...text.matchAll(/^━━ (\S+\.e2e\.mjs): BŁĄD/gm)].map((m) => m[1]);
+	const same = listed.length === marked.length && listed.every((f) => marked.includes(f));
+	return same && listed.every((f) => /^[\w.-]+\.e2e\.mjs$/.test(f)) ? listed : [];
 }
 
 function fill(tpl, vars) {

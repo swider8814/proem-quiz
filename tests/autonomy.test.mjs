@@ -87,8 +87,11 @@ t('netCause: pokazuje kod błędu sieci schowany w e.cause', () => {
 
 t('Supervisor: nieudane pliki UI z wyjścia run-ui.mjs (do jednej powtórki)', () => {
 	const out = '━━ a.e2e.mjs: OK (3 s)\n━━ editor-leave-delete.e2e.mjs: BŁĄD (37 s)\n✘ x\n━━ image-answers.e2e.mjs: BŁĄD (10 s)\n';
-	assert.deepEqual(failedUiFiles(out), ['editor-leave-delete.e2e.mjs', 'image-answers.e2e.mjs']);
+	const done = `${out}\nNIEUDANE: editor-leave-delete.e2e.mjs, image-answers.e2e.mjs\n`;
+	assert.deepEqual(failedUiFiles(done), ['editor-leave-delete.e2e.mjs', 'image-answers.e2e.mjs']);
 	assert.deepEqual(failedUiFiles('Wszystkie testy UI OK (23)'), []);
+	// zestaw przerwany (timeout/zawieszony test) – brak podsumowania → żadnej powtórki, wynik zostaje błędem
+	assert.deepEqual(failedUiFiles(`${out}━━ zawieszony.e2e.mjs\n[timeout po 2400 s]`), []);
 });
 
 t('JWT GitHub App: RS256, iss = App ID, ważność ≤ 10 min', () => {
