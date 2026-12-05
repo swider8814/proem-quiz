@@ -50,6 +50,29 @@ async function main() {
 		readEnvFile(cfg.anthropicEnvPath).ANTHROPIC_API_KEY ? ok('ANTHROPIC_API_KEY obecny') : bad('ANTHROPIC_API_KEY pusty');
 	} catch {}
 
+	// Token do prośby o review Codexa (konto właściciela).
+	try {
+		const p = cfg.codexRequesterEnvPath;
+		const mode = statSync(p).mode & 0o777;
+		if (mode & 0o077) bad(`token Codexa: uprawnienia ${mode.toString(8)} – ustaw chmod 600 ${p}`);
+		const t = readEnvFile(p).CODEX_REQUEST_TOKEN;
+		if (!t) bad(`token Codexa: brak CODEX_REQUEST_TOKEN w ${p}`);
+		else {
+			const res = await fetch('https://api.github.com/user', { headers: { Authorization: `Bearer ${t}`, 'User-Agent': 'proem-autonomy' } });
+			const who = res.ok ? (await res.json()).login : null;
+			const exp = res.headers.get('github-authentication-token-expiration');
+			if (!who) bad(`token Codexa: odrzucony przez GitHub (HTTP ${res.status})`);
+			else {
+				ok(`token Codexa: konto ${who}${exp ? `, wygasa ${exp}` : ''}`);
+				const pr = await fetch(`https://api.github.com/repos/${cfg.repo}/pulls?per_page=1`, { headers: { Authorization: `Bearer ${t}`, 'User-Agent': 'proem-autonomy' } });
+				pr.ok ? ok(`token Codexa: dostęp do ${cfg.repo}`) : bad(`token Codexa: brak dostępu do ${cfg.repo} (HTTP ${pr.status})`);
+				if (exp && Date.parse(exp) - Date.now() < 30 * 864e5) warn(`token Codexa wygasa za mniej niż 30 dni – utwórz nowy`);
+			}
+		}
+	} catch (e) {
+		bad(`token Codexa: brak pliku ${cfg.codexRequesterEnvPath} – Codex nie odpowie botowi (docs/autonomy.md)`);
+	}
+
 	const gh = new GitHub(cfg);
 	try {
 		const app = await gh.app();

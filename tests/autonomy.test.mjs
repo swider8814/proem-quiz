@@ -195,4 +195,10 @@ t('Codex: podsumowanie codex-review-state dla aktualnego SHA ma pierwszeństwo',
 	console.log('✔ piaskownica: środowisko przez stdin (sudo-rs), klucz poza argumentami, wejście polecenia nietknięte');
 }
 
+t('Codex: odpowiedź „załóż konto Codexa” (prośba od bota) → not-connected, nie czekanie', () => {
+	const codex = DEFAULTS.codex;
+	const c = { user: { login: codex.login }, created_at: '2026-12-05T18:39:00Z', body: 'To use Codex here, [create a Codex account and connect to github](https://chatgpt.com/codex).' };
+	assert.equal(codexVerdict({ issueComments: [c], reviews: [], reviewComments: [] }, codex, '2026-12-05T18:38:34Z', 'abc'), 'not-connected');
+});
+
 console.log(`\nautonomy: ${n} testów OK`);

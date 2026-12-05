@@ -12,6 +12,9 @@ export const DEFAULTS = {
 	installationId: null,
 	privateKeyPath: join(HOME, '.config/proem/app.pem'),
 	anthropicEnvPath: join(HOME, '.config/proem/anthropic.env'),
+	// Codex nie odpowiada botom (wymaga konta połączonego z Codexem). Prośbę „@codex review” wysyła więc
+	// fine-grained token właściciela: tylko to repo, tylko Pull requests: write. Plik: CODEX_REQUEST_TOKEN=…
+	codexRequesterEnvPath: join(HOME, '.config/proem/codex-requester.env'),
 	trustedCheckout: join(HOME, 'trusted'),
 	workRoot: join(HOME, 'runs'),
 	// Kod kodera, Claude i testy działają jako osobny użytkownik bez dostępu do ~worker
@@ -60,6 +63,7 @@ export const DEFAULTS = {
 		requestBody: '@codex review',
 		cleanPattern: "Didn't find any major issues",
 		limitPattern: 'usage limit',
+		notConnectedPattern: 'create a Codex account',
 		waitMinutes: 20
 	},
 	claude: {
