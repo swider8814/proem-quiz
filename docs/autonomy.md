@@ -72,6 +72,18 @@ Wynik wpisz jako `chromePath` w `~/.config/proem/autonomy.json` workera, potem j
 cd ~/trusted && node infra/autonomy/doctor.mjs --create-labels
 ```
 
+Token do prośby o review Codexa (Codex nie odpowiada botom, tylko kontom połączonym z Codexem):
+https://github.com/settings/personal-access-tokens/new → nazwa `proem-quiz-codex-review`, wygaśnięcie 1 rok,
+Resource owner: swider8814, **Only select repositories → proem-quiz**, Repository permissions:
+**Pull requests: Read and write** (nic więcej). Zapis na workerze (wklej token, nie będzie widoczny):
+
+```bash
+sudo -u worker bash -c 'read -rsp "Token: " t; echo; umask 077; printf "CODEX_REQUEST_TOKEN=%s\n" "$t" > ~/.config/proem/codex-requester.env'
+```
+
+Komentarz „@codex review” pojawi się jako Twój i liczy się w Twoim limicie Codexa; push, PR i merge
+nadal robi bot. Doctor pokazuje, kiedy token wygasa (ostrzeżenie na 30 dni przed).
+
 `doctor` sprawdza klucze (chmod 600), GitHub App i jej uprawnienia, ruleset `main`, etykiety, narzędzia
 i flagi `claude`, piaskownicę (czy `proem-test` NIE czyta kluczy ani nie zmienia zaufanego checkoutu),
 Chromium oraz czystość zaufanego checkoutu. Zaczynamy, gdy pokaże „Wszystko gotowe”.

@@ -72,6 +72,12 @@ export function codexVerdict({ issueComments, reviews, reviewComments }, codex, 
 	if (issueComments.some((c) => mine(c.user) && after(c.updated_at ?? c.created_at) && lower(norm(c.body)).includes(lower(codex.limitPattern)))) {
 		return 'limit';
 	}
+	if (
+		codex.notConnectedPattern &&
+		issueComments.some((c) => mine(c.user) && after(c.updated_at ?? c.created_at) && lower(norm(c.body)).includes(lower(codex.notConnectedPattern)))
+	) {
+		return 'not-connected';
+	}
 	if (!sha) return 'pending';
 	const rv = reviews.filter((r) => mine(r.user) && r.commit_id === sha);
 	const rc = reviewComments.filter((c) => mine(c.user) && (c.commit_id === sha || c.original_commit_id === sha));
@@ -162,6 +168,9 @@ async function handle(cfg, state, gh, p, mergePaused) {
 		sha
 	);
 	if (codex === 'limit') return toHuman(cfg, state, gh, N, sha, 'codex-limit', 'Codex zgłosił limit użycia. Odbierz PR ręcznie albo wyślij `@codex review` później.');
+	if (codex === 'not-connected') {
+		return toHuman(cfg, state, gh, N, sha, 'codex-account', 'Codex nie przyjął prośby: autor komentarza nie ma konta połączonego z Codexem. Sprawdź token w `codexRequesterEnvPath` (doctor) albo wyślij `@codex review` ręcznie.');
+	}
 	if (codex === 'findings') return toHuman(cfg, state, gh, N, sha, 'codex-findings', 'Codex zgłosił uwagi. Na tym etapie poprawki prowadzi człowiek.');
 	if (codex === 'pending') {
 		const waited = (Date.now() - Date.parse(req.at)) / 60_000;

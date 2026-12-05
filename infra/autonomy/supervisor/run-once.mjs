@@ -306,9 +306,16 @@ export async function requestCodexReview(cfg, state, gh, pr, sha, home) {
 	// (commit mógł powstać przed prośbą o poprzedni head), więc niczego nie „odzyskujemy” z historii.
 	const script = join(cfg.trustedCheckout, 'scripts/codex-review.sh');
 	if (!existsSync(script)) throw new Error(`Brak zaufanego skryptu ${script}`);
+	// Token właściciela (Codex obsługuje tylko konta połączone z Codexem); bez niego – token aplikacji,
+	// na który Codex odpowie prośbą o konto, a Opiekun odda PR człowiekowi.
+	let token = null;
+	try {
+		token = readEnvFile(cfg.codexRequesterEnvPath).CODEX_REQUEST_TOKEN || null;
+	} catch {}
+	token ??= await gh.installationToken();
 	const r = await run('bash', [script, String(pr)], {
-		env: cleanEnv(home, { GH_TOKEN: await gh.installationToken() }),
-		secretValues: [gh.token]
+		env: cleanEnv(home, { GH_TOKEN: token }),
+		secretValues: [token, gh.token]
 	});
 	if (r.code !== 0) throw new Error(`codex-review.sh → kod ${r.code}: ${r.stderr.slice(-300)}`);
 	const url = r.stdout.trim();
