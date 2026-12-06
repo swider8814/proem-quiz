@@ -90,7 +90,7 @@ export function changeType(q: EditorQuestion, type: QType): EditorQuestion {
 	return { ...q, type, data: d };
 }
 
-export type Problem = 'prompt' | 'answers' | 'emptyCorrect' | 'audio' | 'accepted' | 'items' | 'slider';
+export type Problem = 'prompt' | 'answers' | 'emptyCorrect' | 'noCorrect' | 'audio' | 'accepted' | 'items' | 'slider';
 
 /** Szybka walidacja w przeglądarce (serwer i tak sprawdza wszystko). Zwraca klucze – tekst z i18n/panel.ts. */
 export function problems(q: EditorQuestion): Problem[] {
@@ -101,6 +101,7 @@ export function problems(q: EditorQuestion): Problem[] {
 		const has = (i: number) => !!d.answers[i]?.trim() || ((d.type === 'choice' || d.type === 'poll') && !!d.images?.[i]);
 		if (d.answers.filter((_, i) => has(i)).length < 2) out.push('answers');
 		if (d.type !== 'poll' && d.answers.some((_, i) => !has(i) && d.correct.includes(i))) out.push('emptyCorrect');
+		if (d.type !== 'poll' && d.correct.length === 0) out.push('noCorrect');
 	}
 	if (d.type === 'slider' && !(d.max > d.min && d.step > 0 && d.correct >= d.min && d.correct <= d.max)) out.push('slider');
 	if (d.type === 'audio' && !d.audioMediaId) out.push('audio');

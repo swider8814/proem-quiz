@@ -147,7 +147,32 @@ try {
 	await p.locator('.list .item').nth(0).click();
 	await p.click('a.start');
 	await p.waitForFunction(() => document.querySelector('.item.active .n')?.textContent === '3', null, { timeout: 10000 });
-	ok(/\/panel\/quizzes\/quiz_[^/]+$/.test(p.url()) && (await p.isVisible('.editor .notice')), '„Uruchom grę” z niekompletnym pytaniem: zostajemy w edytorze, pokazane pytanie 3 z brakami');
+	ok(/\/panel\/quizzes\/quiz_[^/]+$/.test(p.url()) && (await p.isVisible('.editor .q-problems')), '„Uruchom grę” z niekompletnym pytaniem: zostajemy w edytorze, pokazane pytanie 3 z brakami');
+	// #124: braki na górze edytora, po nieudanym starcie czerwone, fokus na polu z brakiem; po uzupełnieniu znikają
+	{
+		const promptSel = 'input[placeholder^="np. Jaka jest stolica"]';
+		await p.waitForFunction((sel) => document.activeElement === document.querySelector(sel), promptSel, { timeout: 5000 }).catch(() => {});
+		const st = await p.evaluate((sel) => {
+			const box = document.querySelector('.editor .q-problems');
+			const input = document.querySelector(sel);
+			return {
+				red: box.classList.contains('error') && !box.classList.contains('warning'),
+				text: box.textContent.replace(/\s+/g, ' ').trim(),
+				live: box.hasAttribute('aria-live'),
+				invalid: input.getAttribute('aria-invalid'),
+				describedby: input.getAttribute('aria-describedby'),
+				focused: document.activeElement === input,
+				belowPrompt: box.getBoundingClientRect().top >= input.getBoundingClientRect().bottom && box.getBoundingClientRect().top < innerHeight
+			};
+		}, promptSel);
+		ok(st.red && /Wpisz treść pytania/.test(st.text) && !st.live, `box braków czerwony po próbie startu, z poleceniem, bez aria-live (${JSON.stringify(st)})`);
+		ok(st.invalid === 'true' && st.describedby === 'q-problems' && st.focused && st.belowPrompt, `pole treści: aria-invalid, aria-describedby, fokus; box pod treścią i widoczny (${JSON.stringify(st)})`);
+		await p.fill(promptSel, 'Mikołaj ma renifery');
+		const after = await p.evaluate((sel) => ({ box: !!document.querySelector('.editor .q-problems'), invalid: document.querySelector(sel).getAttribute('aria-invalid') }), promptSel);
+		ok(!after.box && after.invalid === null, `po uzupełnieniu pola wyróżnienie znika (${JSON.stringify(after)})`);
+		await p.click('button.save');
+		await p.waitForSelector('button.save.clean');
+	}
 
 	// Mobile: panel na telefonie nie rozjeżdża się
 	const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
