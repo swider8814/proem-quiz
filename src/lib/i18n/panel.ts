@@ -362,6 +362,7 @@ const pl = {
 		problems: {
 			prompt: 'brak treści pytania',
 			answers: 'min. 2 odpowiedzi',
+			noCorrect: 'nie zaznaczono poprawnej odpowiedzi',
 			emptyCorrect: 'poprawna odpowiedź jest pusta',
 			audio: 'brak pliku audio',
 			accepted: 'brak akceptowanej odpowiedzi',
@@ -1070,6 +1071,7 @@ const en: PanelDict = {
 		problems: {
 			prompt: 'missing question text',
 			answers: 'at least 2 answers',
+			noCorrect: 'no correct answer selected',
 			emptyCorrect: 'the correct answer is empty',
 			audio: 'missing audio file',
 			accepted: 'no accepted answer',
@@ -1779,6 +1781,7 @@ const uk: PanelDict = {
 		problems: {
 			prompt: 'немає тексту питання',
 			answers: 'щонайменше 2 відповіді',
+			noCorrect: 'не позначено правильної відповіді',
 			emptyCorrect: 'правильна відповідь порожня',
 			audio: 'немає аудіофайлу',
 			accepted: 'немає прийнятної відповіді',
