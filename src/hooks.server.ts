@@ -5,6 +5,7 @@ import {
 	clearSessionCookie,
 	purgeExpiredSessions,
 	setSessionCookie,
+	touchLastSeen,
 	validateSession
 } from '#lib/server/auth/index.js';
 
@@ -84,6 +85,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (setupRequired && routeId !== SETUP_2FA_ROUTE) {
 			if (isPanelApi(routeId)) return new Response('Forbidden', { status: 403 });
 			redirect(303, SETUP_2FA_ROUTE);
+		}
+		// „Ostatnio aktywny” (widzi tylko admin): pełna sesja w panelu, zapis najwyżej raz na 15 min.
+		// Błąd zapisu nie może przerwać obsługi żądania.
+		if (session.mfaPassed) {
+			try {
+				touchLastSeen(user);
+			} catch (e) {
+				console.error('[konta] zapis ostatniej aktywności nie powiódł się', e);
+			}
 		}
 	}
 

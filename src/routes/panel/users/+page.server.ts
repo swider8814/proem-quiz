@@ -24,13 +24,17 @@ export const load: PageServerLoad = ({ locals }) => {
 			totpEnabled: schema.users.totpEnabled,
 			disabled: schema.users.disabled,
 			activated: schema.users.passwordHash,
-			locale: schema.users.locale
+			locale: schema.users.locale,
+			// Tylko admin (requireAdmin wyżej): ostatnia aktywność i ostatnie logowanie.
+			lastSeenAt: schema.users.lastSeenAt,
+			lastLoginAt: schema.users.lastLoginAt
 		})
 		.from(schema.users)
 		.orderBy(asc(schema.users.name))
 		.all()
-		.map((u) => ({ ...u, activated: !!u.activated }));
-	return { users, mail };
+		.map((u) => ({ ...u, activated: !!u.activated, lastSeenAt: u.lastSeenAt?.getTime() ?? null, lastLoginAt: u.lastLoginAt?.getTime() ?? null }));
+	// Czas serwera – względny czas („15 min temu”) liczony tak samo w HTML i po hydratacji.
+	return { users, mail, now: Date.now() };
 };
 
 const getTarget = (id: string) => db.select().from(schema.users).where(eq(schema.users.id, id)).get();

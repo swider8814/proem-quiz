@@ -48,6 +48,8 @@
 	let status = $state(pick(sp.get('status'), STATUSES, 'all'));
 	let role = $state(pick(sp.get('role'), ['all', 'author', 'admin'] as const, 'all'));
 	let lang = $state(pick(sp.get('lang'), ['all', 'pl', 'en', 'uk'] as const, 'all'));
+	// Kolejność listy (?sort=seen – ostatnio aktywni); nie jest filtrem, „Wyczyść filtry” jej nie zmienia.
+	let sort = $state(pick(sp.get('sort'), ['default', 'seen'] as const, 'default'));
 
 	const filterQuery = $derived.by(() => {
 		const p = new URLSearchParams();
@@ -55,9 +57,10 @@
 		if (status !== 'all') p.set('status', status);
 		if (role !== 'all') p.set('role', role);
 		if (lang !== 'all') p.set('lang', lang);
+		if (sort !== 'default') p.set('sort', sort);
 		return p.toString();
 	});
-	const filtered = $derived(filterQuery !== '');
+	const filtered = $derived(!!q.trim() || status !== 'all' || role !== 'all' || lang !== 'all');
 	// Akcje zachowują filtry: po wysłaniu formularza strona wraca z tym samym widokiem.
 	const act = (name: string) => `?/${name}${filterQuery ? `&${filterQuery}` : ''}`;
 	function syncUrl() {
@@ -76,7 +79,14 @@
 	const is = (u: Row, s: Status) => s === 'all' || (s === 'no2fa' ? u.role === 'admin' && !u.totpEnabled && !u.disabled : statusOf(u) === s);
 	// Kolejność: najpierw to, co wymaga działania (czekające), potem aktywne, na końcu zablokowane.
 	const ORDER = { pending: 0, active: 1, blocked: 2 } as const;
-	const sorted = $derived([...data.users].sort((a, b) => ORDER[statusOf(a)] - ORDER[statusOf(b)] || a.name.localeCompare(b.name, data.lang)));
+	// „Ostatnio aktywni”: najpierw najnowsza aktywność, konta bez aktywności (i zaproszenia) na końcu.
+	const seenKey = (u: Row) => (u.activated && u.lastSeenAt ? u.lastSeenAt : -1);
+	const sorted = $derived([...data.users].sort((a, b) => (sort === 'seen' ? seenKey(b) - seenKey(a) : 0) || ORDER[statusOf(a)] - ORDER[statusOf(b)] || a.name.localeCompare(b.name, data.lang)));
+	// Ostatnia aktywność: względny czas pod e-mailem, dokładne daty w dymku (title) i po dotknięciu.
+	const fmtDate = (ms: number) => new Date(ms).toLocaleString(data.lang, { dateStyle: 'medium', timeStyle: 'short' });
+	const seenText = (u: Row) => (seenKey(u) < 0 ? U.neverSeen : U.seenAgo(Math.max(0, Math.floor((data.now - seenKey(u)) / 60000))));
+	const seenDetail = (u: Row) => `${seenKey(u) < 0 ? U.neverSeen : U.seenAt(fmtDate(seenKey(u)))}\n${U.lastLogin(u.lastLoginAt ? fmtDate(u.lastLoginAt) : null)}`;
+	let seenOpen = $state<string | null>(null);
 	// Liczniki przy statusach uwzględniają pozostałe filtry (szukanie, rolę, język).
 	const base = $derived.by(() => {
 		const needle = fold(q.trim());
@@ -154,6 +164,10 @@
 			<option value="all">{U.allLangs}</option>
 			{#each PANEL_LANGS as l (l)}<option value={l}>{panelDict(l).langName}</option>{/each}
 		</select>
+		<select class="sort" bind:value={sort} aria-label={U.sort}>
+			<option value="default">{U.sortDefault}</option>
+			<option value="seen">{U.sortSeen}</option>
+		</select>
 	</div>
 	<div class="chips" role="group" aria-label={U.filterStatus}>
 		{#each STATUSES as s (s)}
@@ -197,6 +211,8 @@
 							<strong>{u.name}</strong><br />
 						{/if}
 						<span class="muted">{u.email}</span>
+						<button type="button" class="seen" title={seenDetail(u)} aria-expanded={seenOpen === u.id} onclick={() => (seenOpen = seenOpen === u.id ? null : u.id)}>{seenText(u)}</button>
+						{#if seenOpen === u.id}<span class="seen-detail">{seenDetail(u)}</span>{/if}
 					</td>
 					<td data-label={U.role}>
 						{#if u.id === data.user.id}
@@ -313,6 +329,13 @@
 	.c-person { width: auto; } .c-role { width: 10rem; } .c-lang { width: 5.5rem; } .c-status { width: 11.5rem; } .c-actions { width: 11rem; }
 	td.person { overflow-wrap: anywhere; }
 	td.person .muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.seen { display: block; margin: 0.1rem 0 0; padding: 0; min-height: 0; background: none; border: 0; box-shadow: none; color: var(--muted); font: inherit; font-size: 0.8rem; font-weight: 400; text-align: left; cursor: help; }
+	.seen:hover { background: none; filter: none; text-decoration: underline dotted; }
+	.seen-detail { display: block; margin-top: 0.2rem; font-size: 0.8rem; color: var(--muted); white-space: pre-line; }
+	/* Dotyk: daty pokazuje dotknięcie (dymek title nie działa) – cel dotyku 44 px jak reszta panelu. */
+	@media (max-width: 720px), (pointer: coarse) {
+		.seen { display: flex; align-items: center; justify-content: flex-start; min-height: 44px; margin: 0; }
+	}
 	.status { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
 	.twofa { font-size: 0.8rem; color: var(--muted); }
 	.twofa.need { color: #8a5a00; font-weight: 600; }
@@ -350,6 +373,7 @@
 		table { table-layout: auto; min-width: 0; }
 		.frow .q { flex-basis: 100%; }
 		.frow select { flex: 1 1 0; }
+		.frow select.sort { flex-basis: 100%; }
 		/* Statusy w jednym rzędzie, przewijane w bok – nie zajmują pół ekranu. */
 		.chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1rem; padding: 0 1rem 0.25rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 		.chips::-webkit-scrollbar { display: none; }
