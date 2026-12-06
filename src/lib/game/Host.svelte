@@ -12,6 +12,7 @@
 	import Confetti from './Confetti.svelte';
 	import Snow from './Snow.svelte';
 	import CountUp from './CountUp.svelte';
+	import PointsBadge from './PointsBadge.svelte';
 	import { flip } from 'svelte/animate';
 	import { fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
@@ -555,6 +556,7 @@
 			</ul>
 		{:else if hs.state === 'intro' && q}
 			<section class="intro">
+				<PointsBadge multiplier={q.multiplier} double={L.doublePoints} none={L.noPoints} pop size="clamp(1.2rem, 3vw, 2.6rem)" />
 				<div class="g-box promptbox" in:scale={{ start: 0.9, duration: 500, easing: backOut }}>
 					<h1>{q.prompt}</h1>
 					{#if q.promptTranslation}<p class="tr">{q.promptTranslation}</p>{/if}
@@ -591,6 +593,7 @@
 		{:else if (hs.state === 'question' || hs.state === 'reveal') && q}
 			{@const verdict = hs.state === 'reveal' && hs.distribution && !hs.distribution.counts && !(q.type === 'slider' && hs.solution) ? hs.distribution : null}
 			<section class="question">
+				{#if hs.state === 'question'}<PointsBadge multiplier={q.multiplier} double={L.doublePoints} none={L.noPoints} size="clamp(1rem, 2vw, 1.8rem)" />{/if}
 				<div class="g-box promptbox">
 					<h1>{q.prompt}</h1>
 					{#if q.promptTranslation}<p class="tr">{q.promptTranslation}</p>{/if}
