@@ -420,7 +420,13 @@ const pl = {
 		endConfirm: 'Zakończyć grę teraz i pokazać podium?',
 		endGameBtn: 'Zakończ grę',
 		closeGameBtn: 'Zamknij grę',
-		kickBtn: 'Wyrzuć gracza'
+		kickBtn: 'Wyrzuć gracza',
+		settingsBtn: 'Ustawienia',
+		settingsTitle: 'Ustawienia tej gry',
+		settingsNote: 'Zmiany dotyczą tylko tej gry – quiz w edytorze zostaje bez zmian. Po starcie gry ustawień nie można zmienić.',
+		settingsDone: 'Gotowe',
+		teamLocked: 'Gracze już dołączyli. Tryb drużynowy można zmienić tylko, zanim ktokolwiek dołączy.',
+		settingsFailed: 'Nie udało się zmienić ustawienia.'
 	},
 	reports: {
 		title: 'Raporty z gier',
@@ -1128,7 +1134,13 @@ const en: PanelDict = {
 		endConfirm: 'End the game now and show the podium?',
 		endGameBtn: 'End game',
 		closeGameBtn: 'Close game',
-		kickBtn: 'Remove player'
+		kickBtn: 'Remove player',
+		settingsBtn: 'Settings',
+		settingsTitle: 'Settings for this game',
+		settingsNote: 'Changes apply only to this game – the quiz in the editor stays the same. Settings cannot be changed after the game starts.',
+		settingsDone: 'Done',
+		teamLocked: 'Players have already joined. Team mode can only be changed before anyone joins.',
+		settingsFailed: 'Could not change the setting.'
 	},
 	reports: {
 		title: 'Game reports',
@@ -1837,7 +1849,13 @@ const uk: PanelDict = {
 		endConfirm: 'Завершити гру зараз і показати п’єдестал?',
 		endGameBtn: 'Завершити гру',
 		closeGameBtn: 'Закрити гру',
-		kickBtn: 'Видалити гравця'
+		kickBtn: 'Видалити гравця',
+		settingsBtn: 'Налаштування',
+		settingsTitle: 'Налаштування цієї гри',
+		settingsNote: 'Зміни стосуються лише цієї гри – вікторина в редакторі не змінюється. Після старту гри налаштування змінити не можна.',
+		settingsDone: 'Готово',
+		teamLocked: 'Гравці вже приєдналися. Командний режим можна змінити лише до того, як хтось приєднається.',
+		settingsFailed: 'Не вдалося змінити налаштування.'
 	},
 	reports: {
 		title: 'Звіти про ігри',

@@ -523,6 +523,89 @@ for (const cd of [0, 3]) {
 	g.io = { to: () => ({ emit() {} }), sockets: { get: () => undefined }, in: () => ({ disconnectSockets() {} }) };
 }
 
+// Ustawienia gry w poczekalni (host:settings, #133): tylko prowadzący, tylko w lobby, tylko znane klucze i typy.
+{
+	const qz = { ...quiz, quizId: 'lobby-set', settings: { ...quiz.settings } };
+	const g = registry().create(qz, 'user-ls');
+	const game = registry().get(g.pin);
+	const h = connect(URL, { auth: { role: 'host', pin: g.pin, token: g.hostToken }, transports: ['websocket'] });
+	let hs = null;
+	h.on('state', (x) => (hs = x));
+	await nextState(h);
+	const waitHs = async (pred) => { for (let i = 0; i < 100; i++) { if (hs && pred(hs)) return hs; await sleep(30); } return null; };
+
+	// Gracz (gniazdo bez roli prowadzącego) nie zmienia ustawień – serwer w ogóle nie obsługuje tego zdarzenia.
+	const intruder = mk();
+	await emit(intruder, 'check', { pin: g.pin });
+	let r = await Promise.race([emit(intruder, 'host:settings', { settings: { teamMode: true } }), sleep(400).then(() => 'ignored')]);
+	ok(r === 'ignored' && game.quiz.settings.teamMode === false, 'host:settings od gracza jest ignorowane');
+
+	// Złe dane: odrzucone w całości, bez wyjątku i bez częściowej zmiany.
+	const bad = [
+		undefined, null, 'x', 42, [], { settings: null }, { settings: 'teamMode' }, { settings: [] }, { settings: {} },
+		{ settings: { teamMode: 'true' } }, { settings: { teamMode: 1 } }, { settings: { teamTalk: 99 } }, { settings: { teamTalk: -1 } },
+		{ settings: { teamTalk: 2.5 } }, { settings: { teamTalk: '10' } }, { settings: { streakBonus: { toString: 1 } } },
+		{ settings: { nicknameMode: 'random-only' } }, { settings: { countdown: 0 } }, { settings: { streakBonus: false, evil: true } },
+		{ settings: JSON.parse('{"__proto__": {"teamMode": true}}') }, { settings: { constructor: { prototype: { x: 1 } } } }
+	];
+	let allInvalid = true;
+	for (const b of bad) {
+		await sleep(70); // poniżej ogranicznika zdarzeń na gniazdo
+		const res = await emit(h, 'host:settings', b);
+		if (res?.error !== 'invalid') allInvalid = false;
+	}
+	ok(allInvalid, 'host:settings: złe typy, zakresy i nieznane klucze odrzucone („invalid”)');
+	ok(game.quiz.settings.streakBonus === true && game.quiz.settings.teamMode === false && !('evil' in game.quiz.settings) && game.quiz.settings.nicknameMode === 'random-or-custom', 'po złych danych ustawienia bez zmian');
+	ok(({}).teamMode === undefined && ({}).x === undefined, 'host:settings nie zanieczyszcza prototypu');
+
+	// Poprawna zmiana w pustej poczekalni – widoczna dla prowadzącego i dla telefonu przed dołączeniem.
+	await sleep(70);
+	r = await emit(h, 'host:settings', { settings: { teamMode: true, teamTalk: 15, streakBonus: false } });
+	ok(r.ok === true, 'host:settings w poczekalni przyjęte');
+	const after = await waitHs((s) => s.settings.teamMode === true);
+	ok(after && after.settings.teamTalk === 15 && after.settings.streakBonus === false, 'prowadzący dostaje nowe ustawienia');
+	ok(qz.settings.teamMode === false && qz.settings.streakBonus === true, 'zmiana dotyczy tylko tej gry (quiz źródłowy bez zmian)');
+	const phone = mk();
+	const chk = await emit(phone, 'check', { pin: g.pin });
+	ok(chk.ok && chk.teamMode === true, 'telefon w poczekalni widzi tryb drużynowy');
+
+	// Telefon z formularzem sprzed zmiany: serwer odpowiada aktualnym trybem zamiast przyjąć gracza po cichu.
+	r = await emit(phone, 'join', { pin: g.pin, nick: 'Lisy', deviceId: 'ls1', teamMode: false });
+	ok(r.error === 'team-changed' && r.teamMode === true, 'formularz sprzed zmiany trybu: „team-changed” z aktualnym trybem');
+	r = await emit(phone, 'join', { pin: g.pin, nick: 'Lisy', deviceId: 'ls1', teamMode: true, members: ['Ala', 'Ola'] });
+	ok(r.ok, 'drużyna dołączyła po zmianie trybu');
+	const phoneState = nextState(phone, (s) => s.playerLanguage === false);
+
+	// Gracze już są: trybu drużynowego nie da się przełączyć, inne ustawienia tak (od razu na telefonach).
+	await waitHs((s) => s.playerCount === 1);
+	await sleep(70);
+	r = await emit(h, 'host:settings', { settings: { teamMode: false } });
+	ok(r.error === 'players-joined' && game.quiz.settings.teamMode === true, 'tryb drużynowy zablokowany, gdy gracze dołączyli');
+	await sleep(70);
+	r = await emit(h, 'host:settings', { settings: { playerLanguage: false, shuffleAnswers: true } });
+	ok(r.ok === true, 'inne ustawienia można zmienić przy graczach w poczekalni');
+	const ps = await Promise.race([phoneState, sleep(1000).then(() => null)]);
+	ok(ps && ps.teamMode === true, 'telefon w poczekalni od razu dostaje nowe ustawienia');
+	const consistent = game.quiz.questions.every((q) => {
+		const orig = qz.questions.find((x) => x.id === q.id);
+		return q.type !== 'choice' || q.data.answers[q.data.correct[0]] === orig.data.answers[orig.data.correct[0]];
+	});
+	ok(game.quiz.settings.shuffleAnswers === true && consistent && game.orderMaps.size === 1, 'losowa kolejność włączona w poczekalni: poprawne odpowiedzi idą za tasowaniem');
+
+	// Start: gra rusza z nowymi wartościami (narada 15 s), potem ustawienia są zablokowane.
+	await sleep(70);
+	r = await emit(h, 'host:next', {});
+	const intro = await waitHs((s) => s.state === 'intro');
+	ok(r.ok && intro && intro.introEnds - intro.now > 15000, `gra startuje z ustawieniami z poczekalni (odliczanie ${intro && intro.introEnds - intro.now} ms)`);
+	await sleep(70);
+	r = await emit(h, 'host:settings', { settings: { streakBonus: true } });
+	ok(r.error === 'invalid-state' && game.quiz.settings.streakBonus === false, 'po starcie gry host:settings odrzucone');
+	h.close();
+	intruder.close();
+	phone.close();
+	registry().remove(g.pin);
+}
+
 // PIN brute force: wspólny budżet nietrafień dla check, suggest i join (review Codexa).
 // Wymagamy jawnej odpowiedzi „rate-limited” – sam brak odpowiedzi nie jest dowodem działania limitu.
 {

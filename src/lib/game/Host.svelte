@@ -44,9 +44,15 @@
 		slider?: { min: number; max: number; step: number; unit: string }; text?: string;
 		thumbs?: boolean; answerImages?: (string | null)[]; answerAlts?: (string | null)[]; imageUrl?: string | null; audio?: { url: string; loop: boolean; revealUrl: string | null };
 	};
+	type GameSettings = {
+		teamMode: boolean; podiumSound?: PodiumSound; podiumUrl?: string | null; music?: MusicKind; musicUrl?: string | null; musicLobby?: boolean; musicQuestions?: boolean;
+		teamTalk?: number; streakBonus?: boolean; lateJoin?: boolean; shuffleQuestions?: boolean; shuffleAnswers?: boolean; phoneAnswerText?: boolean; playerLanguage?: boolean;
+	};
+	/** Przełączniki w panelu „Ustawienia” w poczekalni (serwer przyjmuje te same klucze – LOBBY_SETTINGS w engine.js). */
+	type LobbyToggle = 'musicLobby' | 'musicQuestions' | 'streakBonus' | 'lateJoin' | 'shuffleQuestions' | 'shuffleAnswers' | 'phoneAnswerText' | 'playerLanguage';
 	type HS = {
 		pin: string; state: 'lobby' | 'intro' | 'question' | 'reveal' | 'leaderboard' | 'ended';
-		title: string; locale: string; theme: GameTheme; settings: { teamMode: boolean; podiumSound?: PodiumSound; podiumUrl?: string | null; music?: MusicKind; musicUrl?: string | null; musicLobby?: boolean; musicQuestions?: boolean };
+		title: string; locale: string; theme: GameTheme; settings: GameSettings;
 		totalQuestions: number; players?: { id: string; nick: string; avatar?: number; connected: boolean; members?: string[] }[]; playerCount: number;
 		now: number; question?: HQ; deadline?: number | null; introEnds?: number | null; answered?: number;
 		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; margin?: number; unit?: string };
@@ -234,6 +240,9 @@
 		else if (musicOff) music.pause(1000);
 		else if (!set || set.music === 'none') music.stop();
 		else if (audioQuestion) music.pause();
+		// „Kiedy grać” z ustawień gry (domyślnie wszędzie; prowadzący może zmienić w poczekalni).
+		else if (st === 'lobby' && set.musicLobby === false) music.pause(1000);
+		else if ((st === 'intro' || st === 'question' || st === 'reveal') && set.musicQuestions === false) music.pause(1000);
 		else music.play(set.music ?? 'background', set.musicUrl, st === 'lobby' || st === 'leaderboard' ? 1 : 0.6);
 	}
 	function toggleMusic() {
@@ -255,6 +264,38 @@
 
 	async function endGame() {
 		if (await askDialog({ message: PH.endConfirm, confirmLabel: PH.endGameBtn, cancelLabel: PD.common.cancel })) cmd('host:end');
+	}
+
+	// ── Ustawienia tej gry (tylko poczekalnia, tylko okno prowadzącego) ──
+	let settingsDlg: HTMLDialogElement | undefined = $state();
+	let settingsOpen = $state(false);
+	const PS = $derived(PD.editor.set);
+	const PE = $derived(PD.editor);
+	const teamLocked = $derived((hs?.playerCount ?? 0) > 0);
+	const hasMusic = $derived(!!hs?.settings.music && hs.settings.music !== 'none');
+
+	$effect(() => {
+		if (!settingsDlg) return;
+		if (settingsOpen && !settingsDlg.open) settingsDlg.showModal();
+		else if (!settingsOpen && settingsDlg.open) settingsDlg.close();
+	});
+	// Gra wystartowała (np. pilotem z okna widzów) – panel znika, serwer i tak odrzuci zmiany.
+	$effect(() => {
+		if (hs && hs.state !== 'lobby') settingsOpen = false;
+	});
+
+	/** Zmiana jednego ustawienia; przy odmowie serwera przełącznik wraca do poprzedniej wartości. */
+	async function setSetting(key: LobbyToggle | 'teamMode' | 'teamTalk', value: boolean | number, el: HTMLInputElement | HTMLSelectElement) {
+		if (!socket || hs?.state !== 'lobby') return;
+		const r = await ask<{ ok?: boolean; error?: string }>(socket, 'host:settings', { settings: { [key]: value } });
+		if (r.ok) {
+			error = '';
+			return;
+		}
+		const current = hs?.settings[key];
+		if (el instanceof HTMLInputElement) el.checked = !!current;
+		else el.value = String(current ?? 0);
+		error = r.error === 'players-joined' ? PH.teamLocked : PH.settingsFailed;
 	}
 
 	// ── Okno dla widzów ────────────────────────────────────────────────
@@ -490,6 +531,13 @@
 		!hs ? '' : hs.state === 'lobby' ? L.start : hs.state === 'question' && q?.type === 'slide' ? L.next : hs.state === 'question' ? L.skip : hs.state === 'leaderboard' && q && q.index + 1 >= q.total ? L.podium : L.next
 	);
 </script>
+
+{#snippet toggle(key: LobbyToggle, label: string, hint?: string)}
+	<label class="gs-row">
+		<span class="gs-text"><b>{label}</b>{#if hint}<small>{hint}</small>{/if}</span>
+		<input type="checkbox" class="gs-switch" data-setting={key} checked={!!hs?.settings[key]} onchange={(e) => setSetting(key, e.currentTarget.checked, e.currentTarget)} />
+	</label>
+{/snippet}
 
 <svelte:window onkeydown={onKey} onpointerdown={() => !isScreen && music.resume()} />
 
@@ -789,6 +837,7 @@
 			{/if}
 			{#if !screenOn}<button class="g-btn ghost tool" onclick={openScreen}><Icon name="screen" /> {PH.openScreen}</button>{/if}
 			{#if hs.state === 'lobby'}<button class="g-btn ghost tool" onclick={soundTest}><Icon name="sound" /> {L.soundTest}</button>{/if}
+			{#if hs.state === 'lobby'}<button class="g-btn ghost tool" onclick={() => (settingsOpen = true)} aria-haspopup="dialog"><Icon name="settings" /> {PH.settingsBtn}</button>{/if}
 			{#if hs.settings.music && hs.settings.music !== 'none'}
 				<button class="g-btn ghost tool" onclick={toggleMusic} aria-pressed={!musicOff}><Icon name="music" /> {musicOff ? PH.musicOn : PH.musicOff}</button>
 			{/if}
@@ -802,6 +851,49 @@
 				<button class="g-btn primary" onclick={next} title="Spacja">{nextLabel} <Icon name="next" /></button>
 			{/if}
 		</footer>
+		<!-- Ustawienia tej gry: tylko okno prowadzącego (ekran widzów nie renderuje tej części) i tylko w poczekalni. -->
+		<dialog class="gsettings" bind:this={settingsDlg} onclose={() => (settingsOpen = false)} aria-labelledby="gs-title">
+			{#if settingsOpen && hs.state === 'lobby'}
+				<div class="gs-head">
+					<h2 id="gs-title"><Icon name="settings" /> {PH.settingsTitle}</h2>
+					<button class="mini" onclick={() => (settingsOpen = false)} aria-label={PH.settingsDone} title={PH.settingsDone}><Icon name="close" /></button>
+				</div>
+				<p class="gs-note">{PH.settingsNote}</p>
+				<section>
+					<h3>{PS.players}</h3>
+					<label class="gs-row" class:locked={teamLocked}>
+						<span class="gs-text"><b>{PS.team}</b><small>{teamLocked ? PH.teamLocked : PS.teamHint}</small></span>
+						<input type="checkbox" class="gs-switch" data-setting="teamMode" checked={!!hs.settings.teamMode} disabled={teamLocked} onchange={(e) => setSetting('teamMode', e.currentTarget.checked, e.currentTarget)} />
+					</label>
+					{#if hs.settings.teamMode}
+						<div class="gs-row sub">
+							<label class="gs-text" for="gs-talk"><b>{PE.teamTalk}</b><small>{PS.teamTalkHint}</small></label>
+							<select id="gs-talk" data-setting="teamTalk" value={hs.settings.teamTalk ?? 10} onchange={(e) => setSetting('teamTalk', Number(e.currentTarget.value), e.currentTarget)}>
+								<option value={0}>{PE.countdownOff}</option>
+								{#each [5, 10, 15, 20] as n}<option value={n}>{PE.countdownSec(n)}</option>{/each}
+							</select>
+						</div>
+					{/if}
+					{@render toggle('lateJoin', PS.lateJoin, PS.lateJoinHint)}
+					{@render toggle('phoneAnswerText', PS.phoneText, PS.phoneTextHint)}
+					{@render toggle('playerLanguage', PS.playerLang, PS.playerLangHint)}
+				</section>
+				<section>
+					<h3>{PS.flow}</h3>
+					{@render toggle('shuffleQuestions', PS.shuffleQ, PS.shuffleQHint)}
+					{@render toggle('shuffleAnswers', PS.shuffleA, PS.shuffleAHint)}
+					{@render toggle('streakBonus', PS.streak, PS.streakHint)}
+				</section>
+				{#if hasMusic}
+					<section>
+						<h3>{PE.music}: {PS.musicWhen}</h3>
+						{@render toggle('musicLobby', PE.musicLobby)}
+						{@render toggle('musicQuestions', PE.musicQuestions)}
+					</section>
+				{/if}
+				<div class="gs-foot"><button class="g-btn primary" onclick={() => (settingsOpen = false)}>{PH.settingsDone}</button></div>
+			{/if}
+		</dialog>
 		{/if}
 	{/if}
 </div>
@@ -863,6 +955,23 @@
 	.player.off { opacity: 0.5; }
 	.mini { flex: none; box-sizing: border-box; min-width: 0; min-height: 0; aspect-ratio: 1; border: 0; background: rgba(0, 0, 0, 0.12); color: inherit; border-radius: 50%; width: 1.8em; height: 1.8em; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font: inherit; font-size: 0.8em; }
 	.waiting { font-weight: 800; font-size: 1.3em; opacity: 0.8; }
+	/* Panel „Ustawienia” w poczekalni (okno prowadzącego) – jasne tło niezależnie od motywu, przewijane na niskim tablecie. */
+	.gsettings { width: min(36em, 92vw); max-height: 88dvh; box-sizing: border-box; overflow: auto; padding: 1em 1.2em; border: 0; border-radius: 14px; background: #fff; color: #1d1236; font-size: max(15px, 0.8em); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); }
+	.gsettings::backdrop { background: rgba(10, 5, 25, 0.55); }
+	.gs-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; }
+	.gs-head h2 { margin: 0; font-size: 1.25em; display: flex; align-items: center; gap: 0.4em; }
+	.gs-note { margin: 0.4em 0 0.6em; font-size: 0.9em; opacity: 0.8; line-height: 1.35; }
+	.gsettings section { border-top: 1px solid rgba(29, 18, 54, 0.12); padding: 0.5em 0; }
+	.gsettings h3 { margin: 0.2em 0 0.3em; font-size: 0.95em; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.7; }
+	.gs-row { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.45em 0; cursor: pointer; }
+	.gs-row.sub { padding-left: 1em; cursor: default; }
+	.gs-row.locked { cursor: not-allowed; }
+	.gs-text { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
+	.gs-text small { font-size: 0.85em; opacity: 0.75; line-height: 1.3; }
+	.gs-row.locked small { opacity: 1; color: #7a4b00; font-weight: 600; }
+	.gs-switch { flex: none; width: 1.4em; height: 1.4em; margin: 0; accent-color: #5b2bd6; cursor: inherit; }
+	.gsettings select { flex: none; font: inherit; padding: 0.3em 0.5em; border-radius: 8px; border: 1px solid rgba(29, 18, 54, 0.3); background: #fff; color: inherit; }
+	.gs-foot { display: flex; justify-content: flex-end; padding-top: 0.6em; }
 	.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2vh; }
 	.intro { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; }
 	.intro .promptbox { max-width: 90%; }
@@ -875,6 +984,9 @@
 	@media (pointer: coarse) {
 		.mini { width: 44px; height: 44px; font-size: 1em; }
 		.controls .g-btn.tool { min-height: 44px; min-width: 44px; font-size: 0.85em; }
+		.gs-row { min-height: 44px; }
+		.gs-switch { width: 28px; height: 28px; }
+		.gsettings select { min-height: 44px; }
 	}
 	.rank li.top { font-size: 1.3em; }
 	.board-row { display: flex; gap: 2.5vw; align-items: flex-start; justify-content: center; width: 100%; min-height: 0; }
