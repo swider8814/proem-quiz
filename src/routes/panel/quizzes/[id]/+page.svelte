@@ -14,6 +14,7 @@
 	import HistoryDialog, { type Revision } from '#lib/editor/HistoryDialog.svelte';
 	import { onMount, tick } from 'svelte';
 	import { DRAFT_PREFIX, draftsAllowed } from '#lib/editor/model.js';
+	import { UNIT_POSITIONS, withUnit, type UnitPosition } from '#lib/game/slider.js';
 
 	let { data } = $props();
 	const t = $derived(panelDict(data.lang));
@@ -959,6 +960,11 @@
 						<label>{E.sliderStep}<input type="number" bind:value={d.step} min="0" step="any" class:need={sliderBad('step')} class:bad={red} aria-invalid={sliderBad('step') ? 'true' : undefined} aria-describedby={sliderBad('step') ? 'fp-slider' : undefined} /></label>
 						<label>{E.sliderCorrect}<input type="number" bind:value={d.correct} step="any" class:need={sliderBad('correct')} class:bad={red} aria-invalid={sliderBad('correct') ? 'true' : undefined} aria-describedby={sliderBad('correct') ? 'fp-slider' : undefined} /></label>
 						<label>{E.sliderUnit}<input type="text" value={d.unit ?? ''} oninput={(e) => (d.unit = (e.currentTarget as HTMLInputElement).value || undefined)} maxlength="12" /></label>
+						<label>{E.sliderUnitPosition}
+							<select value={d.unitPosition ?? 'after-space'} onchange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value as UnitPosition; d.unitPosition = v === 'after-space' ? undefined : v; }}>
+								{#each UNIT_POSITIONS as p}<option value={p}>{withUnit(Number.isFinite(d.correct) ? String(d.correct) : '850', d.unit || '$', p)}</option>{/each}
+							</select>
+						</label>
 						<label>{E.sliderMargin}
 							<select bind:value={d.margin}>
 								{#each ['none', 'low', 'medium', 'high'] as const as m}<option value={m}>{E.margins[m]}</option>{/each}

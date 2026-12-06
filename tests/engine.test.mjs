@@ -410,6 +410,7 @@ for (const cd of [0, 3]) {
 	await emit(h, 'host:next', {});
 	const sv = await sq;
 	ok(sv.question.slider?.max === 100 && sv.question.slider.unit === 'dni' && sv.question.correct === undefined, 'suwak: zakres bez poprawnej wartości');
+	ok(sv.question.slider?.unitPosition === 'after-space', 'suwak: pytanie bez unitPosition = after-space (#135)');
 	ok((await emit(a, 'answer', { index: 2, value: 101 })).error === 'invalid', 'suwak: wartość spoza zakresu odrzucona');
 	ok((await emit(a, 'answer', { index: 2, value: '31' })).error === 'invalid', 'suwak: tekst zamiast liczby odrzucony');
 	ok((await emit(a, 'answer', { index: 2, value: 30.5 })).error === 'invalid', 'suwak: wartość poza krokiem odrzucona (review Codexa)');

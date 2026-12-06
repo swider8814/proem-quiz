@@ -13,7 +13,7 @@ export type QData = (
 	| { type: 'text'; accepted: string[]; typoTolerance: 0 | 1 | 2 }
 	| { type: 'order'; items: string[]; partialCredit: boolean }
 	| { type: 'poll'; answers: string[]; images?: (string | null)[]; alts?: (string | null)[] }
-	| { type: 'slider'; min: number; max: number; step: number; correct: number; margin: 'none' | 'low' | 'medium' | 'high'; unit?: string }
+	| { type: 'slider'; min: number; max: number; step: number; correct: number; margin: 'none' | 'low' | 'medium' | 'high'; unit?: string; unitPosition?: 'after-space' | 'after' | 'before-space' | 'before' }
 	| { type: 'slide'; text: string }
 ) & QExplanation;
 
