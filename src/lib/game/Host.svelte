@@ -871,6 +871,11 @@
 	.cd { font-size: 3.2em; width: 2.6em; height: 2.6em; font-variant-numeric: tabular-nums; }
 	.side li { align-items: center; }
 	.side .mini { margin-left: 0.2em; }
+	/* Tablet / dotyk: cele dotyku min. 44 × 44 px (WCAG 2.5.5) – „×”, losowanie nicku, pasek prowadzącego. */
+	@media (pointer: coarse) {
+		.mini { width: 44px; height: 44px; font-size: 1em; }
+		.controls .g-btn.tool { min-height: 44px; min-width: 44px; font-size: 0.85em; }
+	}
 	.rank li.top { font-size: 1.3em; }
 	.board-row { display: flex; gap: 2.5vw; align-items: flex-start; justify-content: center; width: 100%; min-height: 0; }
 	.board-row .rank { flex: 0 1 auto; }
