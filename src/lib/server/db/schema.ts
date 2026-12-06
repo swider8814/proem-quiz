@@ -207,7 +207,7 @@ export type QuestionExplanation = { explanation?: string | null; explanationTran
 
 export type QuestionData = (
 	| { type: 'choice'; answers: string[]; correct: number[]; images?: (string | null)[]; alts?: (string | null)[]; imageReveal?: boolean } // images: obrazek odpowiedzi (podpis może być pusty); alts: opis obrazka dla czytnika ekranu
-	| { type: 'truefalse'; correct: boolean; thumbs?: boolean; imageReveal?: boolean } // thumbs: kciuk w górę/w dół zamiast słów
+	| { type: 'truefalse'; correct: boolean | null; thumbs?: boolean; imageReveal?: boolean } // correct: null = szkic bez wybranej odpowiedzi; thumbs: kciuk w górę/w dół zamiast słów
 	| {
 			type: 'audio';
 			answers: string[];

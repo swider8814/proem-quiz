@@ -187,7 +187,8 @@ const questionSchema = z
 				alts: z.array(str(150).nullable()).max(4).optional(),
 				imageReveal: z.boolean().optional()
 			}),
-			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean(), thumbs: z.boolean().optional(), imageReveal: z.boolean().optional() }),
+			// Szkic może nie mieć wybranej odpowiedzi (null) – do gry wymagamy true/false.
+			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean({ error: 'markCorrect' }), thumbs: z.boolean().optional(), imageReveal: z.boolean().optional() }),
 			z.object({
 				type: z.literal('audio'),
 				...explained,
@@ -274,7 +275,7 @@ const draftQuestionSchema = z
 				alts: z.array(str(150).nullable()).max(4).optional(),
 				imageReveal: z.boolean().optional()
 			}),
-			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean(), thumbs: z.boolean().optional(), imageReveal: z.boolean().optional() }),
+			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean().nullable(), thumbs: z.boolean().optional(), imageReveal: z.boolean().optional() }),
 			z.object({
 				type: z.literal('audio'),
 				...explained,
