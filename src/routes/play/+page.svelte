@@ -29,6 +29,7 @@
 		index: number; total: number; type: 'choice' | 'truefalse' | 'audio' | 'text' | 'order' | 'poll' | 'slider' | 'slide'; thumbs?: boolean; slider?: { min: number; max: number; step: number; unit: string }; answerImages?: (string | null)[]; answerAlts?: (string | null)[];
 		timeLimit: number; prompt: string; promptTranslation: string | null;
 		answers?: string[]; answerCount?: number; items?: Item[];
+		lookAtImage?: boolean; // obrazek odsłania się stopniowo na ekranie prowadzącego
 	};
 	type Row = { nick: string; avatar?: number; score: number; rank: number; members?: string[]; me?: boolean };
 	type State = {
@@ -39,7 +40,7 @@
 		rank?: number | null; players?: number; behindBy?: number;
 		top?: Row[]; around?: Row[];
 		result?: { correct: boolean | null; points: number; bonus: number; missed?: boolean; poll?: boolean; voted?: boolean; value?: number };
-		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; unit?: string; labels?: string[] };
+		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; unit?: string; labels?: string[]; explanation?: string; explanationTranslation?: string | null };
 	};
 
 	let socket: Socket | null = null;
@@ -462,6 +463,7 @@
 			{/if}
 			<h1 class="prompt">{q.prompt}</h1>
 			{#if q.promptTranslation}<p class="translation">{q.promptTranslation}</p>{/if}
+			{#if q.lookAtImage && !sent}<p class="look-image g-box" role="status"><Icon name="screen" size="1.4em" /> {L.lookAtImage}</p>{/if}
 
 			{#if gs.state === 'intro' && team && q.slider}
 				<main class="center talk" in:fly={{ y: 24, duration: 380 }}>
@@ -561,6 +563,11 @@
 				<div class="g-box card msg">
 					<p class="huge">{gs.result.missed ? L.missed : gs.result.correct ? L.correct : L.wrong}</p>
 					{#if goodAnswerLine}<p class="good-answer">{goodAnswerLine}</p>{/if}
+					<!-- Wyjaśnienie poprawnej odpowiedzi (#126) – serwer wysyła je dopiero w fazie reveal. -->
+					{#if gs.solution?.explanation}
+						<p class="explanation">{gs.solution.explanation}</p>
+						{#if gs.solution.explanationTranslation}<p class="explanation translation">{gs.solution.explanationTranslation}</p>{/if}
+					{/if}
 					<!-- result.points zawiera bonus – tu pokazujemy osobno punkty za odpowiedź i bonus za serię -->
 					{#if gs.result.points - gs.result.bonus > 0}<p class="g-chip plus">+{pts(gs.result.points - gs.result.bonus)}</p>{/if}
 					{#if gs.result.bonus > 0}<p>{L.streak} {gs.me.streak} · +{gs.result.bonus} {L.bonus}</p>{/if}
@@ -671,6 +678,7 @@
 	.bar div { height: 100%; background: var(--accent); transition: width 0.2s linear; }
 	.prompt { font-size: 1.45rem; margin: 4px 0 0; line-height: 1.2; }
 	.translation { margin: 0; font-weight: 600; opacity: 0.8; }
+	.look-image { display: flex; align-items: center; justify-content: center; gap: 0.5em; margin: 0; padding: 0.6em 0.9em; font-weight: 800; text-align: center; }
 	.tiles { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-height: 52vh; }
 	.tiles.text { grid-template-columns: 1fr; }
 	.tiles.two:not(.text) { grid-template-columns: 1fr; }
@@ -683,6 +691,7 @@
 	.result.good :global(.g-box) { background: var(--a3); }
 	.result.bad :global(.g-box) { background: var(--a0); }
 	.good-answer { font-weight: 700; overflow-wrap: anywhere; }
+	.explanation { margin: 0.4em 0 0; line-height: 1.35; overflow-wrap: anywhere; }
 	.plus { align-self: center; font-size: 1.6rem; }
 	.cd { width: 7rem; height: 7rem; border-radius: 50%; display: grid; place-items: center; font-size: 3.4rem; font-weight: 900; background: var(--accent); font-variant-numeric: tabular-nums; }
 	.tiles .g-tile.thumb { justify-content: center; flex-direction: column; gap: 4px; }
