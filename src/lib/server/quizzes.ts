@@ -6,6 +6,7 @@ import { MediaError, cutClip, mediaUrl } from './media.js';
 import { canUseMedia } from './media-access.js';
 import type { User } from './auth/index.js';
 import { panelDict, type ErrKey } from '#lib/i18n/panel.js';
+import { UNIT_POSITIONS } from '#lib/game/slider.js';
 
 const panelErrKeys = panelDict('pl').err as Record<string, unknown>;
 import { DEFAULT_QUIZ_SETTINGS, LEGACY_MUSIC, MUSIC_KINDS, PODIUM_SOUNDS, type MusicKind, type QuestionData, type QuizRevisionData, type QuizSettings } from './db/schema.js';
@@ -217,6 +218,7 @@ const questionSchema = z
 				correct: sliderNum,
 				margin: z.enum(['none', 'low', 'medium', 'high']),
 				unit: str(12).optional(),
+				unitPosition: z.enum(UNIT_POSITIONS).optional(),
 				imageReveal: z.boolean().optional()
 			}),
 			z.object({ type: z.literal('slide'), text: str(500) })
@@ -304,6 +306,7 @@ const draftQuestionSchema = z
 				correct: sliderNum,
 				margin: z.enum(['none', 'low', 'medium', 'high']),
 				unit: str(12).optional(),
+				unitPosition: z.enum(UNIT_POSITIONS).optional(),
 				imageReveal: z.boolean().optional()
 			}),
 			z.object({ type: z.literal('slide'), text: str(500) })

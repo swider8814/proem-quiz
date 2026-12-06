@@ -222,7 +222,7 @@ export type QuestionData = (
 	| { type: 'text'; accepted: string[]; typoTolerance: 0 | 1 | 2; imageReveal?: boolean }
 	| { type: 'order'; items: string[]; partialCredit: boolean }
 	| { type: 'poll'; answers: string[]; images?: (string | null)[]; alts?: (string | null)[] } // ankieta: bez poprawnej odpowiedzi i punktów
-	| { type: 'slider'; min: number; max: number; step: number; correct: number; margin: 'none' | 'low' | 'medium' | 'high'; unit?: string; imageReveal?: boolean }
+	| { type: 'slider'; min: number; max: number; step: number; correct: number; margin: 'none' | 'low' | 'medium' | 'high'; unit?: string; unitPosition?: 'after-space' | 'after' | 'before-space' | 'before'; imageReveal?: boolean }
 	| { type: 'slide'; text: string } // slajd: tytuł (prompt) + tekst + obrazek, bez odpowiedzi
 ) & QuestionExplanation;
 
