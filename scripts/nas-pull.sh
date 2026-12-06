@@ -35,10 +35,27 @@ if [[ "$SERVER_FINGERPRINT" != SHA256:* || ${#SERVER_FINGERPRINT} -lt 40 ]]; the
 	exit 1
 fi
 
+scan_host_key() {
+	# Synology DSM nie ma ssh-keyscan – wtedy klucz hosta zapisuje samo ssh (accept-new) do pliku
+	# tymczasowego. Logowanie celowo się nie udaje (bez kluczy i haseł); odcisk sprawdza pin_host.
+	if command -v ssh-keyscan >/dev/null 2>&1; then
+		ssh-keyscan -T 15 -t ed25519 -p "$SERVER_PORT" "$SERVER_HOST" 2>/dev/null || true
+		return
+	fi
+	local tmp
+	tmp="$(mktemp)"
+	ssh -p "$SERVER_PORT" -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$tmp" \
+		-o GlobalKnownHostsFile=/dev/null -o HashKnownHosts=no -o HostKeyAlgorithms=ssh-ed25519 \
+		-o BatchMode=yes -o PreferredAuthentications=none -o ConnectTimeout=15 \
+		"$USER_ON_SERVER@$SERVER_HOST" true </dev/null >/dev/null 2>&1 || true
+	cat "$tmp"
+	rm -f "$tmp"
+}
+
 pin_host() {
 	# Zaufany tylko klucz serwera o podanym odcisku (ochrona przed podstawionym serwerem).
 	local scanned line fp
-	scanned="$(ssh-keyscan -T 15 -t ed25519 -p "$SERVER_PORT" "$SERVER_HOST" 2>/dev/null || true)"
+	scanned="$(scan_host_key)"
 	: >"$KH.new"
 	while IFS= read -r line; do
 		[[ -z "$line" || "$line" == \#* ]] && continue
@@ -64,7 +81,7 @@ fi
 
 [[ -f "$KEY" && -s "$KH" ]] || { echo "Najpierw uruchom: bash $0 init"; exit 1; }
 
-SSH="ssh -i $KEY -p $SERVER_PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KH -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=30"
+SSH="ssh -i $KEY -p $SERVER_PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KH -o HostKeyAlgorithms=ssh-ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=30"
 # Serwer udostępnia tylko odczyt katalogu danych quizu. Pobieramy wyłącznie katalog kopii: bazy i migawki
 # plików z tej samej chwili (twarde dowiązania – -H zachowuje je, więc pliki zajmują miejsce raz).
 RSYNC=(rsync -rtH --delete --timeout=600 --chmod=Du=rwx,Dgo=,Fu=rw,Fgo= -e "$SSH")
