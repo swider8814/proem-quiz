@@ -164,6 +164,8 @@ try {
 	await phones[0].waitForSelector('text=Dobrze!');
 	await phones[1].waitForSelector('text=Niestety źle');
 	ok(true, 'wszyscy odpowiedzieli → wynik od razu (bez czekania na koniec czasu)');
+	ok((await phones[1].textContent('.good-answer'))?.trim() === 'Dobra odpowiedź: Cicha noc', 'po złej odpowiedzi telefon pokazuje poprawną odpowiedź (#101)');
+	ok((await phones[0].$('.good-answer')) === null, 'po dobrej odpowiedzi bez linii z poprawną odpowiedzią');
 	await snap(phones[0], '07-telefon-dobrze');
 	await snap(phones[1], '08-telefon-zle');
 	await snap(host, '09-prowadzacy-wyniki');
