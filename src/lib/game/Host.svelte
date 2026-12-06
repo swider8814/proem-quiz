@@ -523,7 +523,7 @@
 		{/if}
 	{:else}
 		<header class="bar">
-			<span class="brand">{#if logoFor(theme)}<img src={logoFor(theme)} alt="" />{:else}{(theme?.name ?? 'Proem').split(' – ')[0]}{/if}</span>
+			<span class="brand">{#if logoFor(theme)}<img src={logoFor(theme)} alt="" />{/if}</span>
 			{#if q && hs.state !== 'lobby' && q.type !== 'slide'}<span class="g-chip">{L.question} {q.index + 1} {L.of} {q.total}</span>{/if}
 			<span class="g-chip pinchip">PIN {pinFmt(hs.pin)}</span>
 		</header>
