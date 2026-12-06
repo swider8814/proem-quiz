@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { loadConfig, readEnvFile } from './lib/config.mjs';
 import { GitHub } from './lib/github.mjs';
 import { run, cleanEnv } from './lib/sh.mjs';
+import { freeBytes, GB } from './lib/disk.mjs';
 
 const CREATE = process.argv.includes('--create-labels');
 let failed = 0;
@@ -142,6 +143,14 @@ async function main() {
 		cfg.chromePath && (await asBox('test', ['-x', cfg.chromePath])).code === 0
 			? ok(`Chromium dla ${box}: ${cfg.chromePath}`)
 			: bad(`chromePath nie jest uruchamialny dla ${box}: ${cfg.chromePath}`);
+	}
+
+	try {
+		const free = freeBytes(existsSync(cfg.sandboxRoot) ? cfg.sandboxRoot : '/') / GB;
+		const msg = `wolne miejsce: ${free.toFixed(1)} GB`;
+		free < cfg.cleanup.minFreeGb ? bad(`${msg} – poniżej ${cfg.cleanup.minFreeGb} GB, supervisor nie weźmie zadań`) : free < cfg.cleanup.warnFreeGb ? warn(`${msg} – mniej niż ${cfg.cleanup.warnFreeGb} GB`) : ok(msg);
+	} catch (e) {
+		warn(`wolne miejsce: nie udało się sprawdzić (${e.message})`);
 	}
 
 	const tc = cfg.trustedCheckout;

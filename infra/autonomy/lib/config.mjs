@@ -57,6 +57,8 @@ export const DEFAULTS = {
 	},
 	roles: { code: { label: 'role:code', maxWorkers: 1 } },
 	budgets: { monthlyProviderCap: 200, pauseAt: 160, perRun: 4 },
+	// Sprzątanie: piaskownica usuwana po każdym biegu, logi po keepLogsDays; bez biegu poniżej minFreeGb.
+	cleanup: { keepLogsDays: 14, minFreeGb: 3, warnFreeGb: 5 },
 	maxAutoAttempts: 2,
 	codex: {
 		login: 'chatgpt-codex-connector[bot]',
@@ -97,7 +99,7 @@ export function loadConfig(path = process.env.PROEM_AUTONOMY_CONFIG ?? join(HOME
 	if (!existsSync(path)) throw new Error(`Brak konfiguracji hosta: ${path} (wzór: infra/autonomy/policy.example.json)`);
 	const user = JSON.parse(readFileSync(path, 'utf8'));
 	const cfg = { ...DEFAULTS, ...user };
-	for (const k of ['labels', 'budgets', 'codex', 'claude', 'pauseFiles']) cfg[k] = { ...DEFAULTS[k], ...(user[k] ?? {}) };
+	for (const k of ['labels', 'budgets', 'codex', 'claude', 'pauseFiles', 'cleanup']) cfg[k] = { ...DEFAULTS[k], ...(user[k] ?? {}) };
 	if (!cfg.appId || !cfg.installationId) throw new Error('Konfiguracja: ustaw appId i installationId');
 	cfg.configPath = path;
 	return cfg;
