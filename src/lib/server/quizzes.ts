@@ -162,7 +162,10 @@ const correctList = z.array(z.number().int().min(0).max(3)).min(1, 'markCorrect'
 const mediaId = z.string().regex(/^med_[A-Za-z0-9_-]{10,20}$/);
 
 const sliderNum = z.number().finite().min(-1_000_000).max(1_000_000);
-export const QUESTION_TYPES = ['choice', 'truefalse', 'audio', 'text', 'order', 'poll', 'slider', 'slide'] as const;
+/** Wyjaśnienie poprawnej odpowiedzi (#126): opcjonalne, w JSON `data`, tylko typy z poprawną odpowiedzią. */
+export const EXPLANATION_MAX = 300;
+const explained = { explanation: str(EXPLANATION_MAX).nullable().optional(), explanationTranslation: str(EXPLANATION_MAX).nullable().optional() };
+export const QUESTION_TYPES =['choice', 'truefalse', 'audio', 'text', 'order', 'poll', 'slider', 'slide'] as const;
 
 /** Pytanie gotowe do gry – sprawdzane przy starcie gry (`quizReadyProblem`), nie przy zapisie. */
 const questionSchema = z
@@ -177,14 +180,16 @@ const questionSchema = z
 		data: z.discriminatedUnion('type', [
 			z.object({
 				type: z.literal('choice'),
+				...explained,
 				answers: z.array(str(80)).min(2).max(4),
 				correct: correctList,
 				images: z.array(mediaId.nullable()).max(4).optional(),
 				alts: z.array(str(150).nullable()).max(4).optional()
 			}),
-			z.object({ type: z.literal('truefalse'), correct: z.boolean(), thumbs: z.boolean().optional() }),
+			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean(), thumbs: z.boolean().optional() }),
 			z.object({
 				type: z.literal('audio'),
+				...explained,
 				answers: answerList,
 				correct: correctList,
 				audioMediaId: mediaId,
@@ -193,8 +198,8 @@ const questionSchema = z
 				loop: z.boolean(),
 				revealEndMs: z.number().int().min(0).max(3 * 60 * 60 * 1000).nullable().optional()
 			}),
-			z.object({ type: z.literal('text'), accepted: z.array(str(80).min(1)).min(1).max(10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]) }),
-			z.object({ type: z.literal('order'), items: z.array(str(60).min(1)).min(3).max(6), partialCredit: z.boolean() }),
+			z.object({ ...explained, type: z.literal('text'), accepted: z.array(str(80).min(1)).min(1).max(10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]) }),
+			z.object({ ...explained, type: z.literal('order'), items: z.array(str(60).min(1)).min(3).max(6), partialCredit: z.boolean() }),
 			z.object({
 				type: z.literal('poll'),
 				answers: z.array(str(80)).min(2).max(4),
@@ -203,6 +208,7 @@ const questionSchema = z
 			}),
 			z.object({
 				type: z.literal('slider'),
+				...explained,
 				min: sliderNum,
 				max: sliderNum,
 				step: z.number().finite().positive().max(1_000_000),
@@ -259,14 +265,16 @@ const draftQuestionSchema = z
 		data: z.discriminatedUnion('type', [
 			z.object({
 				type: z.literal('choice'),
+				...explained,
 				answers: draftText(80, 2, 4),
 				correct: z.array(z.number().int().min(0).max(3)).max(4),
 				images: z.array(mediaId.nullable()).max(4).optional(),
 				alts: z.array(str(150).nullable()).max(4).optional()
 			}),
-			z.object({ type: z.literal('truefalse'), correct: z.boolean(), thumbs: z.boolean().optional() }),
+			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean(), thumbs: z.boolean().optional() }),
 			z.object({
 				type: z.literal('audio'),
+				...explained,
 				answers: draftText(80, 2, 4),
 				correct: z.array(z.number().int().min(0).max(3)).max(4),
 				audioMediaId: z.union([mediaId, z.literal('')]),
@@ -275,8 +283,8 @@ const draftQuestionSchema = z
 				loop: z.boolean(),
 				revealEndMs: z.number().int().min(0).max(3 * 60 * 60 * 1000).nullable().optional()
 			}),
-			z.object({ type: z.literal('text'), accepted: draftText(80, 1, 10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]) }),
-			z.object({ type: z.literal('order'), items: draftText(60, 3, 6), partialCredit: z.boolean() }),
+			z.object({ ...explained, type: z.literal('text'), accepted: draftText(80, 1, 10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]) }),
+			z.object({ ...explained, type: z.literal('order'), items: draftText(60, 3, 6), partialCredit: z.boolean() }),
 			z.object({
 				type: z.literal('poll'),
 				answers: draftText(80, 2, 4),
@@ -285,6 +293,7 @@ const draftQuestionSchema = z
 			}),
 			z.object({
 				type: z.literal('slider'),
+				...explained,
 				min: sliderNum,
 				max: sliderNum,
 				step: z.number().finite().positive().max(1_000_000),

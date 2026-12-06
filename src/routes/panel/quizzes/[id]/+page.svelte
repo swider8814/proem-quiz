@@ -6,7 +6,7 @@
 	import AudioClipEditor from '#lib/editor/AudioClipEditor.svelte';
 	import { BUILTIN_MUSIC, Music, playPodium, type MusicKind, type PodiumSound } from '#lib/game/sounds.js';
 	import {
-		ANSWER_COLORS, QTYPES, changeType, newKey, newQuestion, problems, toPayload, uploadFile,
+		ANSWER_COLORS, EXPLANATION_MAX, QTYPES, changeType, hasExplanation, newKey, newQuestion, problems, toPayload, uploadFile,
 		type EditorQuestion, type Problem, type QType
 	} from '#lib/editor/model.js';
 	import { panelDict } from '#lib/i18n/panel.js';
@@ -1069,6 +1069,22 @@
 					{#if d.items.length < 6}<button type="button" class="link" onclick={() => d.items.push('')}><Icon name="plus" weight={2} size="0.95em" />{E.addItem}</button>{/if}
 					<label class="check"><input type="checkbox" bind:checked={d.partialCredit} /> {E.partial}</label>
 				{/if}
+
+				{#if hasExplanation(current.type)}
+					{@const d = current.data}
+					<!-- Wyjaśnienie poprawnej odpowiedzi (#126): ekran i telefony pokazują je dopiero w fazie reveal. -->
+					<label class="explanation">{E.explanation}
+						<textarea rows="2" maxlength={EXPLANATION_MAX} value={d.explanation ?? ''} oninput={(e) => (d.explanation = (e.currentTarget as HTMLTextAreaElement).value || null)} placeholder={E.explanationPlaceholder} aria-describedby="q-expl-hint"></textarea>
+					</label>
+					<p class="muted expl-meta" id="q-expl-hint"><span>{E.explanationHint}</span><span>{E.charCount((d.explanation ?? '').length, EXPLANATION_MAX)}</span></p>
+					{#if current.promptTranslation || d.explanationTranslation}
+						<label class="explanation">{E.explanationTranslation}
+							<textarea rows="2" maxlength={EXPLANATION_MAX} value={d.explanationTranslation ?? ''} oninput={(e) => (d.explanationTranslation = (e.currentTarget as HTMLTextAreaElement).value || null)} placeholder={E.translationPlaceholder}></textarea>
+						</label>
+						<p class="muted expl-meta"><span></span><span>{E.charCount((d.explanationTranslation ?? '').length, EXPLANATION_MAX)}</span></p>
+					{/if}
+				{/if}
+
 			</fieldset>
 		</section>
 
@@ -1269,6 +1285,10 @@
 	.file-link input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 	.tf { display: flex; flex-wrap: wrap; gap: 0 2rem; }
 	.row { display: flex; gap: 0.5rem; align-items: center; }
+	.explanation { margin-top: 1rem; }
+	.explanation textarea { resize: vertical; }
+	.expl-meta { display: flex; justify-content: space-between; gap: 1rem; margin: 0.25rem 0 0; font-size: 0.85rem; }
+	.expl-meta > span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 	/* Braki: bursztyn (--warn-*) przy edycji, czerwień (--danger) po nieudanej próbie startu. Zawsze znacznik + tekst. */
 	.q-problems { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0; font-size: 0.95rem; }
