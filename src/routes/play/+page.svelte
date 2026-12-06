@@ -40,7 +40,7 @@
 		rank?: number | null; players?: number; behindBy?: number;
 		top?: Row[]; around?: Row[];
 		result?: { correct: boolean | null; points: number; bonus: number; missed?: boolean; poll?: boolean; voted?: boolean; value?: number };
-		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; unit?: string; labels?: string[] };
+		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; unit?: string; labels?: string[]; explanation?: string; explanationTranslation?: string | null };
 	};
 
 	let socket: Socket | null = null;
@@ -563,6 +563,11 @@
 				<div class="g-box card msg">
 					<p class="huge">{gs.result.missed ? L.missed : gs.result.correct ? L.correct : L.wrong}</p>
 					{#if goodAnswerLine}<p class="good-answer">{goodAnswerLine}</p>{/if}
+					<!-- Wyjaśnienie poprawnej odpowiedzi (#126) – serwer wysyła je dopiero w fazie reveal. -->
+					{#if gs.solution?.explanation}
+						<p class="explanation">{gs.solution.explanation}</p>
+						{#if gs.solution.explanationTranslation}<p class="explanation translation">{gs.solution.explanationTranslation}</p>{/if}
+					{/if}
 					<!-- result.points zawiera bonus – tu pokazujemy osobno punkty za odpowiedź i bonus za serię -->
 					{#if gs.result.points - gs.result.bonus > 0}<p class="g-chip plus">+{pts(gs.result.points - gs.result.bonus)}</p>{/if}
 					{#if gs.result.bonus > 0}<p>{L.streak} {gs.me.streak} · +{gs.result.bonus} {L.bonus}</p>{/if}
@@ -686,6 +691,7 @@
 	.result.good :global(.g-box) { background: var(--a3); }
 	.result.bad :global(.g-box) { background: var(--a0); }
 	.good-answer { font-weight: 700; overflow-wrap: anywhere; }
+	.explanation { margin: 0.4em 0 0; line-height: 1.35; overflow-wrap: anywhere; }
 	.plus { align-self: center; font-size: 1.6rem; }
 	.cd { width: 7rem; height: 7rem; border-radius: 50%; display: grid; place-items: center; font-size: 3.4rem; font-weight: 900; background: var(--accent); font-variant-numeric: tabular-nums; }
 	.tiles .g-tile.thumb { justify-content: center; flex-direction: column; gap: 4px; }

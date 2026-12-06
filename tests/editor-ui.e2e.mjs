@@ -79,10 +79,10 @@ try {
 	await answers.nth(2).fill('Zielony');
 	// #122: bez zaznaczonej poprawnej – wykrzyknik na liście i komunikat pod pytaniem; po zaznaczeniu znika
 	ok((await p.locator('.answer input[type="checkbox"]:checked').count()) === 0, 'nowe pytanie ABCD: żadna odpowiedź nie jest zaznaczona jako poprawna');
-	ok((await p.isVisible('.list .item.active .warn')) && /nie zaznaczono poprawnej odpowiedzi/.test((await p.textContent('.editor .notice')) ?? ''), 'brak poprawnej: wykrzyknik na liście i komunikat pod pytaniem');
+	ok((await p.isVisible('.list .item.active .warn')) && /Zaznacz poprawną odpowiedź/.test((await p.textContent('.editor .q-problems')) ?? ''), 'brak poprawnej: wykrzyknik na liście i komunikat pod pytaniem');
 	await p.locator('.answer').nth(0).locator('input[type="checkbox"]').check();
 	await p.locator('.answer').nth(1).locator('input[type="checkbox"]').check();
-	ok(!(await p.isVisible('.list .item.active .warn')) && !(await p.isVisible('.editor .notice')), 'po zaznaczeniu poprawnych wykrzyknik i komunikat znikają');
+	ok(!(await p.isVisible('.list .item.active .warn')) && !(await p.isVisible('.editor .q-problems')), 'po zaznaczeniu poprawnych wykrzyknik i komunikat znikają');
 	await p.setInputFiles('.image input[type="file"]', png);
 	await p.waitForSelector('.image img');
 	ok(true, 'obrazek dodany do pytania');
@@ -155,7 +155,32 @@ try {
 	await p.locator('.list .item').nth(0).click();
 	await p.click('a.start');
 	await p.waitForFunction(() => document.querySelector('.item.active .n')?.textContent === '3', null, { timeout: 10000 });
-	ok(/\/panel\/quizzes\/quiz_[^/]+$/.test(p.url()) && (await p.isVisible('.editor .notice')), '„Uruchom grę” z niekompletnym pytaniem: zostajemy w edytorze, pokazane pytanie 3 z brakami');
+	ok(/\/panel\/quizzes\/quiz_[^/]+$/.test(p.url()) && (await p.isVisible('.editor .q-problems')), '„Uruchom grę” z niekompletnym pytaniem: zostajemy w edytorze, pokazane pytanie 3 z brakami');
+	// #124: braki na górze edytora, po nieudanym starcie czerwone, fokus na polu z brakiem; po uzupełnieniu znikają
+	{
+		const promptSel = 'input[placeholder^="np. Jaka jest stolica"]';
+		await p.waitForFunction((sel) => document.activeElement === document.querySelector(sel), promptSel, { timeout: 5000 }).catch(() => {});
+		const st = await p.evaluate((sel) => {
+			const box = document.querySelector('.editor .q-problems');
+			const input = document.querySelector(sel);
+			return {
+				red: box.classList.contains('error') && !box.classList.contains('warning'),
+				text: box.textContent.replace(/\s+/g, ' ').trim(),
+				live: box.hasAttribute('aria-live'),
+				invalid: input.getAttribute('aria-invalid'),
+				describedby: input.getAttribute('aria-describedby'),
+				focused: document.activeElement === input,
+				belowPrompt: box.getBoundingClientRect().top >= input.getBoundingClientRect().bottom && box.getBoundingClientRect().top < innerHeight
+			};
+		}, promptSel);
+		ok(st.red && /Wpisz treść pytania/.test(st.text) && !st.live, `box braków czerwony po próbie startu, z poleceniem, bez aria-live (${JSON.stringify(st)})`);
+		ok(st.invalid === 'true' && st.describedby === 'q-problems' && st.focused && st.belowPrompt, `pole treści: aria-invalid, aria-describedby, fokus; box pod treścią i widoczny (${JSON.stringify(st)})`);
+		await p.fill(promptSel, 'Mikołaj ma renifery');
+		const after = await p.evaluate((sel) => ({ box: !!document.querySelector('.editor .q-problems'), invalid: document.querySelector(sel).getAttribute('aria-invalid') }), promptSel);
+		ok(!after.box && after.invalid === null, `po uzupełnieniu pola wyróżnienie znika (${JSON.stringify(after)})`);
+		await p.click('button.save');
+		await p.waitForSelector('button.save.clean');
+	}
 
 	// Mobile: panel na telefonie nie rozjeżdża się
 	const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

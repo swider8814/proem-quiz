@@ -51,7 +51,7 @@
 		title: string; locale: string; theme: GameTheme; settings: { teamMode: boolean; podiumSound?: PodiumSound; podiumUrl?: string | null; music?: MusicKind; musicUrl?: string | null; musicLobby?: boolean; musicQuestions?: boolean };
 		totalQuestions: number; players?: { id: string; nick: string; avatar?: number; connected: boolean; members?: string[] }[]; playerCount: number;
 		now: number; question?: HQ; deadline?: number | null; introEnds?: number | null; answered?: number;
-		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; margin?: number; unit?: string };
+		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; margin?: number; unit?: string; explanation?: string; explanationTranslation?: string | null };
 		distribution?: { counts?: number[]; correct?: number; wrong?: number; average?: number | null };
 		ranking?: { id: string; nick: string; avatar?: number; score: number; rank: number; members?: string[]; prevRank?: number; prevScore?: number }[];
 		summary?: { players: number; questions: number; correctPct: number | null; hardest: { n: number; prompt: string; pct: number } | null };
@@ -677,6 +677,13 @@
 							{#each hs.solution.accepted as a, i (i)}<div class="g-tile a3" in:scale={{ start: 0.85, delay: i * 70, duration: 350, easing: backOut }}>{a}</div>{/each}
 						</div>
 					{/if}
+					<!-- Wyjaśnienie poprawnej odpowiedzi (#126): tylko w fazie reveal, czytelne z daleka. Bez niego ekran jak dawniej. -->
+					{#if hs.state === 'reveal' && hs.solution?.explanation}
+						<div class="g-box explanation" in:fly={{ y: 20, delay: 300, duration: 400 }}>
+							<p>{hs.solution.explanation}</p>
+							{#if hs.solution.explanationTranslation}<p class="tr">{hs.solution.explanationTranslation}</p>{/if}
+						</div>
+					{/if}
 			</section>
 		{:else if hs.state === 'leaderboard' || hs.state === 'ended'}
 			<section class="board" class:ended={hs.state === 'ended'} bind:this={boardEl}>
@@ -923,6 +930,9 @@
 	.answers.accepted .g-tile { padding: 1vh 1.5vw 1.6vh; overflow-wrap: anywhere; }
 	.answers.accepted.many { grid-template-columns: repeat(3, 1fr); }
 	.answers.accepted.many .g-tile { font-size: 1.25em; min-height: 7vh; }
+	.explanation { flex-shrink: 0; padding: 1.4vh 2vw; text-align: center; overflow-wrap: anywhere; }
+	.explanation p { margin: 0; font-size: 1.5em; font-weight: 700; line-height: 1.25; }
+	.explanation p.tr { margin-top: 0.4em; font-size: 1.15em; font-weight: 400; }
 	.label { grid-column: 1 / -1; margin: 0; font-weight: 800; }
 	.tick { margin-left: auto; font-size: 1.4em; }
 	.board { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 2vh; }

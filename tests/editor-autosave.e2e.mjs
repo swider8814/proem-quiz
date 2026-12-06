@@ -70,7 +70,7 @@ try {
 	await p.locator('.list .item').nth(1).click();
 	ok((await p.locator('.list .item').count()) === 2 && (await p.locator('.answers input[type="text"]').count()) >= 2, 'niekompletne pytanie zapisane jako szkic, po odświeżeniu są pola odpowiedzi');
 	// #122: nowe ABCD bez domyślnie zaznaczonej poprawnej – pusta lista przetrwa autozapis i odświeżenie.
-	ok((await p.locator('.answer input[type="checkbox"]:checked').count()) === 0 && /nie zaznaczono poprawnej odpowiedzi/.test((await p.textContent('.editor .notice')) ?? ''), 'szkic bez zaznaczonej poprawnej: po odświeżeniu nadal bez zaznaczenia, z komunikatem');
+	ok((await p.locator('.answer input[type="checkbox"]:checked').count()) === 0 && /Zaznacz poprawną odpowiedź/.test((await p.textContent('.editor .q-problems')) ?? ''), 'szkic bez zaznaczonej poprawnej: po odświeżeniu nadal bez zaznaczenia, z komunikatem');
 	await p.locator('.answer').nth(0).locator('input[type="checkbox"]').check();
 	await p.waitForSelector('button.save.clean', { timeout: 8000 });
 	await p.reload();

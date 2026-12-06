@@ -318,6 +318,52 @@ for (const cd of [0, 3]) {
 	b.close();
 }
 
+// Wyjaśnienie odpowiedzi (zgłoszenie #126): przed reveal nie trafia ani do telefonu, ani do prowadzącego;
+// w reveal jest w rozwiązaniu (z tłumaczeniem); pytanie bez wyjaśnienia – bez pola, jak dawniej.
+{
+	const qz = {
+		...quiz, quizId: 'expl', settings: { ...quiz.settings, countdown: 0 },
+		questions: [
+			{ id: 'x1', type: 'truefalse', prompt: 'Pingwiny żyją na biegunie północnym', timeLimit: 20, multiplier: 1, data: { correct: false, explanation: 'Fałsz, bo pingwiny żyją na półkuli południowej.', explanationTranslation: 'False, penguins live in the south.' } },
+			{ id: 'x2', type: 'choice', prompt: '2+3?', timeLimit: 20, multiplier: 1, data: { answers: ['4', '5'], correct: [1] } }
+		]
+	};
+	const g = registry().create(qz, 'user1');
+	const h = connect(URL, { auth: { role: 'host', pin: g.pin, token: g.hostToken }, transports: ['websocket'] });
+	const seenH = [];
+	h.on('state', (x) => seenH.push(x));
+	await nextState(h);
+	const a = mk();
+	await emit(a, 'join', { pin: g.pin, nick: 'Fikcyjna Ala', deviceId: 'expl1' });
+	const seenA = [];
+	a.on('state', (x) => seenA.push(x));
+	const qa = nextState(a, (x) => x.state === 'question' && x.question.index === 0);
+	await emit(h, 'host:next', {});
+	await qa;
+	await sleep(100); // bez odpowiedzi – jedyny gracz po odpowiedzi zamknąłby pytanie od razu
+	const leaked = (x) => JSON.stringify(x).includes('pingwiny żyją na półkuli') || JSON.stringify(x).includes('explanation');
+	ok(seenA.length > 0 && seenA.every((x) => x.state === 'reveal' || !leaked(x)), 'przed reveal telefon nie dostaje wyjaśnienia (#126)');
+	ok(seenH.every((x) => x.state === 'reveal' || !leaked(x)), 'przed reveal prowadzący nie dostaje wyjaśnienia (#126)');
+	const ra = nextState(a, (x) => x.state === 'reveal');
+	const rh = nextState(h, (x) => x.state === 'reveal');
+	await emit(h, 'host:skip', {});
+	const [va, vh] = await Promise.all([ra, rh]);
+	ok(va.solution?.explanation === 'Fałsz, bo pingwiny żyją na półkuli południowej.' && va.solution.explanationTranslation === 'False, penguins live in the south.', 'reveal: telefon dostaje wyjaśnienie z tłumaczeniem');
+	ok(vh.solution?.explanation === 'Fałsz, bo pingwiny żyją na półkuli południowej.', 'reveal: prowadzący dostaje wyjaśnienie');
+	const lb = nextState(a, (x) => x.state === 'leaderboard');
+	await emit(h, 'host:next', {}); // „Dalej” → ranking
+	ok(!leaked(await lb), 'ranking bez wyjaśnienia');
+	const q2 = nextState(a, (x) => x.state === 'question' && x.question.index === 1);
+	const r2 = nextState(a, (x) => x.state === 'reveal' && x.question.index === 1);
+	await emit(h, 'host:next', {});
+	await q2;
+	await emit(h, 'host:skip', {});
+	const v2 = await r2;
+	ok(v2.solution && !('explanation' in v2.solution) && !('explanationTranslation' in v2.solution), 'pytanie bez wyjaśnienia: rozwiązanie bez nowych pól');
+	h.close();
+	a.close();
+}
+
 // Ankieta, suwak i slajd
 {
 	const qz = {

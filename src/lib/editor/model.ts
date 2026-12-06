@@ -1,6 +1,12 @@
 export type QType = 'choice' | 'truefalse' | 'audio' | 'text' | 'order' | 'poll' | 'slider' | 'slide';
 
-export type QData =
+/** Wyjaśnienie poprawnej odpowiedzi (#126) – w `data`, pokazywane w fazie reveal. */
+export type QExplanation = { explanation?: string | null; explanationTranslation?: string | null };
+export const EXPLANATION_MAX = 300;
+/** Typy z poprawną odpowiedzią – tylko one mają wyjaśnienie (bez ankiety i slajdu). */
+export const hasExplanation = (t: QType) => t !== 'poll' && t !== 'slide';
+
+export type QData = (
 	| { type: 'choice'; answers: string[]; correct: number[]; images?: (string | null)[]; alts?: (string | null)[]; imageReveal?: boolean }
 	| { type: 'truefalse'; correct: boolean; thumbs?: boolean; imageReveal?: boolean }
 	| { type: 'audio'; answers: string[]; correct: number[]; audioMediaId: string; startMs: number; endMs: number; loop: boolean; revealEndMs: number | null }
@@ -8,7 +14,8 @@ export type QData =
 	| { type: 'order'; items: string[]; partialCredit: boolean }
 	| { type: 'poll'; answers: string[]; images?: (string | null)[]; alts?: (string | null)[] }
 	| { type: 'slider'; min: number; max: number; step: number; correct: number; margin: 'none' | 'low' | 'medium' | 'high'; unit?: string; imageReveal?: boolean }
-	| { type: 'slide'; text: string };
+	| { type: 'slide'; text: string }
+) & QExplanation;
 
 export type EditorQuestion = {
 	key: string; // klucz lokalny (stabilny dla {#each})
@@ -94,6 +101,11 @@ export function changeType(q: EditorQuestion, type: QType): EditorQuestion {
 		}
 	}
 	if (canImageReveal(src) && src.imageReveal && canImageReveal(d)) d.imageReveal = true;
+	// Wyjaśnienie zostaje przy zmianie typu (o ile nowy typ ma poprawną odpowiedź).
+	if (hasExplanation(type)) {
+		if (src.explanation) d.explanation = src.explanation;
+		if (src.explanationTranslation) d.explanationTranslation = src.explanationTranslation;
+	}
 	return { ...q, type, data: d };
 }
 
@@ -158,6 +170,13 @@ export function toPayload(q: EditorQuestion) {
 		const items = trimmed.filter(Boolean).length < 3 ? trimmed : trimmed.filter(Boolean);
 		while (items.length < 3) items.push('');
 		data = { ...data, items };
+	}
+	// Wyjaśnienie: przycięte, puste – bez pola (pytania bez wyjaśnienia zapisują się jak dawniej).
+	{
+		const explanation = hasExplanation(data.type) ? data.explanation?.trim().slice(0, EXPLANATION_MAX) || null : null;
+		const explanationTranslation = explanation ? data.explanationTranslation?.trim().slice(0, EXPLANATION_MAX) || null : null;
+		const { explanation: _e, explanationTranslation: _t, ...rest } = data;
+		data = { ...rest, ...(explanation ? { explanation } : {}), ...(explanationTranslation ? { explanationTranslation } : {}) } as QData;
 	}
 	return {
 		id: q.id,
