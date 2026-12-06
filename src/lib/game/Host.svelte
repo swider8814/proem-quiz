@@ -10,6 +10,7 @@
 	import Medal from './Medal.svelte';
 	import Avatar from './Avatar.svelte';
 	import Confetti from './Confetti.svelte';
+	import ImageReveal from './ImageReveal.svelte';
 	import Snow from './Snow.svelte';
 	import CountUp from './CountUp.svelte';
 	import PointsBadge from './PointsBadge.svelte';
@@ -44,13 +45,14 @@
 		prompt: string; promptTranslation: string | null; answers?: string[]; items?: { id: string; label: string }[];
 		slider?: { min: number; max: number; step: number; unit: string }; text?: string;
 		thumbs?: boolean; answerImages?: (string | null)[]; answerAlts?: (string | null)[]; imageUrl?: string | null; audio?: { url: string; loop: boolean; revealUrl: string | null };
+		imageReveal?: { cols: number; rows: number; order: number[]; durationMs: number };
 	};
 	type HS = {
 		pin: string; state: 'lobby' | 'intro' | 'question' | 'reveal' | 'leaderboard' | 'ended';
 		title: string; locale: string; theme: GameTheme; settings: { teamMode: boolean; podiumSound?: PodiumSound; podiumUrl?: string | null; music?: MusicKind; musicUrl?: string | null; musicLobby?: boolean; musicQuestions?: boolean };
 		totalQuestions: number; players?: { id: string; nick: string; avatar?: number; connected: boolean; members?: string[] }[]; playerCount: number;
 		now: number; question?: HQ; deadline?: number | null; introEnds?: number | null; answered?: number;
-		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; margin?: number; unit?: string };
+		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; margin?: number; unit?: string; explanation?: string; explanationTranslation?: string | null };
 		distribution?: { counts?: number[]; correct?: number; wrong?: number; average?: number | null };
 		ranking?: { id: string; nick: string; avatar?: number; score: number; rank: number; members?: string[]; prevRank?: number; prevScore?: number }[];
 		summary?: { players: number; questions: number; correctPct: number | null; hardest: { n: number; prompt: string; pct: number } | null };
@@ -85,6 +87,12 @@
 		return remaining(hs?.deadline, offset);
 	});
 	const q = $derived(hs?.question);
+	/** Start stopniowego odsłaniania obrazka w czasie lokalnym (= otwarcie pytania); po odświeżeniu liczony z terminu serwera. */
+	const revealStart = $derived(hs?.state === 'question' && hs.deadline && q?.imageReveal ? hs.deadline - offset - q.timeLimit * 1000 : null);
+	// Obrazek do odsłaniania wczytany już przy odliczaniu – nie doczytuje się w trakcie odsłaniania.
+	$effect(() => {
+		if (q?.imageReveal && q.imageUrl) new Image().src = q.imageUrl;
+	});
 	/** Odliczanie przed pytaniem: 5, 4, 3, 2, 1. */
 	const introLeft = $derived.by(() => {
 		void now;
@@ -603,7 +611,9 @@
 						<div class="timer g-box">{Math.ceil(left / 1000)}</div>
 					{:else}<div class="timer-space"></div>{/if}
 					<div class="media" class:done={hs.state === 'reveal'}>
-						{#if q.imageUrl}<img src={q.imageUrl} alt="" />{/if}
+						{#if q.imageUrl && q.imageReveal}
+							<ImageReveal src={q.imageUrl} cols={q.imageReveal.cols} rows={q.imageReveal.rows} order={q.imageReveal.order} start={revealStart} duration={q.imageReveal.durationMs} done={hs.state === 'reveal'} />
+						{:else if q.imageUrl}<img src={q.imageUrl} alt="" />{/if}
 						{#if q.audio}
 							<div class="eq" class:on={playing} aria-hidden="true">
 								{#each Array(24) as _, i}<span style:animation-delay="{(i % 7) * 0.09}s"></span>{/each}
@@ -668,6 +678,13 @@
 						<!-- Każda akceptowana odpowiedź na osobnym kafelku (zamiast „A / B / C” łamanego w jednym, które nachodziło na dolną krawędź). -->
 						<div class="answers list accepted" class:many={hs.solution.accepted.length > 4}><p class="label">{L.accepted}:</p>
 							{#each hs.solution.accepted as a, i (i)}<div class="g-tile a3" in:scale={{ start: 0.85, delay: i * 70, duration: 350, easing: backOut }}>{a}</div>{/each}
+						</div>
+					{/if}
+					<!-- Wyjaśnienie poprawnej odpowiedzi (#126): tylko w fazie reveal, czytelne z daleka. Bez niego ekran jak dawniej. -->
+					{#if hs.state === 'reveal' && hs.solution?.explanation}
+						<div class="g-box explanation" in:fly={{ y: 20, delay: 300, duration: 400 }}>
+							<p>{hs.solution.explanation}</p>
+							{#if hs.solution.explanationTranslation}<p class="tr">{hs.solution.explanationTranslation}</p>{/if}
 						</div>
 					{/if}
 			</section>
@@ -916,6 +933,9 @@
 	.answers.accepted .g-tile { padding: 1vh 1.5vw 1.6vh; overflow-wrap: anywhere; }
 	.answers.accepted.many { grid-template-columns: repeat(3, 1fr); }
 	.answers.accepted.many .g-tile { font-size: 1.25em; min-height: 7vh; }
+	.explanation { flex-shrink: 0; padding: 1.4vh 2vw; text-align: center; overflow-wrap: anywhere; }
+	.explanation p { margin: 0; font-size: 1.5em; font-weight: 700; line-height: 1.25; }
+	.explanation p.tr { margin-top: 0.4em; font-size: 1.15em; font-weight: 400; }
 	.label { grid-column: 1 / -1; margin: 0; font-weight: 800; }
 	.tick { margin-left: auto; font-size: 1.4em; }
 	.board { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 2vh; }

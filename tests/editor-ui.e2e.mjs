@@ -79,10 +79,10 @@ try {
 	await answers.nth(2).fill('Zielony');
 	// #122: bez zaznaczonej poprawnej – wykrzyknik na liście i komunikat pod pytaniem; po zaznaczeniu znika
 	ok((await p.locator('.answer input[type="checkbox"]:checked').count()) === 0, 'nowe pytanie ABCD: żadna odpowiedź nie jest zaznaczona jako poprawna');
-	ok((await p.isVisible('.list .item.active .warn')) && /nie zaznaczono poprawnej odpowiedzi/.test((await p.textContent('.editor .notice')) ?? ''), 'brak poprawnej: wykrzyknik na liście i komunikat pod pytaniem');
+	ok((await p.isVisible('.list .item.active .warn')) && /Zaznacz poprawną odpowiedź/.test((await p.textContent('.editor .q-problems')) ?? ''), 'brak poprawnej: wykrzyknik na liście i komunikat pod pytaniem');
 	await p.locator('.answer').nth(0).locator('input[type="checkbox"]').check();
 	await p.locator('.answer').nth(1).locator('input[type="checkbox"]').check();
-	ok(!(await p.isVisible('.list .item.active .warn')) && !(await p.isVisible('.editor .notice')), 'po zaznaczeniu poprawnych wykrzyknik i komunikat znikają');
+	ok(!(await p.isVisible('.list .item.active .warn')) && !(await p.isVisible('.editor .q-problems')), 'po zaznaczeniu poprawnych wykrzyknik i komunikat znikają');
 	await p.setInputFiles('.image input[type="file"]', png);
 	await p.waitForSelector('.image img');
 	ok(true, 'obrazek dodany do pytania');
@@ -91,6 +91,17 @@ try {
 	await p.selectOption('select[aria-label="Typ nowego pytania"]', 'truefalse');
 	await p.click('button:has-text("Dodaj pytanie")');
 	await p.fill('input[placeholder^="np. Jaka jest stolica"]', 'Mikołaj ma renifery');
+	// #125: dwa kafelki bez domyślnej odpowiedzi, komunikat o braku; kliknięcie kafelka zaznacza poprawną.
+	ok((await p.locator('.tf .tf-tile').count()) === 2 && (await p.locator('.tf input[type="radio"]:checked').count()) === 0, 'P/F: dwa kafelki, żaden nie jest zaznaczony domyślnie');
+	ok(/Zaznacz poprawną odpowiedź/.test((await p.textContent('.editor .q-problems')) ?? ''), 'P/F bez wyboru: komunikat „zaznacz poprawną odpowiedź”');
+	await p.locator('.tf .tf-tile:has-text("Fałsz")').click();
+	ok((await p.locator('.tf .tf-tile.correct').textContent()).includes('Poprawna') && (await p.getByRole('radio', { name: /Fałsz/ }).isChecked()) && !(await p.isVisible('.editor .q-problems')), 'P/F: kliknięty kafelek „Fałsz” oznaczony jako poprawny');
+	await p.keyboard.press('ArrowLeft');
+	ok(await p.getByRole('radio', { name: /Prawda/ }).isChecked(), 'P/F: strzałka na klawiaturze zmienia wybór');
+	await p.keyboard.press('ArrowRight');
+	ok(await p.getByRole('radio', { name: /Fałsz/ }).isChecked(), 'P/F: strzałka wraca do „Fałsz”');
+	await p.check('.props label.thumbs input[type="checkbox"]');
+	ok((await p.locator('.tf .tf-face svg.shape').count()) === 0 && (await p.locator('.tf .tf-face svg').count()) === 2, 'P/F: kciuki włączane w ustawieniach pytania od razu widoczne na kafelkach');
 	// Tekst
 	await p.selectOption('select[aria-label="Typ nowego pytania"]', 'text');
 	await p.click('button:has-text("Dodaj pytanie")');
@@ -145,6 +156,8 @@ try {
 	await p.locator('.list .item').nth(1).click();
 	const checked = await p.locator('.answer input[type="checkbox"]:checked').count();
 	ok(checked === 2, 'dwie poprawne odpowiedzi zachowane');
+	await p.locator('.list .item').nth(2).click();
+	ok((await p.getByRole('radio', { name: /Fałsz/ }).isChecked()) && (await p.isChecked('.props label.thumbs input[type="checkbox"]')), 'P/F: wybór „Fałsz” i kciuki zachowane po odświeżeniu');
 
 	// Niekompletne pytanie: zapis szkicu przechodzi, „Uruchom grę” pokazuje, czego brakuje, i prowadzi do pytania
 	await p.locator('.list .item').nth(2).click();
@@ -155,7 +168,32 @@ try {
 	await p.locator('.list .item').nth(0).click();
 	await p.click('a.start');
 	await p.waitForFunction(() => document.querySelector('.item.active .n')?.textContent === '3', null, { timeout: 10000 });
-	ok(/\/panel\/quizzes\/quiz_[^/]+$/.test(p.url()) && (await p.isVisible('.editor .notice')), '„Uruchom grę” z niekompletnym pytaniem: zostajemy w edytorze, pokazane pytanie 3 z brakami');
+	ok(/\/panel\/quizzes\/quiz_[^/]+$/.test(p.url()) && (await p.isVisible('.editor .q-problems')), '„Uruchom grę” z niekompletnym pytaniem: zostajemy w edytorze, pokazane pytanie 3 z brakami');
+	// #124: braki na górze edytora, po nieudanym starcie czerwone, fokus na polu z brakiem; po uzupełnieniu znikają
+	{
+		const promptSel = 'input[placeholder^="np. Jaka jest stolica"]';
+		await p.waitForFunction((sel) => document.activeElement === document.querySelector(sel), promptSel, { timeout: 5000 }).catch(() => {});
+		const st = await p.evaluate((sel) => {
+			const box = document.querySelector('.editor .q-problems');
+			const input = document.querySelector(sel);
+			return {
+				red: box.classList.contains('error') && !box.classList.contains('warning'),
+				text: box.textContent.replace(/\s+/g, ' ').trim(),
+				live: box.hasAttribute('aria-live'),
+				invalid: input.getAttribute('aria-invalid'),
+				describedby: input.getAttribute('aria-describedby'),
+				focused: document.activeElement === input,
+				belowPrompt: box.getBoundingClientRect().top >= input.getBoundingClientRect().bottom && box.getBoundingClientRect().top < innerHeight
+			};
+		}, promptSel);
+		ok(st.red && /Wpisz treść pytania/.test(st.text) && !st.live, `box braków czerwony po próbie startu, z poleceniem, bez aria-live (${JSON.stringify(st)})`);
+		ok(st.invalid === 'true' && st.describedby === 'q-problems' && st.focused && st.belowPrompt, `pole treści: aria-invalid, aria-describedby, fokus; box pod treścią i widoczny (${JSON.stringify(st)})`);
+		await p.fill(promptSel, 'Mikołaj ma renifery');
+		const after = await p.evaluate((sel) => ({ box: !!document.querySelector('.editor .q-problems'), invalid: document.querySelector(sel).getAttribute('aria-invalid') }), promptSel);
+		ok(!after.box && after.invalid === null, `po uzupełnieniu pola wyróżnienie znika (${JSON.stringify(after)})`);
+		await p.click('button.save');
+		await p.waitForSelector('button.save.clean');
+	}
 
 	// Mobile: panel na telefonie nie rozjeżdża się
 	const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
