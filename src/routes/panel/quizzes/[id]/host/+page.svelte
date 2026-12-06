@@ -57,13 +57,19 @@
 		<BackLink href="/panel/quizzes/{data.quiz.id}" label={H.backToEdit} />
 		<div class="card">
 			<h1>{data.quiz.title}</h1>
-			<p class="muted">{H.questions(data.quiz.questionCount)}</p>
-			<p class="muted tipline">{H.screenTip}<HelpTip id="screen" /></p>
-			{#if form?.error}<p class="error">{form.error}</p>{/if}
-			<form method="POST" action="?/start" use:enhance={send()}>
-				<button disabled={data.quiz.questionCount === 0}>{H.start}</button>
-			</form>
-			<p class="muted small">{H.keys}</p>
+			{#if data.quiz.questionCount === 0}
+				<!-- Bez pytań nie ma czego uruchamiać: zamiast instrukcji projektora odsyłamy do edytora. -->
+				<p><strong>{H.empty}</strong></p>
+				<p><a class="btn" href="/panel/quizzes/{data.quiz.id}">{H.emptyLink}</a></p>
+			{:else}
+				<p class="muted">{H.questions(data.quiz.questionCount)}</p>
+				<p class="muted tipline">{H.screenTip}<HelpTip id="screen" /></p>
+				{#if form?.error}<p class="error">{form.error}</p>{/if}
+				<form method="POST" action="?/start" use:enhance={send()}>
+					<button>{H.start}</button>
+				</form>
+				<p class="muted small">{H.keys}</p>
+			{/if}
 		</div>
 	</div>
 {/if}

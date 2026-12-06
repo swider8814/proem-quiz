@@ -149,10 +149,14 @@
 							{#if !q.mine}· {t.list.author(q.ownerName)}{/if}
 						</span>
 					</div>
+					{#if q.questionCount === 0}<p class="muted run-hint" id="run-hint-{q.id}">{t.list.runNeedsQuestions}</p>{/if}
 					<div class="actions">
-						<a class="btn run" href="/panel/quizzes/{q.id}/host" aria-disabled={q.questionCount === 0} class:disabled={q.questionCount === 0}>
-							<Icon name="play" weight={2} />{t.list.run}
-						</a>
+						{#if q.questionCount === 0}
+							<!-- Bez pytań: prawdziwy nieaktywny przycisk (bez href, poza tabulacją), a nie link z aria-disabled. -->
+							<button type="button" class="run" disabled aria-describedby="run-hint-{q.id}"><Icon name="play" weight={2} />{t.list.run}</button>
+						{:else}
+							<a class="btn run" href="/panel/quizzes/{q.id}/host"><Icon name="play" weight={2} />{t.list.run}</a>
+						{/if}
 						<a class="btn secondary" href="/panel/quizzes/{q.id}"><Icon name="edit" weight={2} />{t.list.edit}</a>
 						<RowMenu label="{t.list.more}: {q.title}">
 							<a href="/panel/quizzes/{q.id}/reports"><Icon name="chart" weight={2} />{t.list.reports}</a>
@@ -225,7 +229,8 @@
 	.title { font-weight: 700; font-size: 1.1rem; line-height: 1.3; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 	.title:hover { text-decoration: underline; }
 	.actions { display: flex; gap: 0.5rem; align-items: stretch; padding: 0 1rem 1rem; }
-	.actions > .btn { flex: 1; padding-inline: 0.5rem; }
+	.actions > .btn, .actions > button.run { flex: 1; padding-inline: 0.5rem; }
+	.run-hint { margin: 0; padding: 0 1rem 0.5rem; font-size: 0.88rem; }
 	.actions > :global(.trigger) { width: 2.75rem; min-height: 2.75rem; }
 	.btn.disabled { opacity: 0.4; pointer-events: none; }
 	.danger-link { color: var(--danger) !important; }
