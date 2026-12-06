@@ -273,6 +273,18 @@ try {
 	const acc = await host.$$eval('.answers.accepted .g-tile', (els) => els.map((e) => ({ t: e.textContent.trim(), fits: e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1 })));
 	ok(acc.length === 5 && acc.every((a) => a.fits), `akceptowane odpowiedzi: ${acc.length} osobnych kafelków, tekst się mieści`);
 	await snap(host, '10b-prowadzacy-akceptowane');
+	// Wynik „2 poprawnie · 1 źle” przy liczniku odpowiedzi, czcionką nie mniejszą niż etykieta licznika (prowadzący i ekran widzów)
+	for (const [name, pg] of [['prowadzący', host], ['ekran widzów', screen]]) {
+		await pg.waitForSelector('.count .verdict');
+		const v = await pg.$eval('.count', (box) => {
+			const size = (el) => parseFloat(getComputedStyle(el).fontSize);
+			const label = box.querySelector(':scope > span:not(.n)');
+			const verdict = box.querySelector('.verdict');
+			return { text: verdict.textContent.replace(/\s+/g, ' ').trim(), label: size(label), verdict: size(verdict) };
+		});
+		ok(/2 poprawnie/.test(v.text) && /1 źle/.test(v.text) && v.verdict >= v.label, `${name}: wynik przy liczniku, czytelny (${JSON.stringify(v)})`);
+	}
+	await snap(screen, '10c-ekran-widzow-wynik-tekst');
 
 	// ── Pytanie 4: kolejność ──────────────────────────────────────────────
 	await nextQ();
