@@ -362,6 +362,18 @@ try {
 	await sleep(6500); // 3. → 2. → 1. miejsce, konfetti, reszta listy
 	await snap(screen, '12b-ekran-widzow-podium');
 	ok(true, 'ekran widzów pokazuje podium');
+	// Tytuł „Zwycięzcy” nad konfetti: ustawiony (nie static) i z wyższym z-index niż canvas (zgłoszenie #102)
+	for (const [name, page] of [['prowadzący', host], ['ekran widzów', screen]]) {
+		const z = await page.evaluate(() => {
+			const h = document.querySelector('.board.ended > h1');
+			const c = document.querySelector('canvas.confetti');
+			if (!h || !c) return null;
+			const hs = getComputedStyle(h), cs = getComputedStyle(c);
+			return { pos: hs.position, title: Number(hs.zIndex), confetti: Number(cs.zIndex), same: c.parentElement === h.parentElement };
+		});
+		ok(z && z.pos !== 'static' && z.same && Number.isFinite(z.title) && Number.isFinite(z.confetti) && z.title > z.confetti,
+			`${name}: tytuł podium nad konfetti (${JSON.stringify(z)})`);
+	}
 	await footerFits('podium');
 
 	// Po końcu gry „wstecz” znów wychodzi ze strony (review Codexa)

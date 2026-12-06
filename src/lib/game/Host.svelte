@@ -904,6 +904,8 @@
 	.tick { margin-left: auto; font-size: 1.4em; }
 	.board { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 2vh; }
 	.board h1 { margin: 0; font-size: 2.5em; }
+	/* Tytuł podium nad konfetti (canvas ma z-index 5), żeby zawsze był czytelny. */
+	.board.ended > h1 { position: relative; z-index: 6; }
 	.podium { display: flex; align-items: flex-end; gap: 2vw; }
 	.step { display: flex; flex-direction: column; align-items: center; gap: 0.5em; }
 	.who { font-weight: 900; font-size: 1.3em; text-align: center; word-break: break-word; }
