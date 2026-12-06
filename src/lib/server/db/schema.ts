@@ -17,6 +17,10 @@ export const users = sqliteTable('users', {
 	totpEnabled: integer('totp_enabled', { mode: 'boolean' }).notNull().default(false),
 	totpLastStep: integer('totp_last_step'), // ochrona przed ponownym użyciem tego samego kodu
 	disabled: integer('disabled', { mode: 'boolean' }).notNull().default(false),
+	// Widoczne tylko dla admina (lista użytkowników). lastSeenAt: aktywność w panelu przy pełnej sesji,
+	// zapisywana najwyżej raz na 15 min (hooks.server.ts); lastLoginAt: ostatnie pełne logowanie (po 2FA).
+	lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' }),
+	lastLoginAt: integer('last_login_at', { mode: 'timestamp_ms' }),
 	createdAt: createdAt()
 });
 

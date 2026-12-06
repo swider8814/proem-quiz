@@ -111,7 +111,27 @@ export function createSession(
 		})
 		.returning()
 		.get();
+	// Pełna sesja = pełne logowanie (po kodzie TOTP / konfiguracji 2FA; autor bez TOTP – po haśle).
+	// Sesja pośrednia (samo hasło przy włączonym 2FA) nie liczy się jako logowanie.
+	if (opts.mfaPassed) db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, user.id)).run();
 	return { token, session };
+}
+
+/** Co ile najwyżej zapisujemy „ostatnio aktywny” – bez zapisu do bazy przy każdym żądaniu. */
+export const LAST_SEEN_INTERVAL_MS = 15 * 60 * 1000;
+
+/**
+ * Aktywność w panelu przy pełnej sesji: zapis najwyżej raz na 15 min na użytkownika. Warunek jest w samym
+ * UPDATE, więc równoległe żądania też dają co najwyżej jeden zapis. Zwraca true, gdy coś zapisano.
+ */
+export function touchLastSeen(user: User, now = Date.now()): boolean {
+	if (user.lastSeenAt && now - user.lastSeenAt.getTime() < LAST_SEEN_INTERVAL_MS) return false;
+	const res = db
+		.update(schema.users)
+		.set({ lastSeenAt: new Date(now) })
+		.where(and(eq(schema.users.id, user.id), or(isNull(schema.users.lastSeenAt), lt(schema.users.lastSeenAt, new Date(now - LAST_SEEN_INTERVAL_MS)))))
+		.run();
+	return res.changes === 1;
 }
 
 /** Zwraca też refreshed=true, gdy termin sesji został przedłużony (trzeba odświeżyć ciasteczko). */

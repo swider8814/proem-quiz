@@ -530,7 +530,16 @@ const pl = {
 		actions: 'Akcje',
 		moreFor: (n: string) => `Więcej akcji: ${n}`,
 		deleteConfirm: (n: string, e: string) => `Usunąć konto ${n} (${e})? Link z zaproszenia przestanie działać. Tej operacji nie da się cofnąć.`,
-		deleted: (n: string) => `${n}: konto usunięte.`
+		deleted: (n: string) => `${n}: konto usunięte.`,
+		sort: 'Kolejność',
+		sortDefault: 'Domyślna kolejność',
+		sortSeen: 'Ostatnio aktywni',
+		/** Ostatnia aktywność sprzed `m` minut. */
+		seenAgo: (m: number) =>
+			m < 1 ? 'aktywny przed chwilą' : m < 60 ? `aktywny ${m} min temu` : m < 1440 ? `aktywny ${Math.floor(m / 60)} godz. temu` : m < 2880 ? 'aktywny wczoraj' : `aktywny ${Math.floor(m / 1440)} dni temu`,
+		neverSeen: 'nie logował(a) się',
+		seenAt: (d: string) => `Ostatnia aktywność: ${d}`,
+		lastLogin: (d: string | null) => `Ostatnie logowanie: ${d ?? 'brak'}`
 	},
 	themes: {
 		title: 'Motywy',
@@ -1229,7 +1238,15 @@ const en: PanelDict = {
 		actions: 'Actions',
 		moreFor: (n: string) => `More actions: ${n}`,
 		deleteConfirm: (n: string, e: string) => `Delete the account of ${n} (${e})? The invitation link will stop working. This can’t be undone.`,
-		deleted: (n: string) => `${n}: account deleted.`
+		deleted: (n: string) => `${n}: account deleted.`,
+		sort: 'Order',
+		sortDefault: 'Default order',
+		sortSeen: 'Recently active',
+		seenAgo: (m: number) =>
+			m < 1 ? 'active just now' : m < 60 ? `active ${m} min ago` : m < 1440 ? `active ${Math.floor(m / 60)} h ago` : m < 2880 ? 'active yesterday' : `active ${Math.floor(m / 1440)} days ago`,
+		neverSeen: 'never signed in',
+		seenAt: (d: string) => `Last active: ${d}`,
+		lastLogin: (d: string | null) => `Last sign-in: ${d ?? 'none'}`
 	},
 	themes: {
 		title: 'Themes',
@@ -1930,7 +1947,17 @@ const uk: PanelDict = {
 		actions: 'Дії',
 		moreFor: (n: string) => `Більше дій: ${n}`,
 		deleteConfirm: (n: string, e: string) => `Видалити обліковий запис ${n} (${e})? Посилання-запрошення перестане діяти. Цю дію не можна скасувати.`,
-		deleted: (n: string) => `${n}: обліковий запис видалено.`
+		deleted: (n: string) => `${n}: обліковий запис видалено.`,
+		sort: 'Порядок',
+		sortDefault: 'Типовий порядок',
+		sortSeen: 'Нещодавно активні',
+		seenAgo: (m: number) => {
+			const d = Math.floor(m / 1440);
+			return m < 1 ? 'активний щойно' : m < 60 ? `активний ${m} хв тому` : m < 1440 ? `активний ${Math.floor(m / 60)} год тому` : m < 2880 ? 'активний учора' : `активний ${d} ${ukPlural(d, 'день', 'дні', 'днів')} тому`;
+		},
+		neverSeen: 'ще не входив(-ла)',
+		seenAt: (d: string) => `Остання активність: ${d}`,
+		lastLogin: (d: string | null) => `Останній вхід: ${d ?? 'немає'}`
 	},
 	themes: {
 		title: 'Теми',
