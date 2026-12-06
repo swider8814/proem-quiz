@@ -909,7 +909,7 @@
 					<button type="button" class="item" class:active={i === selected} class:todo={problems(q).length > 0} aria-current={i === selected ? 'true' : undefined} onclick={() => { selected = i; listOpen = false; }}>
 						<span class="n">{i + 1}</span>
 						<span class="t">{q.prompt || E.noPrompt}</span>
-						{#if q.pointsMultiplier === 2}<span class="mult x2" title="{E.points}: {E.pointsDouble}">×2</span>{:else if q.pointsMultiplier === 0}<span class="mult x0" title={E.noPoints}>×0</span>{/if}
+						{#if q.type === 'poll' || q.type === 'slide'}{:else if q.pointsMultiplier === 2}<span class="mult x2" title="{E.points}: {E.pointsDouble}">×2</span>{:else if q.pointsMultiplier === 0}<span class="mult x0" title={E.noPoints}>×0</span>{/if}
 						<span class="type">{E.typesShort[q.type]}</span>
 						{#if problems(q).length}<span class="warn" title={problemText(q)} aria-label={E.toFill}>!</span>{/if}
 					</button>
