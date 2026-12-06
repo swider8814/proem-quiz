@@ -7,19 +7,19 @@
 	import { BUILTIN_MUSIC, Music, playPodium, type MusicKind, type PodiumSound } from '#lib/game/sounds.js';
 	import {
 		ANSWER_COLORS, EXPLANATION_MAX, QTYPES, changeType, hasExplanation, newKey, newQuestion, problems, toPayload, uploadFile,
-		type EditorQuestion, type QType
+		type EditorQuestion, type Problem, type QType
 	} from '#lib/editor/model.js';
 	import { panelDict } from '#lib/i18n/panel.js';
 	import { ask, choose } from '#lib/dialog.svelte.js';
 	import HistoryDialog, { type Revision } from '#lib/editor/HistoryDialog.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { DRAFT_PREFIX, draftsAllowed } from '#lib/editor/model.js';
 
 	let { data } = $props();
 	const t = $derived(panelDict(data.lang));
 	const S = $derived(t.editor.set);
 	const E = $derived(t.editor);
-	const problemText = (q: EditorQuestion) => problems(q).map((p) => E.problems[p]).join(', ');
+	const problemText = (q: EditorQuestion) => problems(q).map((p) => E.problems[p]).join('. ');
 
 	// Stan edytora (kopiowany z danych serwera raz, przy wejściu).
 	type Quiz = typeof data.quiz;
@@ -55,6 +55,52 @@
 	const QUICK_TIMES = [10, 20, 30, 60];
 
 	const current = $derived(questions[selected]);
+
+	// ── Braki w pytaniu ──────────────────────────────────────────────────────
+	// Bursztynowe ostrzeżenie przy polach z brakiem; po nieudanej próbie „Uruchom grę” braki pytań, które
+	// wtedy blokowały start, są czerwone. Pole wraca do normy po uzupełnieniu; po odświeżeniu znów bursztyn.
+	let redKeys = $state<string[]>([]);
+	const curProblems = $derived(current ? problems(current) : []);
+	const need = (p: Problem) => curProblems.includes(p);
+	const red = $derived(!!current && redKeys.includes(current.key));
+	const filledAnswer = (i: number) => {
+		const d = current.data;
+		if (d.type !== 'choice' && d.type !== 'audio' && d.type !== 'poll') return true;
+		return !!d.answers[i]?.trim() || ((d.type === 'choice' || d.type === 'poll') && !!d.images?.[i]);
+	};
+	/** Pole odpowiedzi do uzupełnienia: pusta poprawna albo (przy za małej liczbie odpowiedzi) pierwsze puste pola. */
+	function answerMissing(i: number) {
+		const d = current.data;
+		if (d.type !== 'choice' && d.type !== 'audio' && d.type !== 'poll') return false;
+		if (filledAnswer(i)) return false;
+		if (need('emptyCorrect') && d.type !== 'poll' && d.correct.includes(i)) return true;
+		if (!need('answers')) return false;
+		const empty = d.answers.map((_, j) => j).filter((j) => !filledAnswer(j));
+		const k = empty.indexOf(i);
+		return k >= 0 && k < 2 - (d.answers.length - empty.length);
+	}
+	function itemMissing(i: number) {
+		const d = current.data;
+		if (d.type !== 'order' || !need('items') || d.items[i]?.trim()) return false;
+		const empty = d.items.map((_, j) => j).filter((j) => !d.items[j]?.trim());
+		return empty.indexOf(i) < 3 - (d.items.length - empty.length);
+	}
+	function sliderBad(f: 'min' | 'max' | 'step' | 'correct') {
+		const d = current.data;
+		if (d.type !== 'slider' || !need('slider')) return false;
+		if (f === 'min' || f === 'max') return !(d.max > d.min);
+		if (f === 'step') return !(d.step > 0);
+		return !(d.correct >= d.min && d.correct <= d.max);
+	}
+	const answerProblems = $derived(curProblems.filter((p) => p === 'answers' || p === 'emptyCorrect' || p === 'noCorrect'));
+	/** Po „Pokaż pytanie”: fokus na pierwszym polu z brakiem (po zamknięciu okna, które oddaje fokus przyciskowi). */
+	function focusFirstProblem() {
+		const el = document.querySelector<HTMLElement>('.editor .q [aria-invalid="true"]');
+		if (!el) return;
+		const target = el.matches('input, select, textarea, button') ? el : (el.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled])') ?? el);
+		target.focus({ preventScroll: true });
+		target.scrollIntoView({ block: 'center' });
+	}
 	const snapshot = $derived(JSON.stringify({ quiz: normQuiz(quiz), questions: questions.map(toPayload) }));
 	const dirty = $derived(snapshot !== savedSnapshot);
 	const ro = $derived(!data.canEdit);
@@ -414,6 +460,7 @@
 		if (dirty || saveError) return;
 		const bad = questions.findIndex((q) => problems(q).length > 0);
 		if (bad >= 0) {
+			redKeys = questions.filter((q) => problems(q).length > 0).map((q) => q.key);
 			const c = await choose({
 				title: E.notReadyTitle,
 				message: E.notReadyText(bad + 1, problemText(questions[bad])),
@@ -425,6 +472,8 @@
 			if (c === 'show') {
 				selected = bad;
 				listOpen = false;
+				await tick();
+				requestAnimationFrame(focusFirstProblem);
 			}
 			return;
 		}
@@ -578,6 +627,13 @@
 
 	const shapes = ['M20 4 L37 34 L3 34 Z', 'M20 2 L38 20 L20 38 L2 20 Z', 'circle', 'square'];
 </script>
+
+<!-- Komunikat przy polu z brakiem (wskazywany przez aria-describedby pola): ikona Lucide + polecenie, nie tylko kolor. -->
+{#snippet fieldMsg(id: string, ps: Problem[])}
+	{#if ps.length}
+		<p class="field-msg" class:bad={red} {id}><span class="mark"><Icon name={red ? 'alertCircle' : 'alertTriangle'} size="1.3rem" weight={2} /></span><span>{ps.map((p) => E.problems[p]).join('. ')}</span></p>
+	{/if}
+{/snippet}
 
 <svelte:window onkeydown={onKey} />
 <HistoryDialog bind:this={historyDlg} {quizId} lang={data.lang} onrestore={restore} />
@@ -874,8 +930,21 @@
 			<fieldset class="q" disabled={ro}>
 				<legend class="sr">{E.question(selected + 1)}</legend>
 				<label class="prompt">{current.type === 'slide' ? E.slideTitle : E.prompt}
-					<input type="text" bind:value={current.prompt} maxlength="200" placeholder={current.type === 'slide' ? E.slidePlaceholder : E.promptPlaceholder} />
+					<input type="text" bind:value={current.prompt} maxlength="200" placeholder={current.type === 'slide' ? E.slidePlaceholder : E.promptPlaceholder}
+						class:need={need('prompt')} class:bad={red} aria-invalid={need('prompt') ? 'true' : undefined} aria-describedby={need('prompt') ? 'q-problems' : undefined} />
 				</label>
+				<!-- Braki: na górze, pod treścią pytania (widoczne bez przewijania także na telefonie). Bez aria-live –
+				     czytnik nie odzywa się przy każdym znaku; po nieudanym starcie fokus trafia na pierwsze pole z brakiem. -->
+				{#if curProblems.length}
+					<div class="q-problems" class:warning={!red} class:error={red} id="q-problems">
+						<span class="mark"><Icon name={red ? 'alertCircle' : 'alertTriangle'} size="1.3rem" weight={2} /></span>
+						{#if curProblems.length === 1}
+							<p><strong>{E.toFill}:</strong> {E.problems[curProblems[0]]}.</p>
+						{:else}
+							<div><strong>{E.toFill}:</strong><ul>{#each curProblems as p}<li>{E.problems[p]}</li>{/each}</ul></div>
+						{/if}
+					</div>
+				{/if}
 				{#if current.data.type === 'poll'}<p class="muted">{E.pollHint}</p>{/if}
 				{#if current.data.type === 'slide'}
 					{@const d = current.data}
@@ -885,10 +954,10 @@
 				{#if current.data.type === 'slider'}
 					{@const d = current.data}
 					<div class="slider-set">
-						<label>{E.sliderMin}<input type="number" bind:value={d.min} step="any" /></label>
-						<label>{E.sliderMax}<input type="number" bind:value={d.max} step="any" /></label>
-						<label>{E.sliderStep}<input type="number" bind:value={d.step} min="0" step="any" /></label>
-						<label>{E.sliderCorrect}<input type="number" bind:value={d.correct} step="any" /></label>
+						<label>{E.sliderMin}<input type="number" bind:value={d.min} step="any" class:need={sliderBad('min')} class:bad={red} aria-invalid={sliderBad('min') ? 'true' : undefined} aria-describedby={sliderBad('min') ? 'fp-slider' : undefined} /></label>
+						<label>{E.sliderMax}<input type="number" bind:value={d.max} step="any" class:need={sliderBad('max')} class:bad={red} aria-invalid={sliderBad('max') ? 'true' : undefined} aria-describedby={sliderBad('max') ? 'fp-slider' : undefined} /></label>
+						<label>{E.sliderStep}<input type="number" bind:value={d.step} min="0" step="any" class:need={sliderBad('step')} class:bad={red} aria-invalid={sliderBad('step') ? 'true' : undefined} aria-describedby={sliderBad('step') ? 'fp-slider' : undefined} /></label>
+						<label>{E.sliderCorrect}<input type="number" bind:value={d.correct} step="any" class:need={sliderBad('correct')} class:bad={red} aria-invalid={sliderBad('correct') ? 'true' : undefined} aria-describedby={sliderBad('correct') ? 'fp-slider' : undefined} /></label>
 						<label>{E.sliderUnit}<input type="text" value={d.unit ?? ''} oninput={(e) => (d.unit = (e.currentTarget as HTMLInputElement).value || undefined)} maxlength="12" /></label>
 						<label>{E.sliderMargin}
 							<select bind:value={d.margin}>
@@ -896,9 +965,12 @@
 							</select>
 						</label>
 					</div>
+					{@render fieldMsg('fp-slider', need('slider') ? ['slider'] : [])}
 				{/if}
 
 				{#if current.data.type === 'audio'}
+					<div class="audio-field" class:need={need('audio')} class:bad={red} id="q-audio" role="group" tabindex="-1"
+						aria-invalid={need('audio') ? 'true' : undefined} aria-describedby={need('audio') ? 'fp-audio' : undefined}>
 					{#key current.key + current.data.audioMediaId}
 						<AudioClipEditor
 							mediaId={current.data.audioMediaId}
@@ -915,10 +987,14 @@
 							}}
 						/>
 					{/key}
+					</div>
+					{@render fieldMsg('fp-audio', need('audio') ? ['audio'] : [])}
 				{/if}
 
 				{#if current.data.type === 'choice' || current.data.type === 'audio' || current.data.type === 'poll'}
 					{@const d = current.data}
+					<!-- Braki odpowiedzi nad siatką – bez obramowania kolorowych kafelków (bursztyn na żółtym jest niewidoczny). -->
+					{@render fieldMsg('fp-answers', answerProblems)}
 					<div class="answers">
 						{#each d.answers as _, i}
 							<div class="answer" class:correct={d.type !== 'poll' && d.correct.includes(i)} style:background={ANSWER_COLORS[i]}>
@@ -929,11 +1005,14 @@
 										{:else}<path d={shapes[i]} fill="currentColor" />{/if}
 									</svg>
 								</span>
-								<input type="text" bind:value={d.answers[i]} maxlength="80" placeholder={(d.type !== 'audio' && d.images?.[i] ? E.caption : E.answer(String.fromCharCode(65 + i))) + (i >= 2 || (d.type !== 'audio' && d.images?.[i]) ? E.optional : '')} aria-label={E.answer(String.fromCharCode(65 + i))} />
+								<input type="text" bind:value={d.answers[i]} maxlength="80" placeholder={(d.type !== 'audio' && d.images?.[i] ? E.caption : E.answer(String.fromCharCode(65 + i))) + (i >= 2 || (d.type !== 'audio' && d.images?.[i]) ? E.optional : '')} aria-label={E.answer(String.fromCharCode(65 + i))}
+									aria-invalid={answerMissing(i) ? 'true' : undefined} aria-describedby={answerMissing(i) ? 'fp-answers' : undefined} />
 								<!-- Drugi wiersz: „poprawna” i obrazek – pole odpowiedzi ma całą szerokość (podpowiedź nie jest ucięta). -->
 								<div class="ans-img">
 									{#if d.type !== 'poll'}
-										<label class="check small"><input type="checkbox" checked={d.correct.includes(i)} onchange={() => toggleCorrect(i)} /> {E.correct}</label>
+										{@const markCorrect = need('noCorrect') || (need('emptyCorrect') && d.correct.includes(i) && !filledAnswer(i))}
+										<label class="check small" class:need={markCorrect} class:bad={red}><input type="checkbox" checked={d.correct.includes(i)} onchange={() => toggleCorrect(i)}
+											aria-invalid={need('noCorrect') ? 'true' : undefined} aria-describedby={markCorrect ? 'fp-answers' : undefined} /> {E.correct}</label>
 									{/if}
 									{#if d.type === 'choice' || d.type === 'poll'}
 										{#if d.images?.[i]}
@@ -963,10 +1042,12 @@
 					<p class="muted">{E.acceptedIntro}</p>
 					{#each d.accepted as _, i}
 						<div class="row">
-							<input type="text" bind:value={d.accepted[i]} maxlength="80" aria-label={E.accepted(i + 1)} />
+							<input type="text" bind:value={d.accepted[i]} maxlength="80" aria-label={E.accepted(i + 1)}
+								class:need={need('accepted')} class:bad={red} aria-invalid={need('accepted') ? 'true' : undefined} aria-describedby={need('accepted') ? 'fp-accepted' : undefined} />
 							{#if d.accepted.length > 1}<button type="button" class="secondary" onclick={() => d.accepted.splice(i, 1)} aria-label={E.remove}><Icon name="close" /></button>{/if}
 						</div>
 					{/each}
+					{@render fieldMsg('fp-accepted', need('accepted') ? ['accepted'] : [])}
 					{#if d.accepted.length < 10}<button type="button" class="link" onclick={() => d.accepted.push('')}><Icon name="plus" weight={2} size="0.95em" />{E.addVariant}</button>{/if}
 					<label>{E.typos}
 						<select bind:value={d.typoTolerance}>
@@ -979,10 +1060,12 @@
 					{#each d.items as _, i}
 						<div class="row">
 							<span class="n">{i + 1}.</span>
-							<input type="text" bind:value={d.items[i]} maxlength="60" aria-label={E.item(i + 1)} />
+							<input type="text" bind:value={d.items[i]} maxlength="60" aria-label={E.item(i + 1)}
+								class:need={itemMissing(i)} class:bad={red} aria-invalid={itemMissing(i) ? 'true' : undefined} aria-describedby={itemMissing(i) ? 'fp-items' : undefined} />
 							{#if d.items.length > 3}<button type="button" class="secondary" onclick={() => d.items.splice(i, 1)} aria-label={E.remove}><Icon name="close" /></button>{/if}
 						</div>
 					{/each}
+					{@render fieldMsg('fp-items', need('items') ? ['items'] : [])}
 					{#if d.items.length < 6}<button type="button" class="link" onclick={() => d.items.push('')}><Icon name="plus" weight={2} size="0.95em" />{E.addItem}</button>{/if}
 					<label class="check"><input type="checkbox" bind:checked={d.partialCredit} /> {E.partial}</label>
 				{/if}
@@ -1002,10 +1085,6 @@
 					{/if}
 				{/if}
 
-
-				{#if problems(current).length}
-					<p class="notice">{E.toFillList(problemText(current))}</p>
-				{/if}
 			</fieldset>
 		</section>
 
@@ -1154,7 +1233,7 @@
 	li.drag-over { box-shadow: 0 -3px 0 var(--link); }
 	.item { width: 100%; min-height: 3.25rem; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem; background: #fff; color: var(--text); border: 1px solid var(--line); border-radius: 0.75rem; font-weight: 600; font-size: 0.93rem; text-align: left; min-width: 0; }
 	.item:hover:not(:disabled) { filter: none; background: var(--bg); }
-	.item.todo { border-color: #e0a23a; background: #fff7e3; }
+	.item.todo { border-color: var(--warn-line); background: var(--warn-bg); }
 	.item.active { border: 2px solid var(--accent); background: var(--soft); padding: calc(0.5rem - 1px) calc(0.6rem - 1px); }
 	/* Wiersz listy: pytanie + menu ⋯ (duplikuj, przesuń, usuń) – na telefonie lista to jedyne miejsce
 	   pod ręką, bo panel z przyciskami pytania jest na samym dole edytora. */
@@ -1166,7 +1245,7 @@
 	.n { width: 1.4rem; flex: none; font-weight: 700; }
 	.t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 	.type { flex: none; font-size: 0.68rem; font-weight: 700; color: #4b5064; background: #fff; border: 1px solid var(--line-strong); padding: 0.1rem 0.35rem; border-radius: 0.3rem; }
-	.warn { flex: none; background: #fdf0d0; color: #6b4300; border-radius: 50%; width: 1.3rem; height: 1.3rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; }
+	.warn { flex: none; background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-line); box-sizing: border-box; border-radius: 50%; width: 1.3rem; height: 1.3rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; }
 	.add { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--line-strong); }
 	/* Po regule .add (ta sama waga selektora) – inaczej blok z telefonu pokazywał się na komputerze jako czwarta kolumna. */
 	.add.add-mobile { display: none; }
@@ -1210,6 +1289,26 @@
 	.explanation textarea { resize: vertical; }
 	.expl-meta { display: flex; justify-content: space-between; gap: 1rem; margin: 0.25rem 0 0; font-size: 0.85rem; }
 	.expl-meta > span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+	/* Braki: bursztyn (--warn-*) przy edycji, czerwień (--danger) po nieudanej próbie startu. Zawsze znacznik + tekst. */
+	.q-problems { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0; font-size: 0.95rem; }
+	.q-problems.error { border: 1px solid var(--danger); }
+	.q-problems p, .q-problems ul { margin: 0; }
+	.q-problems ul { padding-left: 1.2rem; margin-top: 0.2rem; }
+	.mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; }
+	.field-msg { display: flex; align-items: center; gap: 0.45rem; margin: -0.35rem 0 0; color: var(--warn-text); font-size: 0.87rem; font-weight: 600; }
+	.field-msg.bad { color: var(--danger); }
+	.q input.need { border-color: var(--warn-line); box-shadow: 0 0 0 1px var(--warn-line); }
+	.q input.need.bad { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+	.q input.need:focus { box-shadow: 0 0 0 1px var(--warn-line), var(--focus); }
+	.q input.need.bad:focus { box-shadow: 0 0 0 1px var(--danger), var(--focus); }
+	.audio-field { border-radius: 0.75rem; }
+	.audio-field.need { outline: 2px dashed var(--warn-line); outline-offset: 4px; }
+	.audio-field.need.bad { outline-color: var(--danger); }
+	.audio-field:focus-visible { box-shadow: var(--focus); }
+	/* Biały przycisk „poprawna” (a nie kolorowy kafelek) dostaje obwódkę – widoczna na każdym kolorze odpowiedzi. */
+	.check.small.need { box-shadow: 0 0 0 2px var(--warn-line); }
+	.check.small.need.bad { box-shadow: 0 0 0 2px var(--danger); }
 
 	.props-wrap { flex: 1 1 19rem; max-width: 100%; box-sizing: border-box; background: var(--surface); border-left: 1px solid var(--line); }
 	.props { position: sticky; top: 4.1rem; margin: 0; border: 0; padding: 1.25rem; display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }

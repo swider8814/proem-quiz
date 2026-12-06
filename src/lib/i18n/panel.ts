@@ -341,7 +341,6 @@ const pl = {
 		addImage: 'Dodaj obrazek',
 		imageFormats: 'PNG, JPG, WEBP lub GIF',
 		notImage: 'To nie jest obrazek.',
-		toFillList: (items: string) => `Do uzupełnienia: ${items}.`,
 		types: {
 			choice: 'Wybór (ABCD)',
 			truefalse: 'Prawda / fałsz',
@@ -365,14 +364,14 @@ const pl = {
 		pollHint: 'Ankieta nie ma poprawnej odpowiedzi – pokazuje, jak głosowali gracze. Nie daje punktów.',
 		slideHint: 'Slajd wyświetla się na ekranie, dopóki nie przejdziesz dalej. Telefony pokazują „Patrz na ekran”.',
 		problems: {
-			prompt: 'brak treści pytania',
-			answers: 'min. 2 odpowiedzi',
-			noCorrect: 'nie zaznaczono poprawnej odpowiedzi',
-			emptyCorrect: 'poprawna odpowiedź jest pusta',
-			audio: 'brak pliku audio',
-			accepted: 'brak akceptowanej odpowiedzi',
-			items: 'min. 3 elementy',
-			slider: 'nieprawidłowy zakres suwaka'
+			prompt: 'Wpisz treść pytania',
+			answers: 'Wpisz co najmniej 2 odpowiedzi',
+			emptyCorrect: 'Wpisz treść poprawnej odpowiedzi albo zaznacz inną',
+			noCorrect: 'Zaznacz poprawną odpowiedź',
+			audio: 'Dodaj plik audio',
+			accepted: 'Wpisz co najmniej jedną akceptowaną odpowiedź',
+			items: 'Wpisz co najmniej 3 elementy',
+			slider: 'Popraw suwak: maksimum większe od minimum, krok większy od 0, poprawna wartość w zakresie'
 		},
 		uploadFailed: 'Błąd wysyłania pliku.'
 	},
@@ -1055,7 +1054,6 @@ const en: PanelDict = {
 		addImage: 'Add image',
 		imageFormats: 'PNG, JPG, WEBP or GIF',
 		notImage: 'This is not an image.',
-		toFillList: (items: string) => `Needs attention: ${items}.`,
 		types: {
 			choice: 'Multiple choice (ABCD)',
 			truefalse: 'True / false',
@@ -1079,14 +1077,14 @@ const en: PanelDict = {
 		pollHint: 'A poll has no correct answer – it shows how players voted. No points.',
 		slideHint: 'The slide stays on screen until you move on. Phones show “Look at the screen”.',
 		problems: {
-			prompt: 'missing question text',
-			answers: 'at least 2 answers',
-			noCorrect: 'no correct answer selected',
-			emptyCorrect: 'the correct answer is empty',
-			audio: 'missing audio file',
-			accepted: 'no accepted answer',
-			items: 'at least 3 items',
-			slider: 'invalid slider range'
+			prompt: 'Enter the question text',
+			answers: 'Enter at least 2 answers',
+			emptyCorrect: 'Fill in the correct answer or mark a different one',
+			noCorrect: 'Mark the correct answer',
+			audio: 'Add an audio file',
+			accepted: 'Enter at least one accepted answer',
+			items: 'Enter at least 3 items',
+			slider: 'Fix the slider: maximum above minimum, step above 0, correct value within the range'
 		},
 		uploadFailed: 'File upload failed.'
 	},
@@ -1770,7 +1768,6 @@ const uk: PanelDict = {
 		addImage: 'Додати зображення',
 		imageFormats: 'PNG, JPG, WEBP або GIF',
 		notImage: 'Це не зображення.',
-		toFillList: (items: string) => `Потребує уваги: ${items}.`,
 		types: {
 			choice: 'Вибір відповіді (ABCD)',
 			truefalse: 'Правда / неправда',
@@ -1794,14 +1791,14 @@ const uk: PanelDict = {
 		pollHint: 'Опитування не має правильної відповіді – воно показує, як голосували гравці. Без балів.',
 		slideHint: 'Слайд залишається на екрані, доки ви не перейдете далі. Телефони показують «Дивіться на екран».',
 		problems: {
-			prompt: 'немає тексту питання',
-			answers: 'щонайменше 2 відповіді',
-			noCorrect: 'не позначено правильної відповіді',
-			emptyCorrect: 'правильна відповідь порожня',
-			audio: 'немає аудіофайлу',
-			accepted: 'немає прийнятної відповіді',
-			items: 'щонайменше 3 елементи',
-			slider: 'неправильний діапазон повзунка'
+			prompt: 'Введіть текст питання',
+			answers: 'Введіть щонайменше 2 відповіді',
+			emptyCorrect: 'Заповніть правильну відповідь або позначте іншу',
+			noCorrect: 'Позначте правильну відповідь',
+			audio: 'Додайте аудіофайл',
+			accepted: 'Введіть щонайменше одну прийнятну відповідь',
+			items: 'Введіть щонайменше 3 елементи',
+			slider: 'Виправте повзунок: максимум більший за мінімум, крок більший за 0, правильне значення в діапазоні'
 		},
 		uploadFailed: 'Не вдалося завантажити файл.'
 	},
