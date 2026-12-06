@@ -2,7 +2,7 @@ export type QType = 'choice' | 'truefalse' | 'audio' | 'text' | 'order' | 'poll'
 
 export type QData =
 	| { type: 'choice'; answers: string[]; correct: number[]; images?: (string | null)[]; alts?: (string | null)[] }
-	| { type: 'truefalse'; correct: boolean; thumbs?: boolean }
+	| { type: 'truefalse'; correct: boolean | null; thumbs?: boolean } // null: odpowiedź jeszcze niewybrana
 	| { type: 'audio'; answers: string[]; correct: number[]; audioMediaId: string; startMs: number; endMs: number; loop: boolean; revealEndMs: number | null }
 	| { type: 'text'; accepted: string[]; typoTolerance: 0 | 1 | 2 }
 	| { type: 'order'; items: string[]; partialCredit: boolean }
@@ -49,7 +49,7 @@ export const newKey = () => `k${Date.now().toString(36)}${(counter++).toString(3
 export function blankData(type: QType): QData {
 	switch (type) {
 		case 'choice': return { type, answers: ['', '', '', ''], correct: [0] };
-		case 'truefalse': return { type, correct: true };
+		case 'truefalse': return { type, correct: null }; // bez domyślnego wyboru – autor zaznacza sam
 		case 'audio': return { type, answers: ['', '', '', ''], correct: [0], audioMediaId: '', startMs: 0, endMs: 10_000, loop: false, revealEndMs: null };
 		case 'text': return { type, accepted: [''], typoTolerance: 1 };
 		case 'order': return { type, items: ['', '', ''], partialCredit: false };
@@ -90,7 +90,7 @@ export function changeType(q: EditorQuestion, type: QType): EditorQuestion {
 	return { ...q, type, data: d };
 }
 
-export type Problem = 'prompt' | 'answers' | 'emptyCorrect' | 'audio' | 'accepted' | 'items' | 'slider';
+export type Problem = 'prompt' | 'answers' | 'markCorrect' | 'emptyCorrect' | 'audio' | 'accepted' | 'items' | 'slider';
 
 /** Szybka walidacja w przeglądarce (serwer i tak sprawdza wszystko). Zwraca klucze – tekst z i18n/panel.ts. */
 export function problems(q: EditorQuestion): Problem[] {
@@ -102,6 +102,7 @@ export function problems(q: EditorQuestion): Problem[] {
 		if (d.answers.filter((_, i) => has(i)).length < 2) out.push('answers');
 		if (d.type !== 'poll' && d.answers.some((_, i) => !has(i) && d.correct.includes(i))) out.push('emptyCorrect');
 	}
+	if (d.type === 'truefalse' && typeof d.correct !== 'boolean') out.push('markCorrect');
 	if (d.type === 'slider' && !(d.max > d.min && d.step > 0 && d.correct >= d.min && d.correct <= d.max)) out.push('slider');
 	if (d.type === 'audio' && !d.audioMediaId) out.push('audio');
 	if (d.type === 'text' && !d.accepted.some((a) => a.trim())) out.push('accepted');

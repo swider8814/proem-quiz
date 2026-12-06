@@ -83,6 +83,17 @@ try {
 	await p.selectOption('select[aria-label="Typ nowego pytania"]', 'truefalse');
 	await p.click('button:has-text("Dodaj pytanie")');
 	await p.fill('input[placeholder^="np. Jaka jest stolica"]', 'Mikołaj ma renifery');
+	// #125: dwa kafelki bez domyślnej odpowiedzi, komunikat o braku; kliknięcie kafelka zaznacza poprawną.
+	ok((await p.locator('.tf .tf-tile').count()) === 2 && (await p.locator('.tf input[type="radio"]:checked').count()) === 0, 'P/F: dwa kafelki, żaden nie jest zaznaczony domyślnie');
+	ok(/zaznacz poprawną odpowiedź/.test(await p.textContent('.editor .notice')), 'P/F bez wyboru: komunikat „zaznacz poprawną odpowiedź”');
+	await p.locator('.tf .tf-tile:has-text("Fałsz")').click();
+	ok((await p.locator('.tf .tf-tile.correct').textContent()).includes('Poprawna') && (await p.getByRole('radio', { name: /Fałsz/ }).isChecked()) && !(await p.isVisible('.editor .notice')), 'P/F: kliknięty kafelek „Fałsz” oznaczony jako poprawny');
+	await p.keyboard.press('ArrowLeft');
+	ok(await p.getByRole('radio', { name: /Prawda/ }).isChecked(), 'P/F: strzałka na klawiaturze zmienia wybór');
+	await p.keyboard.press('ArrowRight');
+	ok(await p.getByRole('radio', { name: /Fałsz/ }).isChecked(), 'P/F: strzałka wraca do „Fałsz”');
+	await p.check('.props label.thumbs input[type="checkbox"]');
+	ok((await p.locator('.tf .tf-face svg.shape').count()) === 0 && (await p.locator('.tf .tf-face svg').count()) === 2, 'P/F: kciuki włączane w ustawieniach pytania od razu widoczne na kafelkach');
 	// Tekst
 	await p.selectOption('select[aria-label="Typ nowego pytania"]', 'text');
 	await p.click('button:has-text("Dodaj pytanie")');
@@ -137,6 +148,8 @@ try {
 	await p.locator('.list .item').nth(1).click();
 	const checked = await p.locator('.answer input[type="checkbox"]:checked').count();
 	ok(checked === 2, 'dwie poprawne odpowiedzi zachowane');
+	await p.locator('.list .item').nth(2).click();
+	ok((await p.getByRole('radio', { name: /Fałsz/ }).isChecked()) && (await p.isChecked('.props label.thumbs input[type="checkbox"]')), 'P/F: wybór „Fałsz” i kciuki zachowane po odświeżeniu');
 
 	// Niekompletne pytanie: zapis szkicu przechodzi, „Uruchom grę” pokazuje, czego brakuje, i prowadzi do pytania
 	await p.locator('.list .item').nth(2).click();

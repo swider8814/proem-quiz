@@ -4,6 +4,7 @@
 	import HelpTip from '#lib/help/HelpTip.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import AudioClipEditor from '#lib/editor/AudioClipEditor.svelte';
+	import Shape from '#lib/game/Shape.svelte';
 	import { BUILTIN_MUSIC, Music, playPodium, type MusicKind, type PodiumSound } from '#lib/game/sounds.js';
 	import {
 		ANSWER_COLORS, QTYPES, changeType, newKey, newQuestion, problems, toPayload, uploadFile,
@@ -953,11 +954,21 @@
 					{#if answerImageError}<p class="error">{answerImageError}</p>{/if}
 				{:else if current.data.type === 'truefalse'}
 					{@const d = current.data}
+					<!-- Dwa duże kafelki jak w grze (Prawda = a1, Fałsz = a0). Pod spodem prawdziwe radio buttony
+					     (strzałki, czytnik ekranu) rozciągnięte na cały kafelek – klikalny jest cały kafelek. -->
 					<div class="tf" role="radiogroup" aria-label={E.correctAnswer}>
-						<label class="check"><input type="radio" checked={d.correct} onchange={() => (d.correct = true)} /> {E.trueCorrect}</label>
-						<label class="check"><input type="radio" checked={!d.correct} onchange={() => (d.correct = false)} /> {E.falseCorrect}</label>
+						{#each [true, false] as v (v)}
+							{@const sel = d.correct === v}
+							<label class="tf-tile" class:correct={sel} class:dim={d.correct !== null && !sel} style:background={ANSWER_COLORS[v ? 1 : 0]}>
+								<input type="radio" class="tf-radio" name="tf-{current.key}" checked={sel} onchange={() => (d.correct = v)} />
+								<span class="tf-face" aria-hidden="true">
+									{#if d.thumbs}<Icon name={v ? 'thumbUp' : 'thumbDown'} size="2.6rem" />{:else}<Shape i={v ? 1 : 0} size={36} color="currentColor" />{/if}
+								</span>
+								<span class="tf-label">{v ? E.tfTrue : E.tfFalse}</span>
+								{#if sel}<span class="tf-badge"><Icon name="check" weight={3} size="1.05em" />{E.correctBadge}</span>{/if}
+							</label>
+						{/each}
 					</div>
-					<label class="check thumbs"><input type="checkbox" checked={!!d.thumbs} onchange={(e) => (d.thumbs = (e.currentTarget as HTMLInputElement).checked || undefined)} /> <Icon name="thumbUp" /> <Icon name="thumbDown" /> {E.thumbs}</label>
 				{:else if current.data.type === 'text'}
 					{@const d = current.data}
 					<p class="muted">{E.acceptedIntro}</p>
@@ -1027,6 +1038,10 @@
 							<button type="button" class="secondary" aria-pressed={current.pointsMultiplier === 2} onclick={() => (current.pointsMultiplier = 2)}>{E.pointsDouble}</button>
 						</div>
 					</div>
+				{/if}
+				{#if current.data.type === 'truefalse'}
+					{@const d = current.data}
+					<label class="check thumbs"><input type="checkbox" checked={!!d.thumbs} onchange={(e) => (d.thumbs = (e.currentTarget as HTMLInputElement).checked || undefined)} /> <span class="thumbs-ic" aria-hidden="true"><Icon name="thumbUp" /><Icon name="thumbDown" /></span> <span>{E.thumbs}</span></label>
 				{/if}
 				<label>{E.translation}<HelpTip id="translation" />
 					<input type="text" value={current.promptTranslation ?? ''} oninput={(e) => (current.promptTranslation = (e.currentTarget as HTMLInputElement).value || null)} maxlength="200" placeholder={E.translationPlaceholder} />
@@ -1189,7 +1204,24 @@
 	.ans-img :global(button.link:hover:not(:disabled)), .file-link:hover { background: var(--soft); }
 	.file-link:focus-within { box-shadow: 0 0 0 2px #0b0d1a; }
 	.file-link input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-	.tf { display: flex; flex-wrap: wrap; gap: 0 2rem; }
+	/* Prawda/Fałsz: dwa kafelki jak w grze. Ciemny tekst (biały na różowym ma za mały kontrast). */
+	.tf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; margin-top: 0.5rem; }
+	.tf-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; min-height: 8rem; box-sizing: border-box; margin: 0; padding: 0.9rem; border: 3px solid var(--accent); border-radius: 0.9rem; color: #0b0d1a; text-align: center; cursor: pointer; transition: opacity 0.15s, filter 0.15s; }
+	.tf-tile.correct { box-shadow: 5px 5px 0 var(--accent); }
+	.tf-tile.dim { opacity: 0.6; filter: saturate(0.5); }
+	.tf-tile:has(.tf-radio:focus-visible) { outline: 3px solid #0b0d1a; outline-offset: 3px; }
+	.tf-radio { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+	.tf-tile:has(.tf-radio:disabled), .tf-radio:disabled { cursor: default; }
+	.tf-face { display: flex; }
+	.tf-label { font-family: var(--display); font-size: 1.4rem; font-weight: 700; }
+	.tf-badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.65rem; border-radius: 999px; background: #fff; color: #0b0d1a; font-size: 0.85rem; font-weight: 700; }
+	@media (max-width: 380px) {
+		.tf { grid-template-columns: minmax(0, 1fr); }
+		.tf-tile { min-height: 5.5rem; }
+	}
+	.props label.thumbs { display: flex; align-items: center; gap: 0.5rem; font-size: 0.87rem; font-weight: 600; }
+	.props label.thumbs > input { margin-top: 0; flex: none; }
+	.thumbs-ic { display: inline-flex; gap: 0.15rem; flex: none; }
 	.row { display: flex; gap: 0.5rem; align-items: center; }
 
 	.props-wrap { flex: 1 1 19rem; max-width: 100%; box-sizing: border-box; background: var(--surface); border-left: 1px solid var(--line); }

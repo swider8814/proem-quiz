@@ -203,7 +203,7 @@ export type QuestionType = 'choice' | 'truefalse' | 'audio' | 'text' | 'order' |
 
 export type QuestionData =
 	| { type: 'choice'; answers: string[]; correct: number[]; images?: (string | null)[]; alts?: (string | null)[] } // images: obrazek odpowiedzi (podpis może być pusty); alts: opis obrazka dla czytnika ekranu
-	| { type: 'truefalse'; correct: boolean; thumbs?: boolean } // thumbs: kciuk w górę/w dół zamiast słów
+	| { type: 'truefalse'; correct: boolean | null; thumbs?: boolean } // correct: null = szkic bez wybranej odpowiedzi; thumbs: kciuk w górę/w dół zamiast słów
 	| {
 			type: 'audio';
 			answers: string[];
