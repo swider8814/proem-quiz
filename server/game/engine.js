@@ -37,6 +37,20 @@ export const imageRevealMs = (timeLimitS) => {
 };
 const hasImageReveal = (q) => !!q?.imageUrl && q.data?.imageReveal === true && IMAGE_REVEAL_TYPES.has(q.type);
 const MAX_GAMES_PER_USER = 3;
+const isBool = (v) => typeof v === 'boolean';
+/** Ustawienia, które prowadzący może zmienić w poczekalni: klucz → sprawdzenie wartości. */
+export const LOBBY_SETTINGS = new Map([
+	['teamMode', isBool],
+	['teamTalk', (v) => Number.isInteger(v) && v >= 0 && v <= 30],
+	['musicLobby', isBool],
+	['musicQuestions', isBool],
+	['streakBonus', isBool],
+	['lateJoin', isBool],
+	['shuffleQuestions', isBool],
+	['shuffleAnswers', isBool],
+	['phoneAnswerText', isBool],
+	['playerLanguage', isBool]
+]);
 const IDLE_TTL_MS = 2 * 60 * 60 * 1000;
 const ENDED_TTL_MS = 15 * 60 * 1000;
 
@@ -104,8 +118,9 @@ export class Game {
 	/** @param {QuizSnapshot} quiz @param {string} ownerId */
 	constructor(pin, quiz, ownerId, io) {
 		this.pin = pin;
-		quiz = shuffled(quiz);
-		this.quiz = quiz;
+		/** Quiz przed tasowaniem – zmiana ustawień w poczekalni (losowa kolejność) tasuje od nowa. */
+		this.source = quiz;
+		this.quiz = shuffled(quiz);
 		this.ownerId = ownerId;
 		this.io = io;
 		this.hostTokenHash = null;
@@ -124,17 +139,54 @@ export class Game {
 		/** Wywoływane raz po zakończeniu rozegranej gry z raportem (zapis do bazy po stronie aplikacji). */
 		this.onEnd = null;
 		this.reported = false;
-		// Kolejność elementów w pytaniach "order" – losowe id per gra, żeby id nie zdradzały kolejności.
+		this.buildOrderMaps();
+	}
+
+	/** Kolejność elementów w pytaniach "order" – losowe id per gra, żeby id nie zdradzały kolejności. */
+	buildOrderMaps() {
 		this.orderMaps = new Map();
 		// Kolejność znikania pól zasłaniających obrazek – losowana per pytanie w każdej grze (stała po odświeżeniu ekranu).
+		// Przebudowywana razem z orderMaps, gdy ustawienia z poczekalni zmienią kolejność pytań (#133).
 		this.revealOrders = new Map();
-		quiz.questions.forEach((q, i) => {
+		this.quiz.questions.forEach((q, i) => {
 			if (q.type === 'order') {
 				const items = q.data.items.map((label) => ({ id: shortId(), label }));
 				this.orderMaps.set(i, { correct: items.map((it) => it.id), shuffled: shuffle(items) });
 			}
 			if (hasImageReveal(q)) this.revealOrders.set(i, shuffle([...Array(REVEAL_COLS * REVEAL_ROWS).keys()]));
 		});
+	}
+
+	/**
+	 * Zmiana ustawień tej gry z poczekalni (polecenie prowadzącego `host:settings`). Quiz w bazie się nie zmienia.
+	 * Dane od klienta są niezaufane: tylko znane klucze i właściwe typy, inaczej całość jest odrzucana.
+	 * Tryb drużynowy – tylko w pustej poczekalni (gracze dołączyli formularzem dla innego trybu).
+	 * @returns {string|null} kod błędu albo null
+	 */
+	updateSettings(patch) {
+		if (this.state !== 'lobby') return 'invalid-state';
+		if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return 'invalid';
+		const keys = Object.keys(patch);
+		if (keys.length === 0 || keys.length > LOBBY_SETTINGS.size) return 'invalid';
+		const next = { ...this.quiz.settings };
+		for (const k of keys) {
+			const check = LOBBY_SETTINGS.get(k);
+			const v = patch[k];
+			if (!check || !check(v)) return 'invalid';
+			next[k] = v;
+		}
+		if (next.teamMode !== this.quiz.settings.teamMode && this.activePlayers().length > 0) return 'players-joined';
+		const reshuffle = next.shuffleQuestions !== this.quiz.settings.shuffleQuestions || next.shuffleAnswers !== this.quiz.settings.shuffleAnswers;
+		this.source = { ...this.source, settings: next };
+		if (reshuffle) {
+			this.quiz = shuffled(this.source);
+			this.buildOrderMaps();
+		} else {
+			this.quiz = { ...this.quiz, settings: next };
+		}
+		this.touch();
+		this.broadcastAll(); // prowadzący, ekran widzów (przez okno prowadzącego) i telefony w poczekalni
+		return null;
 	}
 
 	issueHostToken() {

@@ -102,6 +102,7 @@ const pl = {
 		'nick-short': 'Nick jest za krótki.',
 		'nick-blocked': 'Wybierz inny nick.',
 		'nick-taken': 'Ten nick jest już zajęty.',
+		'team-changed': 'Prowadzący zmienił tryb gry. Sprawdź formularz i dołącz ponownie.',
 		'rate-limited': 'Za dużo prób. Odczekaj chwilę.',
 		closed: 'Czas minął.',
 		default: 'Coś poszło nie tak. Spróbuj ponownie.'
@@ -161,7 +162,7 @@ const en: Dict = {
 	err: {
 		'no-game': 'No game with that PIN.', 'game-ended': 'This game has ended.', started: 'The game has started – joining is closed.',
 		removed: 'You were removed from this game.', full: 'The game is full.', 'nick-short': 'Nickname is too short.',
-		'nick-blocked': 'Please choose another nickname.', 'nick-taken': 'That nickname is taken.', 'rate-limited': 'Too many attempts. Please wait.',
+		'nick-blocked': 'Please choose another nickname.', 'nick-taken': 'That nickname is taken.', 'team-changed': 'The host changed the game mode. Check the form and join again.', 'rate-limited': 'Too many attempts. Please wait.',
 		closed: 'Time’s up.', default: 'Something went wrong. Please try again.'
 	},
 	joinAt: 'Go to', andEnterPin: 'and enter PIN', players: forms('en', ['player', 'players', 'players']), teams: forms('en', ['team', 'teams', 'teams']), start: 'Start', soundTest: 'Sound test',
@@ -192,7 +193,7 @@ const uk: Dict = {
 	err: {
 		'no-game': 'Немає гри з таким PIN.', 'game-ended': 'Ця гра вже завершилася.', started: 'Гра вже йде – приєднання закрито.',
 		removed: 'Вас видалено з цієї гри.', full: 'Гра заповнена.', 'nick-short': 'Нік закороткий.',
-		'nick-blocked': 'Оберіть інший нік.', 'nick-taken': 'Цей нік уже зайнятий.', 'rate-limited': 'Забагато спроб. Зачекайте.',
+		'nick-blocked': 'Оберіть інший нік.', 'nick-taken': 'Цей нік уже зайнятий.', 'team-changed': 'Ведучий змінив режим гри. Перевірте форму й приєднайтеся ще раз.', 'rate-limited': 'Забагато спроб. Зачекайте.',
 		closed: 'Час минув.', default: 'Щось пішло не так. Спробуйте ще раз.'
 	},
 	joinAt: 'Зайдіть на', andEnterPin: 'і введіть PIN', players: forms('uk', ['гравець', 'гравці', 'гравців']), teams: forms('uk', ['команда', 'команди', 'команд']), start: 'Починаємо', soundTest: 'Тест звуку',
