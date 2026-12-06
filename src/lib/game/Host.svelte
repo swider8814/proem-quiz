@@ -20,6 +20,7 @@
 	import { Music, playPodium, podiumStartIn, type MusicKind, type PodiumSound } from './sounds.js';
 	import { ask, canFullscreen, gameSocket, keepAwake, remaining, toggleFullscreen } from './client.js';
 	import { t } from './i18n.js';
+	import { rangeWithUnit, withUnit } from './slider.js';
 	import { logoFor, shapeColor, themeVars, type GameTheme } from './theme.js';
 
 	/**
@@ -43,7 +44,7 @@
 	type HQ = {
 		index: number; total: number; type: string; timeLimit: number; multiplier: number;
 		prompt: string; promptTranslation: string | null; answers?: string[]; items?: { id: string; label: string }[];
-		slider?: { min: number; max: number; step: number; unit: string }; text?: string;
+		slider?: { min: number; max: number; step: number; unit: string; unitPosition?: string }; text?: string;
 		thumbs?: boolean; answerImages?: (string | null)[]; answerAlts?: (string | null)[]; imageUrl?: string | null; audio?: { url: string; loop: boolean; revealUrl: string | null };
 		imageReveal?: { cols: number; rows: number; order: number[]; durationMs: number };
 	};
@@ -624,7 +625,7 @@
 				</div>
 				{#if hs.settings.teamMode && q.slider}
 					<p class="listen">{L.teamTalk}</p>
-					<p class="listen big-range">{fmtNum(q.slider.min)} – {fmtNum(q.slider.max)}{q.slider.unit ? ` ${q.slider.unit}` : ''}</p>
+					<p class="listen big-range">{rangeWithUnit(fmtNum(q.slider.min), fmtNum(q.slider.max), q.slider.unit, q.slider.unitPosition)}</p>
 				{:else if hs.settings.teamMode && (q.answers || q.items)}
 					<p class="listen">{L.teamTalk}</p>
 					<div class="answers talk">
@@ -681,12 +682,12 @@
 						{:else if hs.state === 'reveal' && q.type === 'slider' && hs.solution}
 							<div class="slider-res" in:scale={{ start: 0.8, duration: 500, easing: backOut }}>
 								<span class="label">{L.correctAnswer}</span>
-								<span class="big-val g-box">{fmtNum(hs.solution.value)}{q.slider?.unit ? ` ${q.slider.unit}` : ''}</span>
-								{#if hs.distribution?.average != null}<span>{L.average}: <b>{fmtNum(hs.distribution.average)}</b></span>{/if}
+								<span class="big-val g-box">{withUnit(fmtNum(hs.solution.value), q.slider?.unit, q.slider?.unitPosition)}</span>
+								{#if hs.distribution?.average != null}<span>{L.average}: <b>{withUnit(fmtNum(hs.distribution.average), q.slider?.unit, q.slider?.unitPosition)}</b></span>{/if}
 								<span>{L.closeEnough(hs.distribution?.correct ?? 0)}</span>
 							</div>
 						{:else if hs.state === 'question' && q.type === 'slider' && q.slider}
-							<p class="listen big-range">{fmtNum(q.slider.min)} – {fmtNum(q.slider.max)}{q.slider.unit ? ` ${q.slider.unit}` : ''}</p>
+							<p class="listen big-range">{rangeWithUnit(fmtNum(q.slider.min), fmtNum(q.slider.max), q.slider.unit, q.slider.unitPosition)}</p>
 						{/if}
 					</div>
 					<div class="count g-box" class:has-verdict={!!verdict}>

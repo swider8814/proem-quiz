@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { sliderMid } from '#lib/game/slider.js';
+	import { rangeWithUnit, sliderMid, withUnit } from '#lib/game/slider.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import type { Socket } from 'socket.io-client';
@@ -27,7 +27,7 @@
 
 	type Item = { id: string; label: string };
 	type Q = {
-		index: number; total: number; type: 'choice' | 'truefalse' | 'audio' | 'text' | 'order' | 'poll' | 'slider' | 'slide'; thumbs?: boolean; slider?: { min: number; max: number; step: number; unit: string }; answerImages?: (string | null)[]; answerAlts?: (string | null)[];
+		index: number; total: number; type: 'choice' | 'truefalse' | 'audio' | 'text' | 'order' | 'poll' | 'slider' | 'slide'; thumbs?: boolean; slider?: { min: number; max: number; step: number; unit: string; unitPosition?: string }; answerImages?: (string | null)[]; answerAlts?: (string | null)[];
 		timeLimit: number; multiplier?: number; prompt: string; promptTranslation: string | null;
 		answers?: string[]; answerCount?: number; items?: Item[];
 		lookAtImage?: boolean; // obrazek odsłania się stopniowo na ekranie prowadzącego
@@ -41,7 +41,7 @@
 		rank?: number | null; players?: number; behindBy?: number;
 		top?: Row[]; around?: Row[];
 		result?: { correct: boolean | null; points: number; bonus: number; missed?: boolean; poll?: boolean; voted?: boolean; value?: number };
-		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; unit?: string; labels?: string[]; explanation?: string; explanationTranslation?: string | null };
+		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; unit?: string; unitPosition?: string; labels?: string[]; explanation?: string; explanationTranslation?: string | null };
 	};
 
 	let socket: Socket | null = null;
@@ -474,7 +474,7 @@
 				<main class="center talk" in:fly={{ y: 24, duration: 380 }}>
 					<p class="huge">{L.teamTalk}</p>
 					{#key introLeft}<div class="cd g-box" in:scale={{ start: 1.6, duration: 450, easing: backOut }}>{introLeft}</div>{/key}
-					<p class="slider-val g-box">{pts(q.slider.min)} – {pts(q.slider.max)}{q.slider.unit ? ` ${q.slider.unit}` : ''}</p>
+					<p class="slider-val g-box">{rangeWithUnit(pts(q.slider.min), pts(q.slider.max), q.slider.unit, q.slider.unitPosition)}</p>
 				</main>
 			{:else if gs.state === 'intro' && team && (q.answers || q.items || q.answerImages)}
 				<!-- Narada drużyny: odpowiedzi widać, ale jeszcze nie można odpowiadać. -->
@@ -505,7 +505,7 @@
 			{:else if q.type === 'slider' && q.slider}
 				{@const sl = q.slider}
 				<main class="center slider-q">
-					<p class="slider-val g-box">{pts(sliderVal ?? sliderMid(sl))}{sl.unit ? ` ${sl.unit}` : ''}</p>
+					<p class="slider-val g-box">{withUnit(pts(sliderVal ?? sliderMid(sl)), sl.unit, sl.unitPosition)}</p>
 					<input
 						class="range"
 						type="range"
@@ -577,7 +577,7 @@
 					{#if gs.result.points - gs.result.bonus > 0}<p class="g-chip plus">+{pts(gs.result.points - gs.result.bonus)}</p>{/if}
 					{#if gs.result.bonus > 0}<p>{L.streak} {gs.me.streak} · +{gs.result.bonus} {L.bonus}</p>{/if}
 					{#if gs.result.value != null && gs.solution?.value != null}
-						<p>{L.yourAnswer}: <b>{pts(gs.result.value)}</b> · {L.correctAnswer}: <b>{pts(gs.solution.value)}</b>{gs.solution.unit ? ` ${gs.solution.unit}` : ''}</p>
+						<p>{L.yourAnswer}: <b>{withUnit(pts(gs.result.value), gs.solution.unit, gs.solution.unitPosition)}</b> · {L.correctAnswer}: <b>{withUnit(pts(gs.solution.value), gs.solution.unit, gs.solution.unitPosition)}</b></p>
 					{/if}
 					{#if gs.rank}<p class="rank">{L.atPlace(gs.rank)}</p>{/if}
 				</div>

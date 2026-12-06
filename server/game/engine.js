@@ -623,7 +623,7 @@ export class Game {
 				if (Array.isArray(d.alts) && d.alts.some(Boolean)) base.answerAlts = d.alts.map((a) => a || null);
 			}
 		}
-		if (q.type === 'slider') base.slider = { min: d.min, max: d.max, step: d.step, unit: d.unit ?? '' };
+		if (q.type === 'slider') base.slider = { min: d.min, max: d.max, step: d.step, unit: d.unit ?? '', unitPosition: d.unitPosition ?? 'after-space' };
 		if (q.type === 'slide') base.text = d.text ?? '';
 		const revealOrder = this.revealOrders.get(this.index);
 		// Telefon dostaje tylko informację „patrz na ekran” – obrazek widzi wyłącznie prowadzący.
@@ -659,7 +659,7 @@ export class Game {
 			case 'text': return { accepted: d.accepted };
 			case 'order': return { order: this.orderMaps.get(this.index).correct };
 			case 'poll': return {};
-			case 'slider': return { value: d.correct, margin: sliderMargin(d), unit: d.unit ?? '' };
+			case 'slider': return { value: d.correct, margin: sliderMargin(d), unit: d.unit ?? '', unitPosition: d.unitPosition ?? 'after-space' };
 		}
 	}
 
