@@ -185,6 +185,20 @@ try {
 		ok(page.text.includes('Wersja B') && !page.text.includes('Spóźniony zapis'), 'po konflikcie w bazie zostaje wcześniejszy zapis');
 		ok((await put('Quiz autora')).status === 200, 'zapis wymuszony (bez wersji) nadpisuje');
 	}
+	// Prawda/Fałsz bez wybranej odpowiedzi (#125): szkic się zapisuje, ale gry nie da się uruchomić.
+	{
+		const tfBody = (correct) => JSON.stringify({ ...JSON.parse(quizBody('Quiz autora')), questions: [{ type: 'truefalse', prompt: 'Renifery latają?', promptTranslation: null, imageMediaId: null, timeLimit: 20, pointsMultiplier: 1, data: { type: 'truefalse', correct } }] });
+		ok((await author.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: tfBody(null), headers: json })).status === 200, 'P/F bez wybranej odpowiedzi → zapis szkicu');
+		const tdb = new Database(path.join(srv.dataDir, 'quiz.db'), { readonly: true });
+		const tfData = JSON.parse(tdb.prepare('SELECT data FROM questions WHERE quiz_id = ?').get(sq).data);
+		tdb.close();
+		ok(tfData.correct === null, 'P/F: brak odpowiedzi zapisany jako null (nie domyślna Prawda)');
+		const noTf = await author.req(`/panel/quizzes/${sq}/host?/start`, { method: 'POST', form: {} });
+		ok(noTf.status === 400 && /pytanie 1: zaznacz poprawną odpowiedź/.test(noTf.text), `P/F bez odpowiedzi blokuje start gry (${noTf.status} ${noTf.text.slice(0, 160)})`);
+		ok((await author.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: tfBody('true'), headers: json })).status === 400, 'P/F: odpowiedź jako tekst odrzucona');
+		ok((await author.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: tfBody(false), headers: json })).status === 200, 'P/F z odpowiedzią „Fałsz” zapisane');
+		ok((await author.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: quizBody('Quiz autora'), headers: json })).status === 200, 'przywrócenie quizu autora');
+	}
 	// Lista quizów: liczba pytań i okładka liczone dla bieżącej strony (review Codexa) – nadal poprawne.
 	{
 		const made = [];

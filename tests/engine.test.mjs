@@ -199,6 +199,23 @@ ok(r.error === 'no-session', 'pełny ranking: tylko dla gracza tej gry');
 	ok(rr.error === 'not-ended', 'pełny ranking przed końcem gry: odmowa');
 }
 
+// Ankieta i slajd z mnożnikiem ×2/×0 (np. po zmianie typu w edytorze) – plakietka nie może obiecywać punktów (review Codexa, #129).
+{
+	const { pin: pollPin } = registry().create({ ...quiz, quizId: 'pollmult', questions: [
+		{ id: 'p', type: 'poll', prompt: 'Ulubiona kolęda?', timeLimit: 5, multiplier: 2, data: { answers: ['A', 'B'] } },
+		{ id: 's', type: 'slide', prompt: 'Przerwa', timeLimit: 5, multiplier: 0, data: { text: '' } },
+		{ id: 'c', type: 'choice', prompt: '2+2?', timeLimit: 5, multiplier: 2, data: { answers: ['3', '4'], correct: [1] } }
+	] }, 'user1');
+	const g = registry().get(pollPin);
+	const seen = [];
+	for (const id of ['p', 's', 'c']) {
+		g.index = g.quiz.questions.findIndex((q) => q.id === id); // kolejność bez zmian (shuffleQuestions wyłączone)
+		seen.push(g.publicQuestion(true)?.multiplier);
+	}
+	ok(seen[0] === 1 && seen[1] === 1 && seen[2] === 2, `ankieta/slajd: plakietka jak ×1, zwykłe pytanie ×2 (${JSON.stringify(seen)})`);
+	registry().remove(g.pin);
+}
+
 // Odliczanie z ustawień quizu: 0 = od razu pytanie, 3 s = intro z czasem końca odliczania
 for (const cd of [0, 3]) {
 	const g = registry().create({ ...quiz, quizId: `cd${cd}`, settings: { ...quiz.settings, countdown: cd } }, 'user1');
@@ -316,6 +333,52 @@ for (const cd of [0, 3]) {
 	h.close();
 	a.close();
 	b.close();
+}
+
+// Wyjaśnienie odpowiedzi (zgłoszenie #126): przed reveal nie trafia ani do telefonu, ani do prowadzącego;
+// w reveal jest w rozwiązaniu (z tłumaczeniem); pytanie bez wyjaśnienia – bez pola, jak dawniej.
+{
+	const qz = {
+		...quiz, quizId: 'expl', settings: { ...quiz.settings, countdown: 0 },
+		questions: [
+			{ id: 'x1', type: 'truefalse', prompt: 'Pingwiny żyją na biegunie północnym', timeLimit: 20, multiplier: 1, data: { correct: false, explanation: 'Fałsz, bo pingwiny żyją na półkuli południowej.', explanationTranslation: 'False, penguins live in the south.' } },
+			{ id: 'x2', type: 'choice', prompt: '2+3?', timeLimit: 20, multiplier: 1, data: { answers: ['4', '5'], correct: [1] } }
+		]
+	};
+	const g = registry().create(qz, 'user1');
+	const h = connect(URL, { auth: { role: 'host', pin: g.pin, token: g.hostToken }, transports: ['websocket'] });
+	const seenH = [];
+	h.on('state', (x) => seenH.push(x));
+	await nextState(h);
+	const a = mk();
+	await emit(a, 'join', { pin: g.pin, nick: 'Fikcyjna Ala', deviceId: 'expl1' });
+	const seenA = [];
+	a.on('state', (x) => seenA.push(x));
+	const qa = nextState(a, (x) => x.state === 'question' && x.question.index === 0);
+	await emit(h, 'host:next', {});
+	await qa;
+	await sleep(100); // bez odpowiedzi – jedyny gracz po odpowiedzi zamknąłby pytanie od razu
+	const leaked = (x) => JSON.stringify(x).includes('pingwiny żyją na półkuli') || JSON.stringify(x).includes('explanation');
+	ok(seenA.length > 0 && seenA.every((x) => x.state === 'reveal' || !leaked(x)), 'przed reveal telefon nie dostaje wyjaśnienia (#126)');
+	ok(seenH.every((x) => x.state === 'reveal' || !leaked(x)), 'przed reveal prowadzący nie dostaje wyjaśnienia (#126)');
+	const ra = nextState(a, (x) => x.state === 'reveal');
+	const rh = nextState(h, (x) => x.state === 'reveal');
+	await emit(h, 'host:skip', {});
+	const [va, vh] = await Promise.all([ra, rh]);
+	ok(va.solution?.explanation === 'Fałsz, bo pingwiny żyją na półkuli południowej.' && va.solution.explanationTranslation === 'False, penguins live in the south.', 'reveal: telefon dostaje wyjaśnienie z tłumaczeniem');
+	ok(vh.solution?.explanation === 'Fałsz, bo pingwiny żyją na półkuli południowej.', 'reveal: prowadzący dostaje wyjaśnienie');
+	const lb = nextState(a, (x) => x.state === 'leaderboard');
+	await emit(h, 'host:next', {}); // „Dalej” → ranking
+	ok(!leaked(await lb), 'ranking bez wyjaśnienia');
+	const q2 = nextState(a, (x) => x.state === 'question' && x.question.index === 1);
+	const r2 = nextState(a, (x) => x.state === 'reveal' && x.question.index === 1);
+	await emit(h, 'host:next', {});
+	await q2;
+	await emit(h, 'host:skip', {});
+	const v2 = await r2;
+	ok(v2.solution && !('explanation' in v2.solution) && !('explanationTranslation' in v2.solution), 'pytanie bez wyjaśnienia: rozwiązanie bez nowych pól');
+	h.close();
+	a.close();
 }
 
 // Ankieta, suwak i slajd
@@ -600,10 +663,61 @@ for (const cd of [0, 3]) {
 	await sleep(70);
 	r = await emit(h, 'host:settings', { settings: { streakBonus: true } });
 	ok(r.error === 'invalid-state' && game.quiz.settings.streakBonus === false, 'po starcie gry host:settings odrzucone');
+	// Formularz sprzed zmiany trybu wysłany już po starcie (dołączanie w trakcie gry): też „team-changed”, nie cichy pojedynczy gracz.
+	const late = mk();
+	await emit(late, 'check', { pin: g.pin });
+	r = await emit(late, 'join', { pin: g.pin, nick: 'Sowy', deviceId: 'ls2', teamMode: false });
+	ok(r.error === 'team-changed' && r.teamMode === true, 'dołączanie po starcie z formularzem sprzed zmiany trybu: „team-changed”');
+	late.close();
 	h.close();
 	intruder.close();
 	phone.close();
 	registry().remove(g.pin);
+}
+
+// Stopniowe odsłanianie obrazka (#128): kolejność pól tylko dla prowadzącego, telefon bez obrazka i bez kolejności.
+{
+	const img = '/media/med_fikcyjny0001';
+	const revealQuiz = {
+		...quiz,
+		quizId: 'reveal',
+		questions: [
+			{ id: 'r1', type: 'choice', prompt: 'Co to za zwierzę?', imageUrl: img, timeLimit: 10, multiplier: 1, data: { answers: ['Kot', 'Pies'], correct: [0], imageReveal: true } },
+			{ id: 'r2', type: 'slider', prompt: 'Ile kropek?', imageUrl: img, timeLimit: 30, multiplier: 1, data: { min: 0, max: 10, step: 1, correct: 5, margin: 'none', imageReveal: true } },
+			{ id: 'r3', type: 'poll', prompt: 'Ankieta', imageUrl: img, timeLimit: 10, multiplier: 1, data: { answers: ['Tak', 'Nie'], imageReveal: true } },
+			{ id: 'r4', type: 'choice', prompt: 'Bez opcji', imageUrl: img, timeLimit: 10, multiplier: 1, data: { answers: ['A', 'B'], correct: [0] } },
+			{ id: 'r5', type: 'text', prompt: 'Bez obrazka', imageUrl: null, timeLimit: 10, multiplier: 1, data: { accepted: ['x'], typoTolerance: 0, imageReveal: true } }
+		]
+	};
+	// Osobny prowadzący – limit gier na osobę nie zamyka gier z wcześniejszych testów.
+	const g = registry().get(registry().create(revealQuiz, 'user-reveal').pin);
+	g.state = 'question';
+	g.index = 0;
+	const h = g.publicQuestion(true);
+	const p = g.publicQuestion(false);
+	const n = h.imageReveal?.cols * h.imageReveal?.rows;
+	ok(!!h.imageReveal && h.imageReveal.order.length === n && [...h.imageReveal.order].sort((a, b) => a - b).every((v, i) => v === i), 'odsłanianie: prowadzący dostaje pełną permutację pól');
+	ok(h.imageReveal.durationMs === 8500, `odsłanianie 10 s → 8,5 s (${h.imageReveal.durationMs})`);
+	const inOrder = h.imageReveal.order.every((v, i) => v === i);
+	let differs = false;
+	for (let i = 0; i < 20 && !differs; i++) {
+		const other = registry().get(registry().create({ ...revealQuiz, quizId: `reveal-r${i}` }, 'user-reveal').pin);
+		other.index = 0;
+		differs = other.publicQuestion(true).imageReveal.order.join() !== h.imageReveal.order.join();
+		other.state = 'ended';
+	}
+	ok(!inOrder && differs, 'odsłanianie: kolejność losowa (nie rzędami) i inna w każdej grze');
+	ok(g.publicQuestion(true).imageReveal.order.join() === h.imageReveal.order.join(), 'odsłanianie: ta sama kolejność po odświeżeniu ekranu prowadzącego');
+	ok(p.lookAtImage === true && !('imageReveal' in p) && !('imageUrl' in p) && !JSON.stringify(p).includes(img), 'odsłanianie: telefon dostaje tylko „patrz na ekran”, bez obrazka i kolejności');
+	g.index = 1;
+	ok(g.publicQuestion(true).imageReveal?.durationMs === 27000, 'odsłanianie 30 s → 27 s');
+	g.index = 2;
+	ok(!g.publicQuestion(true).imageReveal && !g.publicQuestion(false).lookAtImage, 'odsłanianie: ankieta bez odsłaniania');
+	g.index = 3;
+	ok(!g.publicQuestion(true).imageReveal && !g.publicQuestion(false).lookAtImage, 'pytanie bez opcji działa jak dotąd');
+	g.index = 4;
+	ok(!g.publicQuestion(true).imageReveal && !g.publicQuestion(false).lookAtImage, 'odsłanianie: bez obrazka nie ma czego odsłaniać');
+	g.state = 'ended';
 }
 
 // PIN brute force: wspólny budżet nietrafień dla check, suggest i join (review Codexa).

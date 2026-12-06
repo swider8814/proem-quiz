@@ -26,6 +26,16 @@ const SLIDER_MARGIN = { none: 0, low: 0.05, medium: 0.1, high: 0.2 };
 const sliderMargin = (d) => (d.max - d.min) * (SLIDER_MARGIN[d.margin] ?? 0);
 const GRACE_MS = 600; // opóźnienie sieci przy odpowiedzi tuż przed końcem
 const MAX_PLAYERS = 300;
+/** Stopniowe odsłanianie obrazka (tylko ekran prowadzącego): typy z odpowiedzią i stała siatka pól. */
+const IMAGE_REVEAL_TYPES = new Set(['choice', 'truefalse', 'text', 'slider']);
+const REVEAL_COLS = 8;
+const REVEAL_ROWS = 6;
+/** Czas odsłaniania: czas pytania minus zapas (10%, nie mniej niż 1,5 s) – na końcu obrazek widać w całości. */
+export const imageRevealMs = (timeLimitS) => {
+	const ms = timeLimitS * 1000;
+	return Math.max(0, ms - Math.max(1500, Math.round(ms * 0.1)));
+};
+const hasImageReveal = (q) => !!q?.imageUrl && q.data?.imageReveal === true && IMAGE_REVEAL_TYPES.has(q.type);
 const MAX_GAMES_PER_USER = 3;
 const isBool = (v) => typeof v === 'boolean';
 /** Ustawienia, które prowadzący może zmienić w poczekalni: klucz → sprawdzenie wartości. */
@@ -135,11 +145,15 @@ export class Game {
 	/** Kolejność elementów w pytaniach "order" – losowe id per gra, żeby id nie zdradzały kolejności. */
 	buildOrderMaps() {
 		this.orderMaps = new Map();
+		// Kolejność znikania pól zasłaniających obrazek – losowana per pytanie w każdej grze (stała po odświeżeniu ekranu).
+		// Przebudowywana razem z orderMaps, gdy ustawienia z poczekalni zmienią kolejność pytań (#133).
+		this.revealOrders = new Map();
 		this.quiz.questions.forEach((q, i) => {
 			if (q.type === 'order') {
 				const items = q.data.items.map((label) => ({ id: shortId(), label }));
 				this.orderMaps.set(i, { correct: items.map((it) => it.id), shuffled: shuffle(items) });
 			}
+			if (hasImageReveal(q)) this.revealOrders.set(i, shuffle([...Array(REVEAL_COLS * REVEAL_ROWS).keys()]));
 		});
 	}
 
@@ -585,7 +599,8 @@ export class Game {
 			total: this.quiz.questions.length,
 			type: q.type,
 			timeLimit: q.timeLimit,
-			multiplier: q.multiplier,
+			// Ankieta i slajd nigdy nie dają punktów – plakietka ×2/×0 byłaby myląca (review Codexa), więc jak ×1.
+			multiplier: q.type === 'poll' || q.type === 'slide' ? 1 : q.multiplier,
 			prompt: q.prompt,
 			promptTranslation: q.promptTranslation ?? null
 		};
@@ -610,8 +625,12 @@ export class Game {
 		}
 		if (q.type === 'slider') base.slider = { min: d.min, max: d.max, step: d.step, unit: d.unit ?? '' };
 		if (q.type === 'slide') base.text = d.text ?? '';
+		const revealOrder = this.revealOrders.get(this.index);
+		// Telefon dostaje tylko informację „patrz na ekran” – obrazek widzi wyłącznie prowadzący.
+		if (revealOrder && !forHost) base.lookAtImage = true;
 		if (forHost) {
 			base.imageUrl = q.imageUrl ?? null;
+			if (revealOrder) base.imageReveal = { cols: REVEAL_COLS, rows: REVEAL_ROWS, order: revealOrder, durationMs: imageRevealMs(q.timeLimit) };
 			if (q.type === 'audio') {
 				base.audio = { url: d.clipUrl, loop: !!d.loop, revealUrl: d.revealUrl ?? null };
 			}
@@ -623,6 +642,16 @@ export class Game {
 	solution() {
 		const q = this.question;
 		const d = q.data;
+		const s = this.baseSolution(q, d);
+		// Wyjaśnienie poprawnej odpowiedzi (#126) – tylko razem z rozwiązaniem, czyli w fazie reveal.
+		if (s && q.type !== 'poll' && typeof d.explanation === 'string' && d.explanation) {
+			s.explanation = d.explanation;
+			s.explanationTranslation = typeof d.explanationTranslation === 'string' && d.explanationTranslation ? d.explanationTranslation : null;
+		}
+		return s;
+	}
+
+	baseSolution(q, d) {
 		switch (q.type) {
 			case 'choice':
 			case 'audio': return { correct: d.correct };

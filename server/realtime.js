@@ -303,7 +303,8 @@ function playerConnection(socket, games) {
 		if (nick === null) return reply(ack, { error: 'invalid' });
 		// Prowadzący zmienił tryb drużynowy w poczekalni, gdy telefon miał już otwarty formularz –
 		// telefon dostaje aktualny tryb i pokazuje właściwy formularz (pole niewymagane: starsze klienty go nie wysyłają).
-		if (typeof arg.teamMode === 'boolean' && arg.teamMode !== !!game.quiz.settings.teamMode && game.state === 'lobby') {
+		// Także po starcie (dołączanie w trakcie gry), inaczej drużyna weszłaby po cichu jako pojedynczy gracz (review Codexa).
+		if (typeof arg.teamMode === 'boolean' && arg.teamMode !== !!game.quiz.settings.teamMode && game.state !== 'ended') {
 			return reply(ack, { error: 'team-changed', teamMode: !!game.quiz.settings.teamMode });
 		}
 		// Członkowie drużyny: tylko tablica krótkich napisów (resztę odrzucamy po cichu).
