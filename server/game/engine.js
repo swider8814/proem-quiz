@@ -572,6 +572,16 @@ export class Game {
 	solution() {
 		const q = this.question;
 		const d = q.data;
+		const s = this.baseSolution(q, d);
+		// Wyjaśnienie poprawnej odpowiedzi (#126) – tylko razem z rozwiązaniem, czyli w fazie reveal.
+		if (s && q.type !== 'poll' && typeof d.explanation === 'string' && d.explanation) {
+			s.explanation = d.explanation;
+			s.explanationTranslation = typeof d.explanationTranslation === 'string' && d.explanationTranslation ? d.explanationTranslation : null;
+		}
+		return s;
+	}
+
+	baseSolution(q, d) {
 		switch (q.type) {
 			case 'choice':
 			case 'audio': return { correct: d.correct };
