@@ -221,6 +221,8 @@ function hostConnection(socket, games) {
 		const id = playerIdOf(a);
 		return id && g.renameRandom(id) ? null : 'not-found';
 	});
+	// Ustawienia tej gry – tylko w poczekalni (sprawdza i waliduje Game.updateSettings).
+	command('host:settings', (g, a) => g.updateSettings(a.settings));
 	command('host:close', (g) => {
 		games.remove(g.pin);
 		return null;
@@ -299,6 +301,12 @@ function playerConnection(socket, games) {
 		const game = found.game;
 		const nick = arg.nick === undefined ? '' : str(arg.nick, 100);
 		if (nick === null) return reply(ack, { error: 'invalid' });
+		// Prowadzący zmienił tryb drużynowy w poczekalni, gdy telefon miał już otwarty formularz –
+		// telefon dostaje aktualny tryb i pokazuje właściwy formularz (pole niewymagane: starsze klienty go nie wysyłają).
+		// Także po starcie (dołączanie w trakcie gry), inaczej drużyna weszłaby po cichu jako pojedynczy gracz (review Codexa).
+		if (typeof arg.teamMode === 'boolean' && arg.teamMode !== !!game.quiz.settings.teamMode && game.state !== 'ended') {
+			return reply(ack, { error: 'team-changed', teamMode: !!game.quiz.settings.teamMode });
+		}
 		// Członkowie drużyny: tylko tablica krótkich napisów (resztę odrzucamy po cichu).
 		const members = Array.isArray(arg.members) ? arg.members.slice(0, 20).map((m) => str(m, 40)).filter((m) => m !== null) : [];
 		const res = game.addPlayer({

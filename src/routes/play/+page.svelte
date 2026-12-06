@@ -275,18 +275,20 @@
 		error = '';
 		busy = true;
 		const useOwn = ownNick && info?.nicknameMode !== 'random-only';
-		const r = await ask<{ ok?: boolean; error?: string; token?: string; pin?: string }>(socket!, 'join', {
+		const r = await ask<{ ok?: boolean; error?: string; token?: string; pin?: string; teamMode?: boolean }>(socket!, 'join', {
 			pin,
 			nick: useOwn ? nick : suggestion,
 			// Podpowiedź z serwera traktujemy jak własny nick (żeby gracz dostał dokładnie to, co widzi).
 			random: false,
 			deviceId: deviceId(),
 			avatar: info?.avatars === false ? undefined : avatar,
-			members: team ? members.map((m) => m.trim()).filter(Boolean) : undefined
+			members: team ? members.map((m) => m.trim()).filter(Boolean) : undefined,
+			teamMode: team // serwer odpowie „team-changed”, jeśli prowadzący zmienił tryb w poczekalni
 		});
 		busy = false;
 		if (!r.ok || !r.token || !r.pin) {
 			error = errText(locale, r.error ?? 'default');
+			if (r.error === 'team-changed' && info && typeof r.teamMode === 'boolean') info = { ...info, teamMode: r.teamMode };
 			if (r.error === 'nick-taken' && !useOwn) reroll();
 			return;
 		}
