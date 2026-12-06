@@ -4,11 +4,13 @@
 	import HelpTip from '#lib/help/HelpTip.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import AudioClipEditor from '#lib/editor/AudioClipEditor.svelte';
+	import Shape from '#lib/game/Shape.svelte';
 	import { BUILTIN_MUSIC, Music, playPodium, type MusicKind, type PodiumSound } from '#lib/game/sounds.js';
 	import {
-		ANSWER_COLORS, EXPLANATION_MAX, QTYPES, changeType, hasExplanation, newKey, newQuestion, problems, toPayload, uploadFile,
+		ANSWER_COLORS, EXPLANATION_MAX, QTYPES, canImageReveal, changeType, hasExplanation, newKey, newQuestion, problems, toPayload, uploadFile,
 		type EditorQuestion, type Problem, type QType
 	} from '#lib/editor/model.js';
+	import ImageReveal from '#lib/game/ImageReveal.svelte';
 	import { panelDict } from '#lib/i18n/panel.js';
 	import { ask, choose } from '#lib/dialog.svelte.js';
 	import HistoryDialog, { type Revision } from '#lib/editor/HistoryDialog.svelte';
@@ -46,6 +48,23 @@
 	);
 	let media = $state<Record<string, { id: string; name: string; durationMs: number | null; kind: string }>>(structuredClone(data.media));
 	let selected = $state(0);
+
+	// Podgląd stopniowego odsłaniania obrazka (krótka animacja; w grze kolejność losuje serwer).
+	const PREVIEW_COLS = 8;
+	const PREVIEW_ROWS = 6;
+	const PREVIEW_MS = 3000;
+	let revealPreview = $state<{ key: string; start: number; order: number[] } | null>(null);
+	let revealPreviewTimer: ReturnType<typeof setTimeout> | undefined;
+	function previewReveal(key: string) {
+		const order = [...Array(PREVIEW_COLS * PREVIEW_ROWS).keys()];
+		for (let i = order.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[order[i], order[j]] = [order[j], order[i]];
+		}
+		clearTimeout(revealPreviewTimer);
+		revealPreview = { key, start: Date.now(), order };
+		revealPreviewTimer = setTimeout(() => (revealPreview = null), PREVIEW_MS + 1200);
+	}
 	let saving = $state(false);
 	let saveError = $state('');
 	let savedSnapshot = $state(JSON.stringify({ quiz: normQuiz(data.quiz), questions: data.questions.map(toPayload as never) }));
@@ -891,6 +910,7 @@
 					<button type="button" class="item" class:active={i === selected} class:todo={problems(q).length > 0} aria-current={i === selected ? 'true' : undefined} onclick={() => { selected = i; listOpen = false; }}>
 						<span class="n">{i + 1}</span>
 						<span class="t">{q.prompt || E.noPrompt}</span>
+						{#if q.type === 'poll' || q.type === 'slide'}{:else if q.pointsMultiplier === 2}<span class="mult x2" title="{E.points}: {E.pointsDouble}">×2</span>{:else if q.pointsMultiplier === 0}<span class="mult x0" title={E.noPoints}>×0</span>{/if}
 						<span class="type">{E.typesShort[q.type]}</span>
 						{#if problems(q).length}<span class="warn" title={problemText(q)} aria-label={E.toFill}>!</span>{/if}
 					</button>
@@ -1038,11 +1058,21 @@
 					{#if answerImageError}<p class="error">{answerImageError}</p>{/if}
 				{:else if current.data.type === 'truefalse'}
 					{@const d = current.data}
+					<!-- Dwa duże kafelki jak w grze (Prawda = a1, Fałsz = a0). Pod spodem prawdziwe radio buttony
+					     (strzałki, czytnik ekranu) rozciągnięte na cały kafelek – klikalny jest cały kafelek. -->
 					<div class="tf" role="radiogroup" aria-label={E.correctAnswer}>
-						<label class="check"><input type="radio" checked={d.correct} onchange={() => (d.correct = true)} /> {E.trueCorrect}</label>
-						<label class="check"><input type="radio" checked={!d.correct} onchange={() => (d.correct = false)} /> {E.falseCorrect}</label>
+						{#each [true, false] as v (v)}
+							{@const sel = d.correct === v}
+							<label class="tf-tile" class:correct={sel} class:dim={d.correct !== null && !sel} style:background={ANSWER_COLORS[v ? 1 : 0]}>
+								<input type="radio" class="tf-radio" name="tf-{current.key}" checked={sel} onchange={() => (d.correct = v)} />
+								<span class="tf-face" aria-hidden="true">
+									{#if d.thumbs}<Icon name={v ? 'thumbUp' : 'thumbDown'} size="2.6rem" />{:else}<Shape i={v ? 1 : 0} size={36} color="currentColor" />{/if}
+								</span>
+								<span class="tf-label">{v ? E.tfTrue : E.tfFalse}</span>
+								{#if sel}<span class="tf-badge"><Icon name="check" weight={3} size="1.05em" />{E.correctBadge}</span>{/if}
+							</label>
+						{/each}
 					</div>
-					<label class="check thumbs"><input type="checkbox" checked={!!d.thumbs} onchange={(e) => (d.thumbs = (e.currentTarget as HTMLInputElement).checked || undefined)} /> <Icon name="thumbUp" /> <Icon name="thumbDown" /> {E.thumbs}</label>
 				{:else if current.data.type === 'text'}
 					{@const d = current.data}
 					<p class="muted">{E.acceptedIntro}</p>
@@ -1128,13 +1158,31 @@
 						</div>
 					</div>
 				{/if}
+				{#if current.data.type === 'truefalse'}
+					{@const d = current.data}
+					<label class="check thumbs"><input type="checkbox" checked={!!d.thumbs} onchange={(e) => (d.thumbs = (e.currentTarget as HTMLInputElement).checked || undefined)} /> <span class="thumbs-ic" aria-hidden="true"><Icon name="thumbUp" /><Icon name="thumbDown" /></span> <span>{E.thumbs}</span></label>
+				{/if}
 				<label>{E.translation}<HelpTip id="translation" />
 					<input type="text" value={current.promptTranslation ?? ''} oninput={(e) => (current.promptTranslation = (e.currentTarget as HTMLInputElement).value || null)} maxlength="200" placeholder={E.translationPlaceholder} />
 				</label>
 				<div class="image">
 					{#if current.imageMediaId}
-						<img src="/media/{current.imageMediaId}" alt={E.imageAlt} />
+						{#if revealPreview?.key === current.key}
+							<ImageReveal src="/media/{current.imageMediaId}" cols={PREVIEW_COLS} rows={PREVIEW_ROWS} order={revealPreview.order} start={revealPreview.start} duration={PREVIEW_MS} maxHeight="120px" />
+						{:else}
+							<img src="/media/{current.imageMediaId}" alt={E.imageAlt} />
+						{/if}
 						<button type="button" class="link" onclick={() => (current.imageMediaId = null)}>{E.removeImage}</button>
+						{#if canImageReveal(current.data)}
+							{@const d = current.data}
+							<div class="reveal-opt">
+								<label class="check"><input type="checkbox" checked={!!d.imageReveal} onchange={(e) => (d.imageReveal = (e.currentTarget as HTMLInputElement).checked || undefined)} /> {E.imageReveal}</label>
+								{#if d.imageReveal}
+									<button type="button" class="secondary" onclick={() => previewReveal(current.key)}><Icon name="play" weight={2} />{E.imageRevealPreview}</button>
+									<p class="muted">{E.imageRevealHint}</p>
+								{/if}
+							</div>
+						{/if}
 					{:else}
 						<label class="btn secondary file">{E.addImage}
 							<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={pickImage} />
@@ -1251,6 +1299,9 @@
 	.n { width: 1.4rem; flex: none; font-weight: 700; }
 	.t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 	.type { flex: none; font-size: 0.68rem; font-weight: 700; color: #4b5064; background: #fff; border: 1px solid var(--line-strong); padding: 0.1rem 0.35rem; border-radius: 0.3rem; }
+	.mult { flex: none; font-size: 0.68rem; font-weight: 800; color: #1b1f3b; padding: 0.1rem 0.35rem; border-radius: 0.3rem; border: 1px solid #1b1f3b; }
+	.mult.x2 { background: var(--gold); }
+	.mult.x0 { background: #eef0f5; border-color: var(--line-strong); color: #4b5064; }
 	.warn { flex: none; background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-line); box-sizing: border-box; border-radius: 50%; width: 1.3rem; height: 1.3rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; }
 	.add { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--line-strong); }
 	/* Po regule .add (ta sama waga selektora) – inaczej blok z telefonu pokazywał się na komputerze jako czwarta kolumna. */
@@ -1289,7 +1340,24 @@
 	.ans-img :global(button.link:hover:not(:disabled)), .file-link:hover { background: var(--soft); }
 	.file-link:focus-within { box-shadow: 0 0 0 2px #0b0d1a; }
 	.file-link input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-	.tf { display: flex; flex-wrap: wrap; gap: 0 2rem; }
+	/* Prawda/Fałsz: dwa kafelki jak w grze. Ciemny tekst (biały na różowym ma za mały kontrast). */
+	.tf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; margin-top: 0.5rem; }
+	.tf-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; min-height: 8rem; box-sizing: border-box; margin: 0; padding: 0.9rem; border: 3px solid var(--accent); border-radius: 0.9rem; color: #0b0d1a; text-align: center; cursor: pointer; transition: opacity 0.15s, filter 0.15s; }
+	.tf-tile.correct { box-shadow: 5px 5px 0 var(--accent); }
+	.tf-tile.dim { opacity: 0.6; filter: saturate(0.5); }
+	.tf-tile:has(.tf-radio:focus-visible) { outline: 3px solid #0b0d1a; outline-offset: 3px; }
+	.tf-radio { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+	.tf-tile:has(.tf-radio:disabled), .tf-radio:disabled { cursor: default; }
+	.tf-face { display: flex; }
+	.tf-label { font-family: var(--display); font-size: 1.4rem; font-weight: 700; }
+	.tf-badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.65rem; border-radius: 999px; background: #fff; color: #0b0d1a; font-size: 0.85rem; font-weight: 700; }
+	@media (max-width: 380px) {
+		.tf { grid-template-columns: minmax(0, 1fr); }
+		.tf-tile { min-height: 5.5rem; }
+	}
+	.props label.thumbs { display: flex; align-items: center; gap: 0.5rem; font-size: 0.87rem; font-weight: 600; }
+	.props label.thumbs > input { margin-top: 0; flex: none; }
+	.thumbs-ic { display: inline-flex; gap: 0.15rem; flex: none; }
 	.row { display: flex; gap: 0.5rem; align-items: center; }
 	.explanation { margin-top: 1rem; }
 	.explanation textarea { resize: vertical; }
@@ -1328,6 +1396,8 @@
 	.seg button[aria-pressed='true'] { border: 2px solid var(--accent); background: var(--soft); font-weight: 700; }
 	.image { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 	.image img { max-height: 120px; max-width: 100%; border-radius: 0.5rem; border: 1px solid var(--line); }
+	.reveal-opt { flex-basis: 100%; display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; }
+	.reveal-opt p { flex-basis: 100%; margin: 0; }
 	/* display: flex – inaczej reguła „.props label { display: block }” zdejmuje wyśrodkowanie tekstu w przycisku. */
 	.props label.file { display: flex; position: relative; overflow: hidden; flex: 1; font-size: 0.93rem; border-style: dashed; border-color: #9ea3b5; }
 	.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

@@ -109,7 +109,7 @@
 	<section class="previews" aria-label={T.preview}>
 		<div class="game pv host" data-style={t.style} style={themeVars(preview)}>
 			<div class="pv-top">
-				{#if logoFor(preview)}<img src={logoFor(preview)} alt="" />{:else}<b>{t.name.split(' – ')[0]}</b>{/if}
+				{#if logoFor(preview)}<img src={logoFor(preview)} alt="" />{:else}<span></span>{/if}
 				<span class="g-chip">PIN 482 913</span>
 			</div>
 			<div class="g-box pv-q">{T.pvQuestion}</div>

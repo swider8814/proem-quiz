@@ -200,13 +200,14 @@ export const media = sqliteTable('media', {
 
 export type QuestionType = 'choice' | 'truefalse' | 'audio' | 'text' | 'order' | 'poll' | 'slider' | 'slide';
 // Pytanie "z obrazkiem" to dowolny typ z ustawionym imageMediaId.
+// imageReveal: obrazek odsłaniany stopniowo na ekranie prowadzącego (choice, truefalse, text, slider).
 
 /** Wyjaśnienie poprawnej odpowiedzi (#126) – pokazywane dopiero w fazie reveal. Ankieta i slajd go nie mają. */
 export type QuestionExplanation = { explanation?: string | null; explanationTranslation?: string | null };
 
 export type QuestionData = (
-	| { type: 'choice'; answers: string[]; correct: number[]; images?: (string | null)[]; alts?: (string | null)[] } // images: obrazek odpowiedzi (podpis może być pusty); alts: opis obrazka dla czytnika ekranu
-	| { type: 'truefalse'; correct: boolean; thumbs?: boolean } // thumbs: kciuk w górę/w dół zamiast słów
+	| { type: 'choice'; answers: string[]; correct: number[]; images?: (string | null)[]; alts?: (string | null)[]; imageReveal?: boolean } // images: obrazek odpowiedzi (podpis może być pusty); alts: opis obrazka dla czytnika ekranu
+	| { type: 'truefalse'; correct: boolean | null; thumbs?: boolean; imageReveal?: boolean } // correct: null = szkic bez wybranej odpowiedzi; thumbs: kciuk w górę/w dół zamiast słów
 	| {
 			type: 'audio';
 			answers: string[];
@@ -218,10 +219,10 @@ export type QuestionData = (
 			loop: boolean;
 			revealEndMs?: number; // dłuższy fragment po odpowiedzi
 	  }
-	| { type: 'text'; accepted: string[]; typoTolerance: 0 | 1 | 2 }
+	| { type: 'text'; accepted: string[]; typoTolerance: 0 | 1 | 2; imageReveal?: boolean }
 	| { type: 'order'; items: string[]; partialCredit: boolean }
 	| { type: 'poll'; answers: string[]; images?: (string | null)[]; alts?: (string | null)[] } // ankieta: bez poprawnej odpowiedzi i punktów
-	| { type: 'slider'; min: number; max: number; step: number; correct: number; margin: 'none' | 'low' | 'medium' | 'high'; unit?: string; unitPosition?: 'after-space' | 'after' | 'before-space' | 'before' }
+	| { type: 'slider'; min: number; max: number; step: number; correct: number; margin: 'none' | 'low' | 'medium' | 'high'; unit?: string; unitPosition?: 'after-space' | 'after' | 'before-space' | 'before'; imageReveal?: boolean }
 	| { type: 'slide'; text: string } // slajd: tytuł (prompt) + tekst + obrazek, bez odpowiedzi
 ) & QuestionExplanation;
 
