@@ -81,7 +81,7 @@ fi
 
 [[ -f "$KEY" && -s "$KH" ]] || { echo "Najpierw uruchom: bash $0 init"; exit 1; }
 
-SSH="ssh -i $KEY -p $SERVER_PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KH -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=30"
+SSH="ssh -i $KEY -p $SERVER_PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KH -o HostKeyAlgorithms=ssh-ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=30"
 # Serwer udostępnia tylko odczyt katalogu danych quizu. Pobieramy wyłącznie katalog kopii: bazy i migawki
 # plików z tej samej chwili (twarde dowiązania – -H zachowuje je, więc pliki zajmują miejsce raz).
 RSYNC=(rsync -rtH --delete --timeout=600 --chmod=Du=rwx,Dgo=,Fu=rw,Fgo= -e "$SSH")
