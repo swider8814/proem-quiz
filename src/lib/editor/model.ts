@@ -48,9 +48,10 @@ export const newKey = () => `k${Date.now().toString(36)}${(counter++).toString(3
 
 export function blankData(type: QType): QData {
 	switch (type) {
-		case 'choice': return { type, answers: ['', '', '', ''], correct: [0] };
+		// Bez domyślnie zaznaczonej poprawnej – autor musi ją wybrać sam (#122), inaczej łatwo przeoczyć „A”.
+		case 'choice': return { type, answers: ['', '', '', ''], correct: [] };
 		case 'truefalse': return { type, correct: true };
-		case 'audio': return { type, answers: ['', '', '', ''], correct: [0], audioMediaId: '', startMs: 0, endMs: 10_000, loop: false, revealEndMs: null };
+		case 'audio': return { type, answers: ['', '', '', ''], correct: [], audioMediaId: '', startMs: 0, endMs: 10_000, loop: false, revealEndMs: null };
 		case 'text': return { type, accepted: [''], typoTolerance: 1 };
 		case 'order': return { type, items: ['', '', ''], partialCredit: false };
 		case 'poll': return { type, answers: ['', '', '', ''] };
@@ -90,7 +91,7 @@ export function changeType(q: EditorQuestion, type: QType): EditorQuestion {
 	return { ...q, type, data: d };
 }
 
-export type Problem = 'prompt' | 'answers' | 'emptyCorrect' | 'noCorrect' | 'audio' | 'accepted' | 'items' | 'slider';
+export type Problem = 'prompt' | 'answers' | 'noCorrect' | 'emptyCorrect' | 'audio' | 'accepted' | 'items' | 'slider';
 
 /** Szybka walidacja w przeglądarce (serwer i tak sprawdza wszystko). Zwraca klucze – tekst z i18n/panel.ts. */
 export function problems(q: EditorQuestion): Problem[] {
@@ -100,8 +101,8 @@ export function problems(q: EditorQuestion): Problem[] {
 	if (d.type === 'choice' || d.type === 'audio' || d.type === 'poll') {
 		const has = (i: number) => !!d.answers[i]?.trim() || ((d.type === 'choice' || d.type === 'poll') && !!d.images?.[i]);
 		if (d.answers.filter((_, i) => has(i)).length < 2) out.push('answers');
-		if (d.type !== 'poll' && d.answers.some((_, i) => !has(i) && d.correct.includes(i))) out.push('emptyCorrect');
 		if (d.type !== 'poll' && d.correct.length === 0) out.push('noCorrect');
+		if (d.type !== 'poll' && d.answers.some((_, i) => !has(i) && d.correct.includes(i))) out.push('emptyCorrect');
 	}
 	if (d.type === 'slider' && !(d.max > d.min && d.step > 0 && d.correct >= d.min && d.correct <= d.max)) out.push('slider');
 	if (d.type === 'audio' && !d.audioMediaId) out.push('audio');

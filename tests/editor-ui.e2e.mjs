@@ -55,6 +55,9 @@ try {
 	await answers.nth(0).fill('Cicha noc');
 	await answers.nth(1).fill('Wśród nocnej ciszy');
 	await answers.nth(2).fill('Lulajże, Jezuniu');
+	// #122: nowe pytanie audio nie ma domyślnie zaznaczonej poprawnej odpowiedzi
+	ok((await p.locator('.answer input[type="checkbox"]:checked').count()) === 0, 'nowe pytanie audio: żadna odpowiedź nie jest zaznaczona jako poprawna');
+	await p.locator('.answer').nth(0).locator('input[type="checkbox"]').check();
 	await snap(p, 'ed-01-audio');
 
 	// Pytanie ABCD z obrazkiem i dwiema poprawnymi
@@ -74,7 +77,12 @@ try {
 	await answers.nth(0).fill('Biały');
 	await answers.nth(1).fill('Czerwony');
 	await answers.nth(2).fill('Zielony');
+	// #122: bez zaznaczonej poprawnej – wykrzyknik na liście i komunikat pod pytaniem; po zaznaczeniu znika
+	ok((await p.locator('.answer input[type="checkbox"]:checked').count()) === 0, 'nowe pytanie ABCD: żadna odpowiedź nie jest zaznaczona jako poprawna');
+	ok((await p.isVisible('.list .item.active .warn')) && /Zaznacz poprawną odpowiedź/.test((await p.textContent('.editor .q-problems')) ?? ''), 'brak poprawnej: wykrzyknik na liście i komunikat pod pytaniem');
+	await p.locator('.answer').nth(0).locator('input[type="checkbox"]').check();
 	await p.locator('.answer').nth(1).locator('input[type="checkbox"]').check();
+	ok(!(await p.isVisible('.list .item.active .warn')) && !(await p.isVisible('.editor .q-problems')), 'po zaznaczeniu poprawnych wykrzyknik i komunikat znikają');
 	await p.setInputFiles('.image input[type="file"]', png);
 	await p.waitForSelector('.image img');
 	ok(true, 'obrazek dodany do pytania');
