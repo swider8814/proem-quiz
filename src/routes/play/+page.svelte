@@ -10,6 +10,7 @@
 	import OrderList from '#lib/game/OrderList.svelte';
 	import Avatar, { AVATAR_COUNT } from '#lib/game/Avatar.svelte';
 	import Snow from '#lib/game/Snow.svelte';
+	import PointsBadge from '#lib/game/PointsBadge.svelte';
 	import { pushState } from '$app/navigation';
 	import { fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
@@ -27,7 +28,7 @@
 	type Item = { id: string; label: string };
 	type Q = {
 		index: number; total: number; type: 'choice' | 'truefalse' | 'audio' | 'text' | 'order' | 'poll' | 'slider' | 'slide'; thumbs?: boolean; slider?: { min: number; max: number; step: number; unit: string }; answerImages?: (string | null)[]; answerAlts?: (string | null)[];
-		timeLimit: number; prompt: string; promptTranslation: string | null;
+		timeLimit: number; multiplier?: number; prompt: string; promptTranslation: string | null;
 		answers?: string[]; answerCount?: number; items?: Item[];
 		lookAtImage?: boolean; // obrazek odsłania się stopniowo na ekranie prowadzącego
 	};
@@ -463,6 +464,8 @@
 			{/if}
 			<h1 class="prompt">{q.prompt}</h1>
 			{#if q.promptTranslation}<p class="translation">{q.promptTranslation}</p>{/if}
+			<!-- Zaraz po treści pytania: czytnik ekranu odczyta plakietkę razem z pytaniem. -->
+			<PointsBadge multiplier={q.multiplier ?? 1} double={L.doublePointsShort} none={L.noPoints} />
 			{#if q.lookAtImage && !sent}<p class="look-image g-box" role="status"><Icon name="screen" size="1.4em" /> {L.lookAtImage}</p>{/if}
 
 			{#if gs.state === 'intro' && team && q.slider}

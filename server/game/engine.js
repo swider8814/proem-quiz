@@ -547,7 +547,8 @@ export class Game {
 			total: this.quiz.questions.length,
 			type: q.type,
 			timeLimit: q.timeLimit,
-			multiplier: q.multiplier,
+			// Ankieta i slajd nigdy nie dają punktów – plakietka ×2/×0 byłaby myląca (review Codexa), więc jak ×1.
+			multiplier: q.type === 'poll' || q.type === 'slide' ? 1 : q.multiplier,
 			prompt: q.prompt,
 			promptTranslation: q.promptTranslation ?? null
 		};

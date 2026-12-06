@@ -199,6 +199,23 @@ ok(r.error === 'no-session', 'pełny ranking: tylko dla gracza tej gry');
 	ok(rr.error === 'not-ended', 'pełny ranking przed końcem gry: odmowa');
 }
 
+// Ankieta i slajd z mnożnikiem ×2/×0 (np. po zmianie typu w edytorze) – plakietka nie może obiecywać punktów (review Codexa, #129).
+{
+	const { pin: pollPin } = registry().create({ ...quiz, quizId: 'pollmult', questions: [
+		{ id: 'p', type: 'poll', prompt: 'Ulubiona kolęda?', timeLimit: 5, multiplier: 2, data: { answers: ['A', 'B'] } },
+		{ id: 's', type: 'slide', prompt: 'Przerwa', timeLimit: 5, multiplier: 0, data: { text: '' } },
+		{ id: 'c', type: 'choice', prompt: '2+2?', timeLimit: 5, multiplier: 2, data: { answers: ['3', '4'], correct: [1] } }
+	] }, 'user1');
+	const g = registry().get(pollPin);
+	const seen = [];
+	for (const id of ['p', 's', 'c']) {
+		g.index = g.quiz.questions.findIndex((q) => q.id === id); // kolejność bez zmian (shuffleQuestions wyłączone)
+		seen.push(g.publicQuestion(true)?.multiplier);
+	}
+	ok(seen[0] === 1 && seen[1] === 1 && seen[2] === 2, `ankieta/slajd: plakietka jak ×1, zwykłe pytanie ×2 (${JSON.stringify(seen)})`);
+	registry().remove(g.pin);
+}
+
 // Odliczanie z ustawień quizu: 0 = od razu pytanie, 3 s = intro z czasem końca odliczania
 for (const cd of [0, 3]) {
 	const g = registry().create({ ...quiz, quizId: `cd${cd}`, settings: { ...quiz.settings, countdown: cd } }, 'user1');

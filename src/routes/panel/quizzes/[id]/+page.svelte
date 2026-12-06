@@ -909,6 +909,7 @@
 					<button type="button" class="item" class:active={i === selected} class:todo={problems(q).length > 0} aria-current={i === selected ? 'true' : undefined} onclick={() => { selected = i; listOpen = false; }}>
 						<span class="n">{i + 1}</span>
 						<span class="t">{q.prompt || E.noPrompt}</span>
+						{#if q.type === 'poll' || q.type === 'slide'}{:else if q.pointsMultiplier === 2}<span class="mult x2" title="{E.points}: {E.pointsDouble}">×2</span>{:else if q.pointsMultiplier === 0}<span class="mult x0" title={E.noPoints}>×0</span>{/if}
 						<span class="type">{E.typesShort[q.type]}</span>
 						{#if problems(q).length}<span class="warn" title={problemText(q)} aria-label={E.toFill}>!</span>{/if}
 					</button>
@@ -1292,6 +1293,9 @@
 	.n { width: 1.4rem; flex: none; font-weight: 700; }
 	.t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 	.type { flex: none; font-size: 0.68rem; font-weight: 700; color: #4b5064; background: #fff; border: 1px solid var(--line-strong); padding: 0.1rem 0.35rem; border-radius: 0.3rem; }
+	.mult { flex: none; font-size: 0.68rem; font-weight: 800; color: #1b1f3b; padding: 0.1rem 0.35rem; border-radius: 0.3rem; border: 1px solid #1b1f3b; }
+	.mult.x2 { background: var(--gold); }
+	.mult.x0 { background: #eef0f5; border-color: var(--line-strong); color: #4b5064; }
 	.warn { flex: none; background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-line); box-sizing: border-box; border-radius: 50%; width: 1.3rem; height: 1.3rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; }
 	.add { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--line-strong); }
 	/* Po regule .add (ta sama waga selektora) – inaczej blok z telefonu pokazywał się na komputerze jako czwarta kolumna. */
