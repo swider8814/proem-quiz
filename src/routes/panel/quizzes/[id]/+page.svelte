@@ -628,10 +628,10 @@
 	const shapes = ['M20 4 L37 34 L3 34 Z', 'M20 2 L38 20 L20 38 L2 20 Z', 'circle', 'square'];
 </script>
 
-<!-- Komunikat przy polu z brakiem (wskazywany przez aria-describedby pola): znacznik + polecenie, nie tylko kolor. -->
+<!-- Komunikat przy polu z brakiem (wskazywany przez aria-describedby pola): ikona Lucide + polecenie, nie tylko kolor. -->
 {#snippet fieldMsg(id: string, ps: Problem[])}
 	{#if ps.length}
-		<p class="field-msg" class:bad={red} {id}><span class="mark" aria-hidden="true">!</span><span>{ps.map((p) => E.problems[p]).join('. ')}</span></p>
+		<p class="field-msg" class:bad={red} {id}><span class="mark"><Icon name={red ? 'alertCircle' : 'alertTriangle'} size="1.3rem" weight={2} /></span><span>{ps.map((p) => E.problems[p]).join('. ')}</span></p>
 	{/if}
 {/snippet}
 
@@ -937,7 +937,7 @@
 				     czytnik nie odzywa się przy każdym znaku; po nieudanym starcie fokus trafia na pierwsze pole z brakiem. -->
 				{#if curProblems.length}
 					<div class="q-problems" class:warning={!red} class:error={red} id="q-problems">
-						<span class="mark" aria-hidden="true">!</span>
+						<span class="mark"><Icon name={red ? 'alertCircle' : 'alertTriangle'} size="1.3rem" weight={2} /></span>
 						{#if curProblems.length === 1}
 							<p><strong>{E.toFill}:</strong> {E.problems[curProblems[0]]}.</p>
 						{:else}
@@ -1275,7 +1275,7 @@
 	.q-problems.error { border: 1px solid var(--danger); }
 	.q-problems p, .q-problems ul { margin: 0; }
 	.q-problems ul { padding-left: 1.2rem; margin-top: 0.2rem; }
-	.mark { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 1.3rem; height: 1.3rem; border: 2px solid currentColor; border-radius: 50%; font-weight: 800; font-size: 0.8rem; line-height: 1; }
+	.mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; }
 	.field-msg { display: flex; align-items: center; gap: 0.45rem; margin: -0.35rem 0 0; color: var(--warn-text); font-size: 0.87rem; font-weight: 600; }
 	.field-msg.bad { color: var(--danger); }
 	.q input.need { border-color: var(--warn-line); box-shadow: 0 0 0 1px var(--warn-line); }
