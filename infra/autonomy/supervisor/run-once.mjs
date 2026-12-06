@@ -13,6 +13,7 @@ import { loadConfig, readEnvFile, State, acquireLock, isPaused } from '../lib/co
 import { GitHub } from '../lib/github.mjs';
 import { run, must, cleanEnv } from '../lib/sh.mjs';
 import { classifyChanges, parseNameStatus, parseModeChanges } from '../lib/policy.mjs';
+import { cleanup, freeBytes, removeSandboxDir, trimPrivateRun, GB } from '../lib/disk.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -42,6 +43,16 @@ async function once(cfg, state) {
 	if (isPaused(cfg, 'supervisor')) return log('SUPERVISOR_PAUSE – nie przydzielam nowych zadań.');
 	if (state.monthCost() >= cfg.budgets.pauseAt) {
 		return log(`Budżet: ${state.monthCost()} USD w tym miesiącu ≥ próg ${cfg.budgets.pauseAt} – pauza.`);
+	}
+
+	// Sprzątanie i miejsce na dysku – pełny dysk psuł testy (diskFull / ENOSPC w npm ci).
+	if (APPLY) {
+		const n = await cleanup(cfg);
+		if (n) log(`Sprzątanie: usunięto ${n} katalog(ów) po wcześniejszych biegach.`);
+	}
+	const free = freeBytes(existsSync(cfg.sandboxRoot) ? cfg.sandboxRoot : '/');
+	if (free < cfg.cleanup.minFreeGb * GB) {
+		return log(`Za mało miejsca na dysku: ${(free / GB).toFixed(1)} GB < ${cfg.cleanup.minFreeGb} GB – nie biorę zadań (df -h).`);
 	}
 
 	// Przerwane biegi: etykieta „running” bez żywej blokady (trzymamy ją my) = przerwana dzierżawa.
@@ -293,8 +304,12 @@ async function work(cfg, state, gh, it) {
 		state.update((d) => {
 			delete d.leases[N];
 		});
-		await toHuman(gh, state, cfg, N, `${String(e.message ?? e).slice(0, 3000)}\n\nKatalog biegu na workerze: \`${runDir}\``);
+		await toHuman(gh, state, cfg, N, `${String(e.message ?? e).slice(0, 3000)}\n\nLogi biegu na workerze: \`${runDir}\``);
 		process.exitCode = 1;
+	} finally {
+		// Piaskownica (checkout, node_modules, build) zawsze do usunięcia; logi i raport zostają w runDir.
+		await removeSandboxDir(cfg, boxDir).catch(() => {});
+		trimPrivateRun(runDir);
 	}
 }
 

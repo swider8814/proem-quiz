@@ -10,6 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checksVerdict, codexVerdict, parseCodexState, codexRetryPlan } from '../infra/autonomy/keeper/run-once.mjs';
 import { failedUiFiles } from '../infra/autonomy/supervisor/run-once.mjs';
+import { runDirsIn, olderThan, removeSandboxDir, trimPrivateRun, freeBytes } from '../infra/autonomy/lib/disk.mjs';
+import { mkdirSync, writeFileSync, utimesSync, existsSync } from 'node:fs';
 
 let n = 0;
 const t = (name, fn) => {
@@ -221,5 +223,24 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 	// po 24 h od pierwszej porażki → człowiek
 	assert.equal(codexRetryPlan({ count: 7, firstAt: at(0) }, at(22 * h), codex, t0 + 24.1 * h).action, 'give-up');
 });
+
+// Sprzątanie: tylko katalogi biegów, starsze niż próg; nigdy nic spoza piaskownicy.
+{
+	const root = mkdtempSync(join(tmpdir(), 'runs-'));
+	for (const d of ['issue-1-2026-12-01T10-00-00-000Z', 'issue-2-2026-12-05T10-00-00-000Z', 'notatki', 'issue-x']) mkdirSync(join(root, d, 'publish'), { recursive: true });
+	writeFileSync(join(root, 'issue-1-2026-12-01T10-00-00-000Z', 'report.json'), '{}');
+	const dirs = runDirsIn(root).map((d) => d.split('/').pop()).sort();
+	assert.deepEqual(dirs, ['issue-1-2026-12-01T10-00-00-000Z', 'issue-2-2026-12-05T10-00-00-000Z']);
+	const old = join(root, 'issue-1-2026-12-01T10-00-00-000Z');
+	utimesSync(old, new Date('2026-11-01'), new Date('2026-11-01'));
+	assert.deepEqual(olderThan(runDirsIn(root), 14, Date.parse('2026-12-06')), [old]);
+	trimPrivateRun(old);
+	assert.ok(!existsSync(join(old, 'publish')) && existsSync(join(old, 'report.json')), 'logi zostają, publish znika');
+	await assert.rejects(removeSandboxDir({ sandboxRoot: root, sandboxUser: 'proem-test' }, '/home/worker'), /spoza piaskownicy/);
+	await assert.rejects(removeSandboxDir({ sandboxRoot: root, sandboxUser: 'proem-test' }, join(root, '..', 'inne')), /spoza piaskownicy/);
+	assert.ok(freeBytes(root) > 0);
+	n++;
+	console.log('✔ sprzątanie: tylko katalogi issue-*, stare po 14 dniach, logi zostają, nic spoza piaskownicy');
+}
 
 console.log(`\nautonomy: ${n} testów OK`);
