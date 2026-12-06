@@ -6,9 +6,10 @@
 	import AudioClipEditor from '#lib/editor/AudioClipEditor.svelte';
 	import { BUILTIN_MUSIC, Music, playPodium, type MusicKind, type PodiumSound } from '#lib/game/sounds.js';
 	import {
-		ANSWER_COLORS, QTYPES, changeType, newKey, newQuestion, problems, toPayload, uploadFile,
+		ANSWER_COLORS, QTYPES, canImageReveal, changeType, newKey, newQuestion, problems, toPayload, uploadFile,
 		type EditorQuestion, type QType
 	} from '#lib/editor/model.js';
+	import ImageReveal from '#lib/game/ImageReveal.svelte';
 	import { panelDict } from '#lib/i18n/panel.js';
 	import { ask, choose } from '#lib/dialog.svelte.js';
 	import HistoryDialog, { type Revision } from '#lib/editor/HistoryDialog.svelte';
@@ -45,6 +46,23 @@
 	);
 	let media = $state<Record<string, { id: string; name: string; durationMs: number | null; kind: string }>>(structuredClone(data.media));
 	let selected = $state(0);
+
+	// Podgląd stopniowego odsłaniania obrazka (krótka animacja; w grze kolejność losuje serwer).
+	const PREVIEW_COLS = 8;
+	const PREVIEW_ROWS = 6;
+	const PREVIEW_MS = 3000;
+	let revealPreview = $state<{ key: string; start: number; order: number[] } | null>(null);
+	let revealPreviewTimer: ReturnType<typeof setTimeout> | undefined;
+	function previewReveal(key: string) {
+		const order = [...Array(PREVIEW_COLS * PREVIEW_ROWS).keys()];
+		for (let i = order.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[order[i], order[j]] = [order[j], order[i]];
+		}
+		clearTimeout(revealPreviewTimer);
+		revealPreview = { key, start: Date.now(), order };
+		revealPreviewTimer = setTimeout(() => (revealPreview = null), PREVIEW_MS + 1200);
+	}
 	let saving = $state(false);
 	let saveError = $state('');
 	let savedSnapshot = $state(JSON.stringify({ quiz: normQuiz(data.quiz), questions: data.questions.map(toPayload as never) }));
@@ -1033,8 +1051,22 @@
 				</label>
 				<div class="image">
 					{#if current.imageMediaId}
-						<img src="/media/{current.imageMediaId}" alt={E.imageAlt} />
+						{#if revealPreview?.key === current.key}
+							<ImageReveal src="/media/{current.imageMediaId}" cols={PREVIEW_COLS} rows={PREVIEW_ROWS} order={revealPreview.order} start={revealPreview.start} duration={PREVIEW_MS} maxHeight="120px" />
+						{:else}
+							<img src="/media/{current.imageMediaId}" alt={E.imageAlt} />
+						{/if}
 						<button type="button" class="link" onclick={() => (current.imageMediaId = null)}>{E.removeImage}</button>
+						{#if canImageReveal(current.data)}
+							{@const d = current.data}
+							<div class="reveal-opt">
+								<label class="check"><input type="checkbox" checked={!!d.imageReveal} onchange={(e) => (d.imageReveal = (e.currentTarget as HTMLInputElement).checked || undefined)} /> {E.imageReveal}</label>
+								{#if d.imageReveal}
+									<button type="button" class="secondary" onclick={() => previewReveal(current.key)}><Icon name="play" weight={2} />{E.imageRevealPreview}</button>
+									<p class="muted">{E.imageRevealHint}</p>
+								{/if}
+							</div>
+						{/if}
 					{:else}
 						<label class="btn secondary file">{E.addImage}
 							<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={pickImage} />
@@ -1204,6 +1236,8 @@
 	.seg button[aria-pressed='true'] { border: 2px solid var(--accent); background: var(--soft); font-weight: 700; }
 	.image { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 	.image img { max-height: 120px; max-width: 100%; border-radius: 0.5rem; border: 1px solid var(--line); }
+	.reveal-opt { flex-basis: 100%; display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; }
+	.reveal-opt p { flex-basis: 100%; margin: 0; }
 	/* display: flex – inaczej reguła „.props label { display: block }” zdejmuje wyśrodkowanie tekstu w przycisku. */
 	.props label.file { display: flex; position: relative; overflow: hidden; flex: 1; font-size: 0.93rem; border-style: dashed; border-color: #9ea3b5; }
 	.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
