@@ -569,6 +569,51 @@ for (const cd of [0, 3]) {
 	g.io = { to: () => ({ emit() {} }), sockets: { get: () => undefined }, in: () => ({ disconnectSockets() {} }) };
 }
 
+// Stopniowe odsłanianie obrazka (#128): kolejność pól tylko dla prowadzącego, telefon bez obrazka i bez kolejności.
+{
+	const img = '/media/med_fikcyjny0001';
+	const revealQuiz = {
+		...quiz,
+		quizId: 'reveal',
+		questions: [
+			{ id: 'r1', type: 'choice', prompt: 'Co to za zwierzę?', imageUrl: img, timeLimit: 10, multiplier: 1, data: { answers: ['Kot', 'Pies'], correct: [0], imageReveal: true } },
+			{ id: 'r2', type: 'slider', prompt: 'Ile kropek?', imageUrl: img, timeLimit: 30, multiplier: 1, data: { min: 0, max: 10, step: 1, correct: 5, margin: 'none', imageReveal: true } },
+			{ id: 'r3', type: 'poll', prompt: 'Ankieta', imageUrl: img, timeLimit: 10, multiplier: 1, data: { answers: ['Tak', 'Nie'], imageReveal: true } },
+			{ id: 'r4', type: 'choice', prompt: 'Bez opcji', imageUrl: img, timeLimit: 10, multiplier: 1, data: { answers: ['A', 'B'], correct: [0] } },
+			{ id: 'r5', type: 'text', prompt: 'Bez obrazka', imageUrl: null, timeLimit: 10, multiplier: 1, data: { accepted: ['x'], typoTolerance: 0, imageReveal: true } }
+		]
+	};
+	// Osobny prowadzący – limit gier na osobę nie zamyka gier z wcześniejszych testów.
+	const g = registry().get(registry().create(revealQuiz, 'user-reveal').pin);
+	g.state = 'question';
+	g.index = 0;
+	const h = g.publicQuestion(true);
+	const p = g.publicQuestion(false);
+	const n = h.imageReveal?.cols * h.imageReveal?.rows;
+	ok(!!h.imageReveal && h.imageReveal.order.length === n && [...h.imageReveal.order].sort((a, b) => a - b).every((v, i) => v === i), 'odsłanianie: prowadzący dostaje pełną permutację pól');
+	ok(h.imageReveal.durationMs === 8500, `odsłanianie 10 s → 8,5 s (${h.imageReveal.durationMs})`);
+	const inOrder = h.imageReveal.order.every((v, i) => v === i);
+	let differs = false;
+	for (let i = 0; i < 20 && !differs; i++) {
+		const other = registry().get(registry().create({ ...revealQuiz, quizId: `reveal-r${i}` }, 'user-reveal').pin);
+		other.index = 0;
+		differs = other.publicQuestion(true).imageReveal.order.join() !== h.imageReveal.order.join();
+		other.state = 'ended';
+	}
+	ok(!inOrder && differs, 'odsłanianie: kolejność losowa (nie rzędami) i inna w każdej grze');
+	ok(g.publicQuestion(true).imageReveal.order.join() === h.imageReveal.order.join(), 'odsłanianie: ta sama kolejność po odświeżeniu ekranu prowadzącego');
+	ok(p.lookAtImage === true && !('imageReveal' in p) && !('imageUrl' in p) && !JSON.stringify(p).includes(img), 'odsłanianie: telefon dostaje tylko „patrz na ekran”, bez obrazka i kolejności');
+	g.index = 1;
+	ok(g.publicQuestion(true).imageReveal?.durationMs === 27000, 'odsłanianie 30 s → 27 s');
+	g.index = 2;
+	ok(!g.publicQuestion(true).imageReveal && !g.publicQuestion(false).lookAtImage, 'odsłanianie: ankieta bez odsłaniania');
+	g.index = 3;
+	ok(!g.publicQuestion(true).imageReveal && !g.publicQuestion(false).lookAtImage, 'pytanie bez opcji działa jak dotąd');
+	g.index = 4;
+	ok(!g.publicQuestion(true).imageReveal && !g.publicQuestion(false).lookAtImage, 'odsłanianie: bez obrazka nie ma czego odsłaniać');
+	g.state = 'ended';
+}
+
 // PIN brute force: wspólny budżet nietrafień dla check, suggest i join (review Codexa).
 // Wymagamy jawnej odpowiedzi „rate-limited” – sam brak odpowiedzi nie jest dowodem działania limitu.
 {

@@ -184,9 +184,10 @@ const questionSchema = z
 				answers: z.array(str(80)).min(2).max(4),
 				correct: correctList,
 				images: z.array(mediaId.nullable()).max(4).optional(),
-				alts: z.array(str(150).nullable()).max(4).optional()
+				alts: z.array(str(150).nullable()).max(4).optional(),
+				imageReveal: z.boolean().optional()
 			}),
-			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean(), thumbs: z.boolean().optional() }),
+			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean(), thumbs: z.boolean().optional(), imageReveal: z.boolean().optional() }),
 			z.object({
 				type: z.literal('audio'),
 				...explained,
@@ -198,7 +199,7 @@ const questionSchema = z
 				loop: z.boolean(),
 				revealEndMs: z.number().int().min(0).max(3 * 60 * 60 * 1000).nullable().optional()
 			}),
-			z.object({ ...explained, type: z.literal('text'), accepted: z.array(str(80).min(1)).min(1).max(10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]) }),
+			z.object({ ...explained, type: z.literal('text'), accepted: z.array(str(80).min(1)).min(1).max(10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]), imageReveal: z.boolean().optional() }),
 			z.object({ ...explained, type: z.literal('order'), items: z.array(str(60).min(1)).min(3).max(6), partialCredit: z.boolean() }),
 			z.object({
 				type: z.literal('poll'),
@@ -214,7 +215,8 @@ const questionSchema = z
 				step: z.number().finite().positive().max(1_000_000),
 				correct: sliderNum,
 				margin: z.enum(['none', 'low', 'medium', 'high']),
-				unit: str(12).optional()
+				unit: str(12).optional(),
+				imageReveal: z.boolean().optional()
 			}),
 			z.object({ type: z.literal('slide'), text: str(500) })
 		])
@@ -269,9 +271,10 @@ const draftQuestionSchema = z
 				answers: draftText(80, 2, 4),
 				correct: z.array(z.number().int().min(0).max(3)).max(4),
 				images: z.array(mediaId.nullable()).max(4).optional(),
-				alts: z.array(str(150).nullable()).max(4).optional()
+				alts: z.array(str(150).nullable()).max(4).optional(),
+				imageReveal: z.boolean().optional()
 			}),
-			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean(), thumbs: z.boolean().optional() }),
+			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean(), thumbs: z.boolean().optional(), imageReveal: z.boolean().optional() }),
 			z.object({
 				type: z.literal('audio'),
 				...explained,
@@ -283,7 +286,7 @@ const draftQuestionSchema = z
 				loop: z.boolean(),
 				revealEndMs: z.number().int().min(0).max(3 * 60 * 60 * 1000).nullable().optional()
 			}),
-			z.object({ ...explained, type: z.literal('text'), accepted: draftText(80, 1, 10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]) }),
+			z.object({ ...explained, type: z.literal('text'), accepted: draftText(80, 1, 10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]), imageReveal: z.boolean().optional() }),
 			z.object({ ...explained, type: z.literal('order'), items: draftText(60, 3, 6), partialCredit: z.boolean() }),
 			z.object({
 				type: z.literal('poll'),
@@ -299,7 +302,8 @@ const draftQuestionSchema = z
 				step: z.number().finite().positive().max(1_000_000),
 				correct: sliderNum,
 				margin: z.enum(['none', 'low', 'medium', 'high']),
-				unit: str(12).optional()
+				unit: str(12).optional(),
+				imageReveal: z.boolean().optional()
 			}),
 			z.object({ type: z.literal('slide'), text: str(500) })
 		])

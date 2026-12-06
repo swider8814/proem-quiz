@@ -7,13 +7,13 @@ export const EXPLANATION_MAX = 300;
 export const hasExplanation = (t: QType) => t !== 'poll' && t !== 'slide';
 
 export type QData = (
-	| { type: 'choice'; answers: string[]; correct: number[]; images?: (string | null)[]; alts?: (string | null)[] }
-	| { type: 'truefalse'; correct: boolean; thumbs?: boolean }
+	| { type: 'choice'; answers: string[]; correct: number[]; images?: (string | null)[]; alts?: (string | null)[]; imageReveal?: boolean }
+	| { type: 'truefalse'; correct: boolean; thumbs?: boolean; imageReveal?: boolean }
 	| { type: 'audio'; answers: string[]; correct: number[]; audioMediaId: string; startMs: number; endMs: number; loop: boolean; revealEndMs: number | null }
-	| { type: 'text'; accepted: string[]; typoTolerance: 0 | 1 | 2 }
+	| { type: 'text'; accepted: string[]; typoTolerance: 0 | 1 | 2; imageReveal?: boolean }
 	| { type: 'order'; items: string[]; partialCredit: boolean }
 	| { type: 'poll'; answers: string[]; images?: (string | null)[]; alts?: (string | null)[] }
-	| { type: 'slider'; min: number; max: number; step: number; correct: number; margin: 'none' | 'low' | 'medium' | 'high'; unit?: string }
+	| { type: 'slider'; min: number; max: number; step: number; correct: number; margin: 'none' | 'low' | 'medium' | 'high'; unit?: string; imageReveal?: boolean }
 	| { type: 'slide'; text: string }
 ) & QExplanation;
 
@@ -31,7 +31,12 @@ export type EditorQuestion = {
 
 export const QTYPES: QType[] = ['choice', 'truefalse', 'audio', 'text', 'order', 'poll', 'slider', 'slide'];
 
-export const ANSWER_COLORS = ['#ff5d8f', '#3d7bff', '#ffc93c', '#2ec27e'];
+/** Typy, w których obrazek może odsłaniać się stopniowo (z odpowiedzią; bez slajdu, ankiety, audio i kolejności). */
+export const IMAGE_REVEAL_TYPES: QType[] = ['choice', 'truefalse', 'text', 'slider'];
+type RevealData = Extract<QData, { type: 'choice' | 'truefalse' | 'text' | 'slider' }>;
+export const canImageReveal = (d: QData): d is RevealData => (IMAGE_REVEAL_TYPES as string[]).includes(d.type);
+
+export const ANSWER_COLORS =['#ff5d8f', '#3d7bff', '#ffc93c', '#2ec27e'];
 
 let counter = 0;
 /** Klucze kopii edytora w localStorage: `${DRAFT_PREFIX}${userId}:${quizId}`. */
@@ -95,6 +100,7 @@ export function changeType(q: EditorQuestion, type: QType): EditorQuestion {
 			if (src.alts) d.alts = [...src.alts];
 		}
 	}
+	if (canImageReveal(src) && src.imageReveal && canImageReveal(d)) d.imageReveal = true;
 	// Wyjaśnienie zostaje przy zmianie typu (o ile nowy typ ma poprawną odpowiedź).
 	if (hasExplanation(type)) {
 		if (src.explanation) d.explanation = src.explanation;
