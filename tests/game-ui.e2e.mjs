@@ -164,6 +164,8 @@ try {
 	await phones[0].waitForSelector('text=Dobrze!');
 	await phones[1].waitForSelector('text=Niestety źle');
 	ok(true, 'wszyscy odpowiedzieli → wynik od razu (bez czekania na koniec czasu)');
+	ok((await phones[1].textContent('.good-answer'))?.trim() === 'Dobra odpowiedź: Cicha noc', 'po złej odpowiedzi telefon pokazuje poprawną odpowiedź (#101)');
+	ok((await phones[0].$('.good-answer')) === null, 'po dobrej odpowiedzi bez linii z poprawną odpowiedzią');
 	await snap(phones[0], '07-telefon-dobrze');
 	await snap(phones[1], '08-telefon-zle');
 	await snap(host, '09-prowadzacy-wyniki');
@@ -273,6 +275,18 @@ try {
 	const acc = await host.$$eval('.answers.accepted .g-tile', (els) => els.map((e) => ({ t: e.textContent.trim(), fits: e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1 })));
 	ok(acc.length === 5 && acc.every((a) => a.fits), `akceptowane odpowiedzi: ${acc.length} osobnych kafelków, tekst się mieści`);
 	await snap(host, '10b-prowadzacy-akceptowane');
+	// Wynik „2 poprawnie · 1 źle” przy liczniku odpowiedzi, czcionką nie mniejszą niż etykieta licznika (prowadzący i ekran widzów)
+	for (const [name, pg] of [['prowadzący', host], ['ekran widzów', screen]]) {
+		await pg.waitForSelector('.count .verdict');
+		const v = await pg.$eval('.count', (box) => {
+			const size = (el) => parseFloat(getComputedStyle(el).fontSize);
+			const label = box.querySelector(':scope > span:not(.n)');
+			const verdict = box.querySelector('.verdict');
+			return { text: verdict.textContent.replace(/\s+/g, ' ').trim(), label: size(label), verdict: size(verdict) };
+		});
+		ok(/2 poprawnie/.test(v.text) && /1 źle/.test(v.text) && v.verdict >= v.label, `${name}: wynik przy liczniku, czytelny (${JSON.stringify(v)})`);
+	}
+	await snap(screen, '10c-ekran-widzow-wynik-tekst');
 
 	// ── Pytanie 4: kolejność ──────────────────────────────────────────────
 	await nextQ();
@@ -362,6 +376,18 @@ try {
 	await sleep(6500); // 3. → 2. → 1. miejsce, konfetti, reszta listy
 	await snap(screen, '12b-ekran-widzow-podium');
 	ok(true, 'ekran widzów pokazuje podium');
+	// Tytuł „Zwycięzcy” nad konfetti: ustawiony (nie static) i z wyższym z-index niż canvas (zgłoszenie #102)
+	for (const [name, page] of [['prowadzący', host], ['ekran widzów', screen]]) {
+		const z = await page.evaluate(() => {
+			const h = document.querySelector('.board.ended > h1');
+			const c = document.querySelector('canvas.confetti');
+			if (!h || !c) return null;
+			const hs = getComputedStyle(h), cs = getComputedStyle(c);
+			return { pos: hs.position, title: Number(hs.zIndex), confetti: Number(cs.zIndex), same: c.parentElement === h.parentElement };
+		});
+		ok(z && z.pos !== 'static' && z.same && Number.isFinite(z.title) && Number.isFinite(z.confetti) && z.title > z.confetti,
+			`${name}: tytuł podium nad konfetti (${JSON.stringify(z)})`);
+	}
 	await footerFits('podium');
 
 	// Po końcu gry „wstecz” znów wychodzi ze strony (review Codexa)

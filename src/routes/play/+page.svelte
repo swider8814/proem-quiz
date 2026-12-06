@@ -39,7 +39,7 @@
 		rank?: number | null; players?: number; behindBy?: number;
 		top?: Row[]; around?: Row[];
 		result?: { correct: boolean | null; points: number; bonus: number; missed?: boolean; poll?: boolean; voted?: boolean; value?: number };
-		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; unit?: string };
+		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; unit?: string; labels?: string[] };
 	};
 
 	let socket: Socket | null = null;
@@ -303,6 +303,22 @@
 	}
 
 	const pts = (n: number) => n.toLocaleString(locale === 'uk' ? 'uk-UA' : locale === 'en' ? 'en-GB' : 'pl-PL');
+
+	/** Linia „Dobra odpowiedź: …” po złej odpowiedzi lub upływie czasu (tylko w fazie reveal – serwer wysyła rozwiązanie dopiero wtedy). */
+	const goodAnswerLine = $derived.by(() => {
+		if (gs?.state !== 'reveal' || !gs.result || gs.result.poll || gs.result.correct || !gs.solution || !gs.question) return null;
+		const s = gs.solution;
+		switch (gs.question.type) {
+			case 'choice':
+			case 'audio': return s.labels?.length ? L.goodAnswer(s.labels.join(', ')) : L.goodAnswerOnScreen;
+			case 'truefalse': return typeof s.correct === 'boolean' ? L.goodAnswer(s.correct ? L.true : L.false) : null;
+			case 'text': return s.accepted?.[0] ? L.goodAnswer(s.accepted[0]) : L.goodAnswerOnScreen;
+			// Suwak z odpowiedzią gracza ma już linię „Twoja odpowiedź · Poprawna odpowiedź”.
+			case 'slider': return gs.result.value != null && s.value != null ? null : L.goodAnswerOnScreen;
+			case 'order': return L.goodAnswerOnScreen;
+			default: return null;
+		}
+	});
 </script>
 
 {#snippet row(r: Row)}
@@ -544,6 +560,7 @@
 			<main class="center result" in:scale={{ start: 0.9, duration: 420, easing: backOut }} class:good={gs.result.correct} class:bad={!gs.result.correct}>
 				<div class="g-box card msg">
 					<p class="huge">{gs.result.missed ? L.missed : gs.result.correct ? L.correct : L.wrong}</p>
+					{#if goodAnswerLine}<p class="good-answer">{goodAnswerLine}</p>{/if}
 					<!-- result.points zawiera bonus – tu pokazujemy osobno punkty za odpowiedź i bonus za serię -->
 					{#if gs.result.points - gs.result.bonus > 0}<p class="g-chip plus">+{pts(gs.result.points - gs.result.bonus)}</p>{/if}
 					{#if gs.result.bonus > 0}<p>{L.streak} {gs.me.streak} · +{gs.result.bonus} {L.bonus}</p>{/if}
@@ -665,6 +682,7 @@
 	.grow { flex: 1; }
 	.result.good :global(.g-box) { background: var(--a3); }
 	.result.bad :global(.g-box) { background: var(--a0); }
+	.good-answer { font-weight: 700; overflow-wrap: anywhere; }
 	.plus { align-self: center; font-size: 1.6rem; }
 	.cd { width: 7rem; height: 7rem; border-radius: 50%; display: grid; place-items: center; font-size: 3.4rem; font-weight: 900; background: var(--accent); font-variant-numeric: tabular-nums; }
 	.tiles .g-tile.thumb { justify-content: center; flex-direction: column; gap: 4px; }
