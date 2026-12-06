@@ -697,6 +697,13 @@ export class Game {
 				if (this.question.type === 'slider' && a) v.result = { ...v.result, value: a.value };
 				v.question = this.publicQuestion(false);
 				v.solution = this.solution();
+				// Tekst poprawnej odpowiedzi dla telefonu („Dobra odpowiedź: …”) – także gdy quiz nie pokazuje
+				// odpowiedzi na telefonie w trakcie pytania. Tylko tutaj, w fazie reveal.
+				const q = this.question;
+				if (q.type === 'choice' || q.type === 'audio') {
+					const d = q.data;
+					v.solution.labels = d.correct.map((i) => d.answers?.[i] || d.alts?.[i] || '').filter((x) => typeof x === 'string' && x);
+				}
 			}
 		}
 		return v;

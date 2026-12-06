@@ -269,6 +269,55 @@ for (const cd of [0, 3]) {
 	tb.close();
 }
 
+// Poprawna odpowiedź na telefonie (zgłoszenie #101): przed reveal nic, po reveal tekst – także przy
+// wyłączonym tekście odpowiedzi na telefonie, po złej odpowiedzi i po upływie czasu.
+{
+	const qz = {
+		...quiz, quizId: 'good', settings: { ...quiz.settings, countdown: 0, phoneAnswerText: false },
+		questions: [
+			{ id: 'g1', type: 'choice', prompt: 'Co wisi na choince?', timeLimit: 20, multiplier: 1, data: { answers: ['kalosz', 'bauble', 'rower'], correct: [1] } },
+			{ id: 'g2', type: 'text', prompt: 'Biały puch z nieba?', timeLimit: 20, multiplier: 1, data: { accepted: ['śnieg', 'snieg'], typoTolerance: 0 } }
+		]
+	};
+	const g = registry().create(qz, 'user1');
+	const h = connect(URL, { auth: { role: 'host', pin: g.pin, token: g.hostToken }, transports: ['websocket'] });
+	await nextState(h);
+	const a = mk();
+	const b = mk();
+	await emit(a, 'join', { pin: g.pin, nick: 'Zuzia', deviceId: 'good1' });
+	await emit(b, 'join', { pin: g.pin, nick: 'Tymek', deviceId: 'good2' });
+	const seenA = [];
+	a.on('state', (x) => seenA.push(x));
+	const qa = nextState(a, (x) => x.state === 'question' && x.question.index === 0);
+	await emit(h, 'host:next', {});
+	await qa;
+	await emit(a, 'answer', { index: 0, choice: 0 }); // źle
+	await sleep(100);
+	ok(seenA.length > 0 && seenA.every((x) => x.state !== 'reveal' && !JSON.stringify(x).includes('bauble') && !('solution' in x)), 'przed reveal telefon nie dostaje poprawnej odpowiedzi (#101)');
+	const ra = nextState(a, (x) => x.state === 'reveal');
+	const rb = nextState(b, (x) => x.state === 'reveal');
+	await emit(h, 'host:skip', {}); // Tymek nie odpowiada – czas minął
+	const [va, vb] = await Promise.all([ra, rb]);
+	ok(va.result.correct === false && JSON.stringify(va.solution.labels) === '["bauble"]', `po reveal: zła odpowiedź → tekst poprawnej (${JSON.stringify(va.solution?.labels)})`);
+	ok(vb.result.missed && JSON.stringify(vb.solution.labels) === '["bauble"]', 'po reveal: czas minął → tekst poprawnej');
+	ok(va.question.answers === undefined, 'po reveal nadal bez pełnej listy odpowiedzi (tylko poprawna)');
+	await emit(h, 'host:next', {}); // ranking
+	seenA.length = 0;
+	const qt = nextState(a, (x) => x.state === 'question' && x.question.index === 1);
+	await emit(h, 'host:next', {});
+	await qt;
+	await emit(a, 'answer', { index: 1, text: 'deszcz' });
+	await sleep(100);
+	ok(seenA.every((x) => !JSON.stringify(x).includes('nieg')), 'pytanie wpisywane: przed reveal bez akceptowanych odpowiedzi');
+	const rt = nextState(a, (x) => x.state === 'reveal');
+	await emit(h, 'host:skip', {});
+	const vt = await rt;
+	ok(vt.result.correct === false && vt.solution.accepted?.[0] === 'śnieg', 'pytanie wpisywane: po reveal pierwsza akceptowana odpowiedź');
+	h.close();
+	a.close();
+	b.close();
+}
+
 // Ankieta, suwak i slajd
 {
 	const qz = {
