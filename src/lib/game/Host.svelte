@@ -589,6 +589,7 @@
 				{#if q.text}<p class="slide-text g-box" in:fly={{ y: 20, delay: 250, duration: 500 }}>{q.text}</p>{/if}
 			</section>
 		{:else if (hs.state === 'question' || hs.state === 'reveal') && q}
+			{@const verdict = hs.state === 'reveal' && hs.distribution && !hs.distribution.counts && !(q.type === 'slider' && hs.solution) ? hs.distribution : null}
 			<section class="question">
 				<div class="g-box promptbox">
 					<h1>{q.prompt}</h1>
@@ -625,11 +626,14 @@
 							</div>
 						{:else if hs.state === 'question' && q.type === 'slider' && q.slider}
 							<p class="listen big-range">{fmtNum(q.slider.min)} – {fmtNum(q.slider.max)}{q.slider.unit ? ` ${q.slider.unit}` : ''}</p>
-						{:else if hs.state === 'reveal' && hs.distribution}
-							<p class="listen">{hs.distribution.correct} {L.correctCount} · {hs.distribution.wrong} {L.wrongCount}</p>
 						{/if}
 					</div>
-					<div class="count g-box"><span class="n">{answered.count}</span><span>{L.answers(answered.count)}</span></div>
+					<div class="count g-box" class:has-verdict={!!verdict}>
+						<span class="n">{answered.count}</span><span>{L.answers(answered.count)}</span>
+						{#if verdict}
+							<p class="verdict"><span><b>{verdict.correct}</b> {L.correctCount}</span><span><b>{verdict.wrong}</b> {L.wrongCount}</span></p>
+						{/if}
+					</div>
 				</div>
 					{#if q.answers}
 						<div class="answers" class:with-images={!!q.answerImages}>
@@ -850,6 +854,10 @@
 	.qr { margin-left: auto; width: 11em; height: 11em; image-rendering: pixelated; background: #fff; padding: 0.3em; }
 	.count { width: 9em; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1em; }
 	.count .n { font-size: 3.5em; font-weight: 900; line-height: 1; }
+	/* Wynik pytania bez słupków (tekst, kolejność): przy liczniku, większy niż etykieta – czytelny z projektora. */
+	.count.has-verdict { width: auto; min-width: 9em; flex-shrink: 0; }
+	.verdict { margin: 0.6em 0 0; display: flex; flex-direction: column; align-items: center; gap: 0.2em; font-size: 1.4em; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+	.verdict b { font-size: 1.3em; font-weight: 900; font-variant-numeric: tabular-nums; }
 	.players { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.6em; align-content: flex-start; flex: 1; overflow: auto; }
 	.player { font-size: 1.15em; }
 	.player.off { opacity: 0.5; }
@@ -974,6 +982,8 @@
 		.qr { width: 8em; height: 8em; }
 		.count { width: auto; flex-direction: row; gap: 0.5em; padding: 0.6em 1em; }
 		.count .n { font-size: 2em; }
+		.count.has-verdict { flex-wrap: wrap; justify-content: flex-start; }
+		.verdict { margin: 0; flex-direction: row; gap: 0.6em; font-size: 1.15em; }
 		.players { overflow: visible; }
 		.controls { flex-wrap: wrap; gap: 0.5em; }
 		.controls .spacer { display: none; }
