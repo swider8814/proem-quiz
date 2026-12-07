@@ -37,7 +37,7 @@
 		pin: string; state: 'lobby' | 'intro' | 'question' | 'reveal' | 'leaderboard' | 'ended';
 		title: string; locale: string; theme: GameTheme; teamMode: boolean; playerLanguage?: boolean;
 		me: { id: string; nick: string; avatar?: number; score: number; streak: number };
-		now: number; question?: Q; deadline?: number | null; introEnds?: number | null; answered?: boolean;
+		now: number; question?: Q; deadline?: number | null; introEnds?: number | null; talkFrom?: number | null; answered?: boolean;
 		rank?: number | null; players?: number; behindBy?: number;
 		top?: Row[]; around?: Row[];
 		result?: { correct: boolean | null; points: number; bonus: number; missed?: boolean; poll?: boolean; voted?: boolean; value?: number };
@@ -125,7 +125,12 @@
 	const q = $derived(gs?.question);
 	const introLeft = $derived.by(() => {
 		void now;
-		return Math.max(1, Math.ceil(remaining(gs?.introEnds, offset) / 1000));
+		return Math.max(1, Math.ceil(remaining(talking ? gs?.introEnds : (gs?.talkFrom ?? gs?.introEnds), offset) / 1000));
+	});
+	/** Narada drużyny (#155): osobna część po odliczaniu, z własnym licznikiem – odpowiedzi już widać. */
+	const talking = $derived.by(() => {
+		void now;
+		return gs?.state === 'intro' && !!gs.talkFrom && remaining(gs.talkFrom, offset) <= 0;
 	});
 
 	// Przycisk „wstecz” w trakcie gry nie wyrzuca z gry: trzymamy dodatkowy wpis w historii
@@ -557,13 +562,13 @@
 			<PointsBadge multiplier={q.multiplier ?? 1} double={L.doublePointsShort} none={L.noPoints} />
 			{#if q.lookAtImage && !sent}<p class="look-image g-box" role="status"><Icon name="screen" size="1.4em" /> {L.lookAtImage}</p>{/if}
 
-			{#if gs.state === 'intro' && team && q.slider}
+			{#if gs.state === 'intro' && talking && q.slider}
 				<main class="center talk" in:fly={{ y: 24, duration: 380 }}>
 					<p class="huge">{L.teamTalk}</p>
 					{#key introLeft}<div class="cd g-box" in:scale={{ start: 1.6, duration: 450, easing: backOut }}>{introLeft}</div>{/key}
 					<p class="slider-val g-box">{rangeWithUnit(pts(q.slider.min), pts(q.slider.max), q.slider.unit, q.slider.unitPosition)}</p>
 				</main>
-			{:else if gs.state === 'intro' && team && (q.answers || q.items || q.answerImages)}
+			{:else if gs.state === 'intro' && talking && (q.answers || q.items || q.answerImages)}
 				<!-- Narada drużyny: odpowiedzi widać, ale jeszcze nie można odpowiadać. -->
 				<main class="center talk" in:fly={{ y: 24, duration: 380 }}>
 					<p class="huge">{L.teamTalk}</p>
@@ -578,8 +583,8 @@
 					</ul>
 				</main>
 			{:else if gs.state === 'intro'}
-				<main class="center" in:fly={{ y: 24, duration: 380 }}>
-					<p class="huge">{L.getReady}</p>
+				<main class="center" class:talk={talking} in:fly={{ y: 24, duration: 380 }}>
+					<p class="huge">{talking ? L.teamTalk : L.getReady}</p>
 					{#key introLeft}<div class="cd g-box" in:scale={{ start: 1.6, duration: 450, easing: backOut }}>{introLeft}</div>{/key}
 				</main>
 			{:else if sent}
