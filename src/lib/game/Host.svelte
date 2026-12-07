@@ -953,7 +953,9 @@
 	/* Wiersz drużyny (#137): nazwa, pod nią członkowie z ikoną; lista przycinana wielokropkiem. */
 	.nm { min-width: 0; }
 	.nm.team { display: flex; flex-direction: column; line-height: 1.15; }
-	.nm-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	/* Przycinanie tylko w wierszu drużyny (blok w kolumnie flex). Zwykły nick zawija się jak dawniej – inaczej
+	   na wąskim ekranie wychodziłby na wynik (review Codexa). */
+	.nm.team .nm-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.nm .members { display: flex; align-items: center; gap: 0.35em; min-width: 0; font-size: 0.78em; font-weight: 700; margin-top: 0.1em; }
 	.mem-list { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.player .nm { max-width: 22em; }
