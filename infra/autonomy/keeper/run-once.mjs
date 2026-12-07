@@ -117,7 +117,14 @@ export function codexVerdict({ issueComments, reviews, reviewComments }, codex, 
 	for (const c of issueComments.filter((c) => mine(c.user))) {
 		const st = parseCodexState(c.body)?.code_review;
 		if (!st || !sha || st.commit_sha !== sha) continue;
-		if (st.has_any_findings === true || st.has_unresolved_findings === true) return 'findings';
+		if (st.has_any_findings === true || st.has_unresolved_findings === true) {
+			// Podsumowanie potrafi zostać „z uwagami” po samych starych, już poprawionych wątkach (7.12, #147),
+			// choć review tego SHA jest czyste: brak nowych uwag napisanych do `sha` + potwierdzenie „bez uwag”
+			// z tym SHA = clean.
+			const fresh = reviewComments.some((r) => mine(r.user) && (r.original_commit_id ?? r.commit_id) === sha);
+			const cleanReceipt = issueComments.some((r) => mine(r.user) && norm(r.body).includes(norm(codex.cleanPattern)) && r.body.includes(sha.slice(0, 10)));
+			return !fresh && cleanReceipt ? 'clean' : 'findings';
+		}
 		if (st.has_any_findings === false && !['running', 'queued', 'pending'].includes(st.status)) return 'clean';
 		if (lower(norm(c.body)).includes(lower(codex.limitPattern))) return 'limit';
 		return 'pending';
