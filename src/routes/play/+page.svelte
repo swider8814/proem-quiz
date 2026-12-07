@@ -187,13 +187,33 @@
 
 	type FixReply = { ok?: boolean; error?: string; pass?: string; nick?: string; members?: string[] };
 
+	/** Przepustka „Popraw nazwę” zapisana na telefonie – przetrwa odświeżenie strony aż do ponownego dołączenia. */
+	const fixKey = (p: string) => `pq:fix:${p}`;
+	function forgetFix() {
+		if (fix) store.del(fixKey(fix.pin));
+		fix = null;
+	}
+
 	/** Prośba prowadzącego o poprawienie nazwy: stary token przestaje działać, zostaje przepustka. */
 	function startFix(p: string, r: { pass?: string; nick?: string; members?: string[] }) {
 		if (typeof r.pass !== 'string') return;
 		store.del(sessionKey(p));
 		fix = { pin: p, pass: r.pass, nick: typeof r.nick === 'string' ? r.nick : '', members: Array.isArray(r.members) ? r.members.filter((m) => typeof m === 'string') : [] };
+		store.set(fixKey(p), JSON.stringify(fix));
 		gs = null;
 		phase = 'fixname';
+	}
+
+	/** Po odświeżeniu strony: niewykorzystana przepustka dla tego PIN-u wraca na ekran „Popraw nazwę”. */
+	function restoreFix(p: string) {
+		try {
+			const f = JSON.parse(store.get(fixKey(p)) ?? 'null');
+			if (f && typeof f.pass === 'string') startFix(p, f);
+			return !!fix;
+		} catch {
+			store.del(fixKey(p));
+			return false;
+		}
 	}
 
 	/** „Popraw nazwę” na telefonie: formularz dołączania z dawną nazwą (serwer rozłączył telefon przy usunięciu). */
@@ -212,7 +232,11 @@
 		busy = false;
 		if (!r.ok) {
 			error = errText(locale, r.error ?? 'default');
-			if (r.error === 'no-game' || r.error === 'game-ended') fix = null;
+			// Gra się skończyła albo zniknęła – przepustka nic nie da; wracamy do wpisywania PIN-u (z komunikatem).
+			if (r.error === 'no-game' || r.error === 'game-ended') {
+				forgetFix();
+				phase = 'pin';
+			}
 			return;
 		}
 		pin = fix.pin;
@@ -265,6 +289,7 @@
 		const token = tryPin ? store.get(sessionKey(tryPin)) : null;
 		let destroyed = false;
 		(async () => {
+			if (tryPin && !token && restoreFix(tryPin)) return;
 			if (tryPin && token) {
 				const res = await resumePlayer(
 					async () => {
@@ -347,7 +372,7 @@
 		}
 		store.set(sessionKey(r.pin), r.token);
 		store.set('pq:last', r.pin);
-		fix = null; // przepustka zużyta
+		forgetFix(); // przepustka zużyta
 	}
 
 	async function answer(payload: Record<string, unknown>) {

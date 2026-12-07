@@ -80,6 +80,10 @@ try {
 	await a.waitForSelector('text=Prowadzący prosi o poprawienie nazwy.');
 	ok(actions.join(',') === 'fix,ban,cancel', `okno usuwania: Popraw nazwę / Usuń i zablokuj / Anuluj (${actions})`);
 	await snap(a, 'lock-03-telefon-popraw');
+	// Odświeżenie strony przed poprawieniem nazwy nie gubi przepustki (review Codexa).
+	await a.reload();
+	await a.waitForSelector('text=Prowadzący prosi o poprawienie nazwy.');
+	ok(true, 'po odświeżeniu telefon nadal może poprawić nazwę');
 	await a.click('button:has-text("Popraw nazwę")');
 	await a.waitForSelector('input.g-input:not(.member)');
 	ok((await a.inputValue('input.g-input:not(.member)')) === 'Druzyan' && (await a.inputValue('input.member >> nth=0')) === 'Ola', 'formularz z dawną nazwą i członkami drużyny');
@@ -126,6 +130,17 @@ try {
 	await host.click('.side li:has-text("Orły") .mini[aria-label^="Usuń gracza"]');
 	await b.waitForSelector('text=Prowadzący usunął Cię z gry.');
 	ok(true, '„Usuń i zablokuj”: dotychczasowy komunikat');
+
+	// 7. Gra kończy się, zanim gracz kliknie „Popraw nazwę” – telefon wraca do ekranu PIN-u z komunikatem (review Codexa).
+	dlg.once('dialog', (d) => d.choose('fix'));
+	await host.click('.side li:has-text("Drużyna Śnieżki") .mini[aria-label^="Usuń gracza"]');
+	await a.waitForSelector('text=Prowadzący prosi o poprawienie nazwy.');
+	dlg.once('dialog', (d) => d.accept());
+	await host.click('.game button.g-btn:has-text("Zakończ grę")');
+	await host.waitForSelector('.podium', { timeout: 15000 }).catch(() => {});
+	await a.click('button:has-text("Popraw nazwę")');
+	await a.waitForSelector('#pin');
+	ok(await a.isVisible('.err'), `gra zakończona: ekran PIN-u z komunikatem (${(await a.textContent('.err'))?.trim()})`);
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);
 } finally {
