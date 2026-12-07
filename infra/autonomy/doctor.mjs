@@ -23,6 +23,7 @@ const LABELS = {
 	'automation:running': '1d76db',
 	'automation:needs-human': 'b60205',
 	'keeper:hold': 'fbca04',
+	'automation:report': 'c5def5',
 	'role:code': '5319e7',
 	'role:qa': '5319e7',
 	'role:design': '5319e7',
@@ -35,6 +36,11 @@ async function main() {
 	try {
 		cfg = loadConfig();
 		ok(`konfiguracja: ${cfg.configPath}`);
+		// #142: auto-merge dla całego kodu poza ścieżkami chronionymi. Węższa lista w pliku hosta = świadome zawężenie.
+		cfg.autoMergePaths.includes('**')
+			? ok(`auto-merge: wszystko poza ${cfg.protectedPaths.length} ścieżkami chronionymi`)
+			: warn(`auto-merge tylko dla: ${cfg.autoMergePaths.join(', ')} – reszta trafia do człowieka (ustaw "autoMergePaths": ["**"], żeby scalać cały kod poza ochroną)`);
+		ok(`poprawki PR-ów: odświeżenie ≤ ${cfg.fixes.maxRefresh}, uwagi Codexa ≤ ${cfg.fixes.maxCodexRounds}, poprawka testów ≤ ${cfg.fixes.maxTestFixes}; nowe zgłoszenia przy < ${cfg.maxOpenPrs} otwartych PR-ach`);
 	} catch (e) {
 		return bad(e.message);
 	}

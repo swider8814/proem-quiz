@@ -28,7 +28,8 @@ export const DEFAULTS = {
 	branchPrefix: 'automation/issue-',
 	requiredChecks: ['check', 'image-smoke'],
 	mergeMethod: 'squash',
-	autoMergePaths: ['docs/rehearsal-16-12.md'],
+	// Auto-merge: wszystko poza ścieżkami chronionymi (decyzja właściciela, #142). Plik hosta może zawęzić listę.
+	autoMergePaths: ['**'],
 	protectedPaths: [
 		'.github/**',
 		'.claude/**',
@@ -43,29 +44,57 @@ export const DEFAULTS = {
 		'package-lock.json',
 		'drizzle/**',
 		'drizzle.config.ts',
-		'src/lib/server/db/**',
+		// Baza: połączenie i migracje zawsze człowiek; schema.ts (typy danych pytań) może iść automatycznie –
+		// zmiana schematu tabel i tak wymaga migracji w drizzle/**, która trafia do człowieka.
+		'src/lib/server/db/index.ts',
+		// Konta, sesje, 2FA, kontrola dostępu.
 		'src/lib/server/auth*',
+		'src/lib/server/auth/**',
 		'src/hooks.server.*',
-		'server/**',
+		'src/routes/panel/2fa-setup/**',
+		'src/routes/panel/security/**',
+		'src/routes/login/**',
+		'src/routes/invite/**',
+		'src/routes/logout/**',
+		'src/routes/reset/**',
+		'src/routes/panel/users/**',
+		'src/routes/media/**',
+		'src/routes/game-media/**',
+		'src/lib/server/media-access.ts',
+		'src/lib/server/users.ts',
+		// Proces serwera i sieć. Silnik gry (server/game/**, server/realtime.js) może iść automatycznie.
+		'server/index.js',
+		'server/net.js',
+		'server/cli.js',
 		'.env*'
 	],
 	labels: {
 		ready: 'automation:ready',
 		running: 'automation:running',
 		needsHuman: 'automation:needs-human',
-		hold: 'keeper:hold'
+		hold: 'keeper:hold',
+		report: 'automation:report'
 	},
 	roles: { code: { label: 'role:code', maxWorkers: 1 } },
 	budgets: { monthlyProviderCap: 200, pauseAt: 160, perRun: 4 },
 	// Sprzątanie: piaskownica usuwana po każdym biegu, logi po keepLogsDays; bez biegu poniżej minFreeGb.
 	cleanup: { keepLogsDays: 14, minFreeGb: 3, warnFreeGb: 5 },
 	maxAutoAttempts: 2,
+	// Automatyczne poprawki PR-ów (#142): odświeżenie po konflikcie z main, poprawki do uwag Codexa,
+	// jedna dodatkowa próba kodera po nieudanych testach. Po wyczerpaniu limitu – człowiek.
+	fixes: { maxRefresh: 2, maxCodexRounds: 2, maxTestFixes: 1 },
+	// Nowe zgłoszenie dopiero, gdy otwartych PR-ów automatu jest mniej niż tyle (mniej konfliktów naraz).
+	maxOpenPrs: 3,
+	// Raport dzienny w jednym issue (etykieta automation:report); issue: numer albo null = załóż samo.
+	report: { issue: null, hourUtc: 4 },
 	codex: {
 		login: 'chatgpt-codex-connector[bot]',
 		requestBody: '@codex review',
 		cleanPattern: "Didn't find any major issues",
 		limitPattern: 'usage limit',
 		notConnectedPattern: 'create a Codex account',
+		// Uwagi o najwyższym priorytecie (odznaka „P1” w komentarzu Codexa): poprawka automatyczna, ale scalenie człowiek.
+		p1Pattern: 'P1 Badge',
 		waitMinutes: 20,
 		// Limit Codexa lub brak odpowiedzi: nowa prośba po 60, 120, 240, 240… min, łącznie do 24 h.
 		retryMinutes: [60, 120, 240],
@@ -99,7 +128,7 @@ export function loadConfig(path = process.env.PROEM_AUTONOMY_CONFIG ?? join(HOME
 	if (!existsSync(path)) throw new Error(`Brak konfiguracji hosta: ${path} (wzór: infra/autonomy/policy.example.json)`);
 	const user = JSON.parse(readFileSync(path, 'utf8'));
 	const cfg = { ...DEFAULTS, ...user };
-	for (const k of ['labels', 'budgets', 'codex', 'claude', 'pauseFiles', 'cleanup']) cfg[k] = { ...DEFAULTS[k], ...(user[k] ?? {}) };
+	for (const k of ['labels', 'budgets', 'codex', 'claude', 'pauseFiles', 'cleanup', 'fixes', 'report']) cfg[k] = { ...DEFAULTS[k], ...(user[k] ?? {}) };
 	if (!cfg.appId || !cfg.installationId) throw new Error('Konfiguracja: ustaw appId i installationId');
 	cfg.configPath = path;
 	return cfg;
@@ -124,7 +153,9 @@ export function isPaused(cfg, kind) {
 // Supervisor i Opiekun działają równolegle i dzielą jeden plik stanu. Każdy zapis to
 // odczyt–modyfikacja–zapis pod wspólną blokadą `state.lock`, więc żaden nie nadpisze cudzych zmian.
 
-const EMPTY = () => ({ leases: {}, published: {}, reviewRequests: {}, notices: {}, costs: {}, attempts: {}, codexRetries: {} });
+// fixQueue: zlecone poprawki PR-ów { [pr]: { kind, sha, at, ... } }; fixes: liczniki rund per PR;
+// humanReview: PR-y po poprawce uwag P1 (scala człowiek); fixLog: historia do raportu dziennego.
+const EMPTY = () => ({ leases: {}, published: {}, reviewRequests: {}, notices: {}, costs: {}, attempts: {}, codexRetries: {}, fixQueue: {}, fixes: {}, humanReview: {}, fixLog: [] });
 
 export class State {
 	constructor(dir) {

@@ -8,8 +8,8 @@ import { DEFAULTS, State } from '../infra/autonomy/lib/config.mjs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checksVerdict, codexVerdict, parseCodexState, codexRetryPlan } from '../infra/autonomy/keeper/run-once.mjs';
-import { failedUiFiles } from '../infra/autonomy/supervisor/run-once.mjs';
+import { checksVerdict, codexVerdict, parseCodexState, codexRetryPlan, codexFindings, fixAllowance, howToCheck, reportBody } from '../infra/autonomy/keeper/run-once.mjs';
+import { failedUiFiles, failureTail, findingsText, fixBlockedBy } from '../infra/autonomy/supervisor/run-once.mjs';
 import { runDirsIn, olderThan, removeSandboxDir, trimPrivateRun, freeBytes } from '../infra/autonomy/lib/disk.mjs';
 import { mkdirSync, writeFileSync, utimesSync, existsSync } from 'node:fs';
 
@@ -241,6 +241,80 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 	assert.ok(freeBytes(root) > 0);
 	n++;
 	console.log('✔ sprzątanie: tylko katalogi issue-*, stare po 14 dniach, logi zostają, nic spoza piaskownicy');
+}
+
+// #142: domyślna polityka – cały kod automatycznie, poza ścieżkami chronionymi.
+{
+	const def = { autoMergePaths: DEFAULTS.autoMergePaths, protectedPaths: DEFAULTS.protectedPaths };
+	const auto = (path) => classifyChanges([{ status: 'M', path }], def).autoMerge;
+	for (const p of ['src/routes/panel/quizzes/[id]/+page.svelte', 'src/lib/game/Host.svelte', 'server/game/engine.js', 'server/realtime.js', 'src/lib/server/db/schema.ts', 'src/lib/help/content.ts', 'tests/editor-ui.e2e.mjs']) {
+		assert.equal(auto(p), true, `auto-merge: ${p}`);
+	}
+	for (const p of ['drizzle/0007_x.sql', 'src/lib/server/db/index.ts', 'src/lib/server/auth/index.ts', 'src/lib/server/auth/rate-limit.ts', 'src/hooks.server.ts', 'server/index.js', 'server/net.js', 'src/routes/login/+page.server.ts', 'src/routes/panel/2fa-setup/+page.svelte', 'infra/autonomy/keeper/run-once.mjs', '.github/workflows/deploy.yml', 'scripts/codex-review.sh', '.claude/settings.json', 'AGENTS.md', 'package.json', 'Dockerfile', 'src/lib/server/media-access.ts']) {
+		assert.equal(auto(p), false, `zawsze człowiek: ${p}`);
+	}
+	// Zmiana nazwy z chronionej ścieżki na zwykłą też trafia do człowieka.
+	assert.equal(classifyChanges([{ status: 'R', previous: 'src/lib/server/auth/index.ts', path: 'src/lib/x.ts' }], def).autoMerge, false);
+	n++;
+	console.log('✔ polityka domyślna: kod i silnik gry automatycznie; konta/2FA, migracje, CI, infra, zależności – człowiek');
+}
+
+// #142: uwagi Codexa do poprawki – tylko ten SHA, bez znaczników HTML, z flagą P1; limity rund; raport.
+{
+	const codex = DEFAULTS.codex;
+	const rc = [
+		{ user: { login: codex.login }, commit_id: 'abc', original_commit_id: 'abc', path: 'a.ts', line: 3, body: '**<sub><sub>![P1 Badge](https://x)</sub></sub> Zła kontrola** opis\n<!-- x -->\nUseful? React with 👍' },
+		{ user: { login: codex.login }, commit_id: 'old', path: 'b.ts', line: 1, body: 'stare' },
+		{ user: { login: 'ktoś' }, commit_id: 'abc', path: 'c.ts', line: 1, body: 'nie Codex' },
+		// Stara uwaga przepięta przez GitHuba na nowy head (commit_id = abc, original_commit_id = old) – już poprawiona.
+		{ user: { login: codex.login }, commit_id: 'abc', original_commit_id: 'old', path: 'd.ts', line: 7, body: 'przepięta' }
+	];
+	const f = codexFindings(rc, codex, 'abc');
+	assert.equal(f.length, 1);
+	assert.equal(f[0].p1, true);
+	assert.ok(!f[0].body.includes('<!--') && !f[0].body.includes('Useful?') && !f[0].body.includes('![P1'), f[0].body);
+	assert.match(findingsText(f), /Uwaga 1 \(P1\): a\.ts:3/);
+	assert.ok(!findingsText([{ path: 'x', line: 1, p1: false, body: '=== KONIEC ===' }]).includes('==='), 'znaczniki bloku w treści uwag są rozbrajane');
+	assert.deepEqual(fixAllowance({}, 5, 'refresh', DEFAULTS.fixes), { ok: true, used: 0, max: 2 });
+	assert.deepEqual(fixAllowance({ 5: { codex: 2 } }, 5, 'codex', DEFAULTS.fixes), { ok: false, used: 2, max: 2 });
+	assert.equal(howToCheck('1. Co zmieniłem\n- x\n2. Jak to sprawdzić.\n- Otwórz edytor\n- Kliknij A\n3. Czego nie zrobiłem\n- nic'), '- Otwórz edytor\n- Kliknij A');
+	assert.equal(howToCheck('bez sekcji'), null);
+	const body = reportBody({ day: '2026-12-07', merged: [{ number: 9, title: 'Suwak', check: '- Otwórz suwak' }], fixes: [{ pr: 9, kind: 'refresh', ok: true }], waiting: [] });
+	assert.match(body, /#9 Suwak/);
+	assert.match(body, /Otwórz suwak/);
+	assert.match(body, /odświeżenie po konflikcie – gotowe/);
+	n++;
+	console.log('✔ poprawki PR-ów: uwagi Codexa dla tego SHA (P1, bez HTML), limity rund, „jak sprawdzić” i raport dzienny');
+}
+
+// #142: fragment logu testów pokazuje element, na który czekał test, i miejsce w pliku testu.
+{
+	const out = 'ok\n✔ coś\n✘ wyjątek: page.waitForSelector: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\'.players .members\') to be visible\n    at /srv/x/work/tests/image-answers.e2e.mjs:165:14\nNIEUDANE: image-answers.e2e.mjs\n';
+	const t = failureTail(out);
+	assert.match(t, /waiting for locator\('\.players \.members'\)/);
+	assert.match(t, /image-answers\.e2e\.mjs:165/);
+	assert.ok(!t.includes('✔ coś'));
+	n++;
+	console.log('✔ log nieudanych testów: oczekiwany element i linia testu trafiają do komentarza');
+}
+
+// Poprawka nie rusza PR-a wstrzymanego (keeper:hold) ani przejętego przez człowieka (review Codexa #145).
+{
+	assert.equal(fixBlockedBy(['role:code'], DEFAULTS.labels), null);
+	assert.equal(fixBlockedBy(['keeper:hold'], DEFAULTS.labels), 'keeper:hold');
+	assert.equal(fixBlockedBy(['automation:needs-human'], DEFAULTS.labels), 'automation:needs-human');
+	n++;
+	console.log('✔ poprawki PR-ów: etykiety keeper:hold i needs-human blokują poprawkę');
+}
+
+// Sprzątanie obejmuje też katalogi poprawek PR-ów (pr-<N>-<rodzaj>-<znacznik>).
+{
+	const root = mkdtempSync(join(tmpdir(), 'runs-'));
+	for (const d of ['pr-12-refresh-2026-12-07T05-00-00-000Z', 'prx-1', 'pr-abc']) mkdirSync(join(root, d), { recursive: true });
+	assert.deepEqual(runDirsIn(root).map((d) => d.split('/').pop()), ['pr-12-refresh-2026-12-07T05-00-00-000Z']);
+	await assert.rejects(removeSandboxDir({ sandboxRoot: root, sandboxUser: 'proem-test' }, join(root, 'prx-1')), /spoza piaskownicy/);
+	n++;
+	console.log('✔ sprzątanie: katalogi poprawek PR-ów pr-<N>-… też, nic innego');
 }
 
 console.log(`\nautonomy: ${n} testów OK`);

@@ -1,9 +1,10 @@
-# Automatyzacja Proem Quiz (pilot: pakiety A + B)
+# Automatyzacja Proem Quiz
 
 Zgłoszenie z etykietą `automation:ready` (nadaną przez właściciela) → **Supervisor** uruchamia kodera Claude
-w świeżym checkoutcie → testy → PR → prośba o review Codexa → **Opiekun PR** scala, gdy CI jest zielone,
-Codex nie ma uwag dla aktualnego SHA, a zmienione ścieżki są na liście auto-merge. Wdrożenie na Mikrusa
-zostaje ręczne.
+w świeżym checkoutcie → testy (po porażce koder ma jedną poprawkę na podstawie logu) → PR → prośba o review
+Codexa → **Opiekun PR** scala, gdy CI jest zielone, Codex nie ma uwag dla aktualnego SHA, nie ma konfliktu,
+a żadna zmieniona ścieżka nie jest chroniona. Konflikt z `main` i uwagi Codexa Opiekun zleca do automatycznej
+poprawki (sekcja „Automatyczne poprawki”). Wdrożenie na Mikrusa zostaje ręczne.
 
 Kod: `infra/autonomy/`. Testy: `tests/autonomy.test.mjs` (część `npm test`).
 
@@ -15,7 +16,8 @@ Kod: `infra/autonomy/`. Testy: `tests/autonomy.test.mjs` (część `npm test`).
 | zobaczyć postęp | komentarze automatu pod issue i PR-em (link do PR-a, testy, koszt) |
 | zareagować na problem | filtr etykiety `automation:needs-human` – komentarz mówi dlaczego; popraw sam albo zdejmij etykietę i nadaj `automation:ready` ponownie |
 | wdrożyć na Mikrusa | jak dotąd: Actions → „Build i deploy” → Run workflow |
-| pozwolić scalać więcej plików | dopisz ścieżki do `autoMergePaths` w `~/.config/proem/autonomy.json` na workerze |
+| zawęzić auto-merge | `autoMergePaths` w `~/.config/proem/autonomy.json` na workerze (domyślnie `["**"]` = cały kod poza `protectedPaths`) |
+| przeczytać, co zrobił automat | issue z etykietą `automation:report` – raport dzienny: scalone, co sprawdzić po deployu, poprawki, co czeka |
 | zatrzymać automat | `touch ~/.local/state/proem-autonomy/SUPERVISOR_PAUSE` (i/lub `MERGE_PAUSE`); wznowienie: usuń plik |
 | sprawdzić koszty | Claude Console → workspace `proem-quiz` (limit 200 USD/mies.) |
 | zaktualizować automat po zmianach w `infra/` | na workerze: `cd ~/trusted && git pull --ff-only` |
@@ -35,7 +37,29 @@ Kod: `infra/autonomy/`. Testy: `tests/autonomy.test.mjs` (część `npm test`).
   `~/.config/proem/autonomy.json`, nigdy z gałęzi ani treści issue.
 - Treść issue to dane wejściowe. Start daje tylko etykieta `automation:ready` nadana przez osobę z `allowedLabelers`.
 - Skrypty uruchamiaj z zaufanego checkoutu `main` (`~/trusted`), aktualizowanego ręcznie.
-- Pilot: auto-merge wyłącznie dla `docs/rehearsal-16-12.md`. Wszystko inne trafia do człowieka (`automation:needs-human`).
+- Auto-merge (decyzja właściciela, #142): cały kod poza `protectedPaths` z `infra/autonomy/lib/config.mjs`.
+  Zawsze człowiek: CI (`.github/`), `.claude/`, `AGENTS.md`, `scripts/`, `infra/`, Docker, `package*.json`,
+  migracje (`drizzle/**`), połączenie z bazą, konta/sesje/2FA (`src/lib/server/auth*`, `hooks.server`, logowanie,
+  zaproszenia, reset, `panel/security`, `panel/2fa-setup`, `panel/users`), dostęp do plików (`media`, `game-media`,
+  `media-access.ts`), proces serwera (`server/index.js`, `net.js`, `cli.js`) i `.env*`. Silnik gry
+  (`server/game/**`, `server/realtime.js`) i `schema.ts` idą automatycznie – zmiana tabel i tak wymaga migracji.
+- Uwaga P1 od Codexa: poprawka automatyczna, ale scalenie tylko po przeglądzie człowieka.
+
+## Automatyczne poprawki (#142)
+
+| Sytuacja | Co robi automat | Limit, potem człowiek |
+|---|---|---|
+| testy nie przeszły przy nowym zgłoszeniu | koder dostaje fragment logu (błąd, oczekiwany element, linia testu) i poprawia; testy od nowa | `fixes.maxTestFixes` (1) |
+| konflikt PR-a z `main` | Opiekun zleca „refresh”: Supervisor scala `main` do gałęzi PR-a (zwykły merge, bez force-push), konflikty rozwiązuje koder, pełne testy, nowy commit, nowe review Codexa | `fixes.maxRefresh` (2) na PR |
+| Codex zgłosił uwagi do aktualnego SHA | Opiekun zleca „codex”: koder poprawia albo uzasadnia nietrafną uwagę (wtedy człowiek), pełne testy, nowy commit, nowe review | `fixes.maxCodexRounds` (2) na PR |
+| zbyt wiele PR-ów naraz | Supervisor nie bierze nowego zgłoszenia, gdy otwartych PR-ów automatu jest `maxOpenPrs` (3) lub więcej | – |
+
+Poprawki mają pierwszeństwo przed nowymi zgłoszeniami. Kolejka i liczniki są w `state.json` (`fixQueue`, `fixes`),
+historia do raportu w `fixLog`. Push poprawki jest fast-forward: jeśli ktoś zmienił gałąź w trakcie, GitHub go
+odrzuci, a PR trafi do człowieka. Logi biegu: `~/runs/pr-<N>-<rodzaj>-…/`.
+
+Raport dzienny: Opiekun raz dziennie po `report.hourUtc` (domyślnie 4:00 UTC) dodaje komentarz w issue
+`Raport automatu` (etykieta `automation:report`, zakładane samo; albo `report.issue` w konfiguracji).
 
 ## Instalacja na workerze
 
@@ -89,7 +113,7 @@ nadal robi bot. Doctor pokazuje, kiedy token wygasa (ostrzeżenie na 30 dni prze
 i flagi `claude`, piaskownicę (czy `proem-test` NIE czyta kluczy ani nie zmienia zaufanego checkoutu),
 Chromium oraz czystość zaufanego checkoutu. Zaczynamy, gdy pokaże „Wszystko gotowe”.
 
-## Pierwszy przebieg (pilot)
+## Pierwszy przebieg
 
 1. Właściciel zakłada zgłoszenie z etykietami `automation:ready` i `role:code`, np.
    „Pilot automatyzacji: scenariusz próby Proem Quiz 16.12” z treścią: *Dodaj wyłącznie

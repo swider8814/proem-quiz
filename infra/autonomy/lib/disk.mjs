@@ -10,11 +10,11 @@ export function freeBytes(path) {
 	return Number(s.bavail) * Number(s.bsize);
 }
 
-/** Tylko bezpośrednie katalogi biegów: <root>/issue-<N>-<znacznik>. Chroni przed usunięciem czegokolwiek innego. */
+/** Tylko bezpośrednie katalogi biegów: <root>/issue-<N>-<znacznik> i <root>/pr-<N>-<rodzaj>-<znacznik> (poprawki PR-ów). */
 export function runDirsIn(root) {
 	if (!existsSync(root)) return [];
 	return readdirSync(root, { withFileTypes: true })
-		.filter((d) => d.isDirectory() && /^issue-\d+-[\w-]+$/.test(d.name))
+		.filter((d) => d.isDirectory() && /^(?:issue|pr)-\d+-[\w-]+$/.test(d.name))
 		.map((d) => join(resolve(root), d.name));
 }
 
@@ -26,7 +26,7 @@ export function olderThan(dirs, days, now = Date.now()) {
 /** Usuwa katalog piaskownicy jako jej użytkownik (pliki należą do proem-test). */
 export async function removeSandboxDir(cfg, dir) {
 	const root = resolve(cfg.sandboxRoot);
-	if (!resolve(dir).startsWith(`${root}/issue-`)) throw new Error(`Odmowa usunięcia spoza piaskownicy: ${dir}`);
+	if (!/^(?:issue|pr)-\d+-/.test(resolve(dir).slice(root.length + 1)) || !resolve(dir).startsWith(`${root}/`)) throw new Error(`Odmowa usunięcia spoza piaskownicy: ${dir}`);
 	const r = await run('rm', ['-rf', '--one-file-system', resolve(dir)], { env: cleanEnv('/tmp'), asUser: cfg.sandboxUser });
 	return r.code === 0;
 }
