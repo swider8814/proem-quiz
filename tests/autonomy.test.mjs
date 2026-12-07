@@ -9,7 +9,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checksVerdict, codexVerdict, parseCodexState, codexRetryPlan, codexFindings, fixAllowance, howToCheck, reportBody } from '../infra/autonomy/keeper/run-once.mjs';
-import { failedUiFiles, failureTail, findingsText } from '../infra/autonomy/supervisor/run-once.mjs';
+import { failedUiFiles, failureTail, findingsText, fixBlockedBy } from '../infra/autonomy/supervisor/run-once.mjs';
 import { runDirsIn, olderThan, removeSandboxDir, trimPrivateRun, freeBytes } from '../infra/autonomy/lib/disk.mjs';
 import { mkdirSync, writeFileSync, utimesSync, existsSync } from 'node:fs';
 
@@ -294,6 +294,15 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 	assert.ok(!t.includes('✔ coś'));
 	n++;
 	console.log('✔ log nieudanych testów: oczekiwany element i linia testu trafiają do komentarza');
+}
+
+// Poprawka nie rusza PR-a wstrzymanego (keeper:hold) ani przejętego przez człowieka (review Codexa #145).
+{
+	assert.equal(fixBlockedBy(['role:code'], DEFAULTS.labels), null);
+	assert.equal(fixBlockedBy(['keeper:hold'], DEFAULTS.labels), 'keeper:hold');
+	assert.equal(fixBlockedBy(['automation:needs-human'], DEFAULTS.labels), 'automation:needs-human');
+	n++;
+	console.log('✔ poprawki PR-ów: etykiety keeper:hold i needs-human blokują poprawkę');
 }
 
 // Sprzątanie obejmuje też katalogi poprawek PR-ów (pr-<N>-<rodzaj>-<znacznik>).

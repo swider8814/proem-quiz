@@ -66,6 +66,20 @@ async function once(cfg, state) {
 	const jobs = Object.entries(state.data.fixQueue).sort((a, b) => Date.parse(a[1].at) - Date.parse(b[1].at));
 	if (jobs.length && !ONLY) {
 		const [pr, job] = jobs[0];
+		// Dzierżawa bez trwającego biegu (blokadę supervisora trzymamy my) = poprawka przerwana restartem lub awarią.
+		// Nie ponawiamy jej po cichu – inaczej każdy restart uruchamiałby płatnego kodera poza limitem rund (review Codexa).
+		if (state.data.leases[`pr-${pr}`]) {
+			log(`PR #${pr}: przerwana poprawka „${job.kind}” – oddaję człowiekowi.`);
+			if (!APPLY) return;
+			state.update((d) => {
+				delete d.fixQueue[pr];
+				delete d.leases[`pr-${pr}`];
+				d.fixLog.push({ pr: Number(pr), kind: job.kind, ok: false, note: 'przerwana (restart lub awaria)', at: new Date().toISOString() });
+			});
+			await gh.addLabels(Number(pr), [cfg.labels.needsHuman]);
+			if (state.once(`pr:${pr}:${job.sha}:fix-interrupted`)) await gh.comment(Number(pr), `🛑 Automatyczna poprawka „${job.kind}” została przerwana (restart lub awaria workera). Sprawdź PR; żeby automat spróbował ponownie, zdejmij etykietę \`${cfg.labels.needsHuman}\`.`);
+			return;
+		}
 		log(`Poprawka PR #${pr}: „${job.kind}” dla ${job.sha.slice(0, 7)} (runda ${job.round ?? 1}).`);
 		if (!APPLY) return log('Tryb tylko do odczytu – nic nie zmieniam.');
 		return fixPr(cfg, state, gh, Number(pr), job);
@@ -410,6 +424,11 @@ async function work(cfg, state, gh, it) {
 	}
 }
 
+/** Etykieta, która blokuje automatyczną poprawkę PR-a (wstrzymany lub przejęty przez człowieka), albo null. */
+export function fixBlockedBy(labelNames, labels) {
+	return [labels.hold, labels.needsHuman].find((l) => labelNames.includes(l)) ?? null;
+}
+
 /** Treść dla kodera przy uwagach Codexa (dane modelu w wydzielonym bloku). */
 export function findingsText(findings) {
 	return findings.map((f, i) => `### Uwaga ${i + 1}${f.p1 ? ' (P1)' : ''}: ${f.path}${f.line ? `:${f.line}` : ''}\n${f.body.replace(/===/g, '= = =')}`).join('\n\n');
@@ -434,6 +453,9 @@ async function fixPr(cfg, state, gh, N, job) {
 	try {
 		const pr = await gh.api('GET', gh.r(`/pulls/${N}`));
 		if (pr.state !== 'open') return done(false, 'PR zamknięty');
+		// Wstrzymany albo przejęty przez człowieka po zleceniu poprawki – nie ruszamy gałęzi (review Codexa).
+		const blocked = fixBlockedBy((pr.labels ?? []).map((l) => l.name), cfg.labels);
+		if (blocked) return done(false, `PR ma etykietę ${blocked} – poprawka anulowana`);
 		if (pr.head.sha !== job.sha) return done(false, `head zmienił się (${pr.head.sha.slice(0, 7)}) – Opiekun oceni PR od nowa`);
 		const branch = pr.head.ref;
 		const prHead = job.sha;
