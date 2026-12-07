@@ -542,6 +542,11 @@
 	);
 </script>
 
+<!-- Nazwa drużyny, a pod nią członkowie (#137): bez kropki doklejonej do nazwy, lista w jednym wierszu z wielokropkiem. -->
+{#snippet teamName(nick: string, members: string[] | undefined)}
+	<span class="nm" class:team={!!members?.length}><span class="nm-main">{nick}</span>{#if members?.length}<span class="members"><Icon name="users" size="1em" /><span class="mem-list">{members.join(', ')}</span></span>{/if}</span>
+{/snippet}
+
 {#snippet toggle(key: LobbyToggle, label: string, hint?: string)}
 	<label class="gs-row">
 		<span class="gs-text"><b>{label}</b>{#if hint}<small>{hint}</small>{/if}</span>
@@ -601,7 +606,7 @@
 				{#each hs.players ?? [] as p (p.id)}
 					<li class="g-chip player" class:off={!p.connected} in:scale={{ start: 0.6, duration: 300, easing: backOut }}>
 						{#if p.avatar != null}<Avatar id={p.avatar} size="1.7em" animated />{/if}
-						<span>{p.nick}{#if p.members?.length}<small class="members"> · {p.members.join(', ')}</small>{/if}</span>
+						{@render teamName(p.nick, p.members)}
 						{#if !isScreen}
 						<button class="mini" onclick={() => cmd('host:rename', { playerId: p.id })} aria-label="{L.randomNick}: {p.nick}" title={L.randomNick}><Icon name="replay" /></button>
 						<button class="mini" onclick={() => kickPlayer(p)} aria-label="{L.removePlayer}: {p.nick}" title={L.removePlayer}><Icon name="close" /></button>
@@ -776,7 +781,7 @@
 							<li class="g-box" class:top={!boardBefore && r.rank <= 3} class:up animate:flip={{ duration: BOARD_MOVE }} in:fly|global={{ y: 40, delay: 100 + i * 90, duration: 400 }}>
 								{#if place != null && place <= 3 && !boardBefore}<Medal place={place} />{:else}<span class="pos">{place != null ? `${place}.` : '–'}</span>{/if}
 								{#if r.avatar != null}<Avatar id={r.avatar} size="1.6em" />{/if}
-								<span class="nm">{r.nick}{#if r.members?.length}<small class="members"> · {r.members.join(', ')}</small>{/if}</span>
+								{@render teamName(r.nick, r.members)}
 								{#if up}<span class="moved" in:scale|global={{ duration: 300 }}>▲ {(r.prevRank ?? 0) - r.rank}</span>{/if}
 								<span class="sc">{#if boardBefore}{r.prevScore ?? 0}{:else}<CountUp from={r.prevScore ?? 0} to={r.score} />{/if}</span>
 							</li>
@@ -801,7 +806,7 @@
 							<li class="g-box" in:fly|global={{ x: -50, delay: PODIUM_REST + i * 110, duration: 400 }}>
 								<span class="pos">{r.rank}.</span>
 								{#if r.avatar != null}<Avatar id={r.avatar} size="1.6em" />{/if}
-								<span class="nm">{r.nick}{#if r.members?.length}<small class="members"> · {r.members.join(', ')}</small>{/if}</span><span class="sc">{r.score}</span>
+								{@render teamName(r.nick, r.members)}<span class="sc">{r.score}</span>
 							</li>
 						{/each}
 						{#if inCell && sm}
@@ -942,7 +947,19 @@
 	.ans-img { height: 13vh; max-width: 40%; object-fit: contain; background: #fff; border-radius: 0.3em; }
 	.pod-top { display: flex; align-items: flex-end; gap: 0.2em; }
 	.player { display: inline-flex; align-items: center; gap: 0.4em; }
-	.members { font-weight: 600; opacity: 0.75; font-size: 0.8em; }
+	.members { font-weight: 600; font-size: 0.8em; }
+	/* Przygaszony, ale pełny kolor (nie opacity) – na białym boksie kontrast ok. 8:1. */
+	.g-box .members, .g-chip .members { color: color-mix(in srgb, currentColor 75%, var(--surface)); }
+	/* Wiersz drużyny (#137): nazwa, pod nią członkowie z ikoną; lista przycinana wielokropkiem. */
+	.nm { min-width: 0; }
+	.nm.team { display: flex; flex-direction: column; line-height: 1.15; }
+	/* Przycinanie tylko w wierszu drużyny (blok w kolumnie flex). Zwykły nick zawija się jak dawniej – inaczej
+	   na wąskim ekranie wychodziłby na wynik (review Codexa). */
+	.nm.team .nm-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.nm .members { display: flex; align-items: center; gap: 0.35em; min-width: 0; font-size: 0.78em; font-weight: 700; margin-top: 0.1em; }
+	.mem-list { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.player .nm { max-width: 22em; }
+	.game[data-style='vivid'] .g-chip .members { color: inherit; }
 	.answers.talk { width: 100%; }
 	.answers.talk .g-tile { min-height: 7vh; font-size: 1.2em; }
 	.slide { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; }

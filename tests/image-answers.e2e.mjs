@@ -160,10 +160,16 @@ try {
 	ok((await team.$$('.avatars')).length === 0, 'postacie wyłączone w ustawieniach → brak wyboru postaci na telefonie');
 	ok((await team.$$('.snow span')).length > 0, 'motyw świąteczny: na telefonie pada śnieg');
 	await team.fill('input[aria-label="Imię 1"]', 'Ala');
+	// Pełna drużyna (6 osób, #137): długa lista członków przycinana w drugiej linii, wiersz się nie rozjeżdża.
+	for (const [i, n] of ['Bartek', 'Celina', 'Dominik', 'Ewelina', 'Franciszek'].entries()) {
+		await team.click('button:has-text("dodaj osobę")');
+		await team.fill(`input[aria-label="Imię ${i + 2}"]`, n);
+	}
 	await team.click('button:has-text("Dołącz do gry")');
 	await team.waitForSelector('text=Jesteś w grze!');
 	await host2.waitForSelector('.players .members');
 	ok((await host2.textContent('.players')).includes('Ala'), 'członek drużyny widoczny w poczekalni');
+	ok(await host2.evaluate(() => { const m = document.querySelector('.players .nm.team .members'); return !!m && !!m.querySelector('svg') && !m.textContent.includes('·') && m.previousElementSibling?.classList.contains('nm-main'); }), 'drużyna: członkowie w drugiej linii pod nazwą, z ikoną, bez kropki (#137)');
 	ok((await host2.$$('.snow span')).length > 0, 'motyw świąteczny: śnieg na ekranie prowadzącego');
 	// Zrzuty do podglądu: katalog tymczasowy procesu (TMPDIR), nie stała ścieżka we wspólnym /tmp.
 	await host2.screenshot({ path: path.join(os.tmpdir(), `xmas-host-${process.pid}.png`) });
