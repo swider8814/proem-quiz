@@ -47,6 +47,7 @@ try {
 	ok((await host.textContent('.closed-badge')).includes('Dołączanie zamknięte'), 'na ekranie przy PIN-ie: „Dołączanie zamknięte”');
 	const lb = await lock.boundingBox();
 	ok(lb.width >= 43.5 && lb.height >= 43.5, `kłódka na tablecie ≥ 44 px (${Math.round(lb.width)}×${Math.round(lb.height)})`);
+	await sleep(700); // koniec animacji wejścia gracza (in:scale od 0.6) – wcześniej przycisk jest mniejszy
 	const edit = await host.locator('.players .mini[aria-label^="Zmień nazwę"]').first().boundingBox();
 	ok(edit.width >= 43.5 && edit.height >= 43.5, `ołówek przy graczu ≥ 44 px (${Math.round(edit.width)})`);
 	await sleep(400);
