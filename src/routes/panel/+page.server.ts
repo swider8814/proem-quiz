@@ -18,7 +18,10 @@ const fold = (s: string) =>
 		.replace(/ł/g, 'l')
 		.trim();
 
-export const load: PageServerLoad = ({ locals, url }) => {
+/** Ostatnio wybrany filtr listy: „<id konta>:<filtr>” (cudzy wpis w tej samej przeglądarce jest pomijany). */
+const FILTER_COOKIE = 'pq_list_filter';
+
+export const load: PageServerLoad = ({ locals, url, cookies }) => {
 	const user = locals.user!;
 	const folders = listFolders(user);
 	const ids = new Set(folders.map((f) => f.id));
@@ -30,15 +33,34 @@ export const load: PageServerLoad = ({ locals, url }) => {
 
 	// „Moje” ma sens tylko, gdy na liście są też cudze quizy (udostępnione) albo dla admina.
 	const mineFilter = user.role === 'admin' || all.some((q) => !q.mine);
-	// Filtr: all | mine | none | <id folderu użytkownika>; nieznany folder = wszystkie.
-	const fParam = url.searchParams.get('f') ?? 'all';
-	const folder = fParam === 'none' ? 'none' : fParam === 'mine' && mineFilter ? 'mine' : ids.has(fParam) ? fParam : 'all';
+	// Filtr: all | mine | none | <id folderu użytkownika>. Domyślnie admin widzi swoje quizy, autor – wszystkie.
+	// Kolejność: parametr `f` w adresie, potem zapamiętany wybór; nieznany lub usunięty folder = filtr domyślny.
+	const fallback = user.role === 'admin' ? 'mine' : 'all';
+	const valid = (f: string | null | undefined) =>
+		f === 'all' || f === 'none' ? f : f === 'mine' && mineFilter ? 'mine' : f && ids.has(f) ? f : null;
+	const fParam = url.searchParams.get('f');
+	const saved = cookies.get(FILTER_COOKIE) ?? '';
+	const savedFilter = saved.startsWith(`${user.id}:`) ? saved.slice(user.id.length + 1) : null;
+	const folder = (fParam !== null ? valid(fParam) : valid(savedFilter)) ?? fallback;
+	// Zapamiętujemy tylko jawny, poprawny wybór (parametr `f`).
+	if (fParam !== null && valid(fParam) === fParam && savedFilter !== fParam) {
+		cookies.set(FILTER_COOKIE, `${user.id}:${fParam}`, {
+			path: '/panel',
+			httpOnly: true,
+			sameSite: 'lax',
+			secure: url.protocol === 'https:',
+			maxAge: 365 * 24 * 60 * 60
+		});
+	}
 	const query = (url.searchParams.get('q') ?? '').slice(0, 100);
 	// Szukamy w tytule i w imieniu i nazwisku autora („Kostia” pokaże jego quizy).
 	const needle = fold(query);
+	const matches = (q: (typeof all)[number]) => !needle || fold(q.title).includes(needle) || fold(q.ownerName ?? '').includes(needle);
 	const filtered = all.filter(
-		(q) => (folder === 'all' || (folder === 'mine' ? q.mine : folder === 'none' ? q.folderId === null : q.folderId === folder)) && (!needle || fold(q.title).includes(needle) || fold(q.ownerName ?? '').includes(needle))
+		(q) => (folder === 'all' || (folder === 'mine' ? q.mine : folder === 'none' ? q.folderId === null : q.folderId === folder)) && matches(q)
 	);
+	// „Moje” bez wyników: ile znalazłoby się we wszystkich (link „Szukaj we wszystkich”).
+	const foundAll = folder === 'mine' && needle && filtered.length === 0 ? all.filter(matches).length : 0;
 	const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
 	const page = Math.min(Math.max(1, Math.floor(Number(url.searchParams.get('p')) || 1)), pages);
 
@@ -49,6 +71,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		quizzes: quizCardDetails(filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)),
 		total: all.length,
 		found: filtered.length,
+		foundAll,
 		page,
 		pages,
 		folder,

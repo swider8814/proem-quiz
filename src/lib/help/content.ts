@@ -330,6 +330,7 @@ export const HELP: HelpSection[] = [
 			summary: 'Użytkownicy, motywy, logo i ustawienia.',
 			steps: [
 				'**Użytkownicy → Zaproś osobę**: podaj e-mail, imię, rolę (**Autor** albo **Administrator**) i język konta. Lektorom anglojęzycznym ustaw **English**, osobom z Ukrainy – **Українська**.',
+				'Lista quizów otwiera się na filtrze **Moje**. Gdy wybierzesz inny filtr, np. **Wszystkie**, panel zapamięta go na tym urządzeniu.',
 				'Link z zaproszenia działa 7 dni – potem kliknij **Nowy link**. Konto, które nie zostało aktywowane (np. z literówką w e-mailu), możesz **usunąć**. Aktywne konto można tylko **zablokować** – jego quizy zostają.',
 				'**Motywy**: styl ekranów, kolory, czcionka i logo. Autor wybiera motyw w ustawieniach quizu. Gdy motyw nie ma logo, w tym miejscu ekranu gry nic się nie wyświetla – nawet nazwa motywu.',
 				'**Ustawienia**: logo w panelu, stan kopii zapasowych i sekcja **O aplikacji** (wersja, miejsce na serwerze).',
@@ -341,6 +342,7 @@ export const HELP: HelpSection[] = [
 			summary: 'Users, themes, logo and settings.',
 			steps: [
 				'**Users → Invite a person**: enter the e-mail, name, role (**Author** or **Administrator**) and account language.',
+				'The quiz list opens on the **Mine** filter. When you pick another filter, e.g. **All**, the panel remembers it on this device.',
 				'The invitation link works for 7 days – after that click **New link**. An account that was never activated (e.g. a typo in the e-mail) can be **deleted**. Active accounts can only be **blocked** – their quizzes stay.',
 				'**Themes**: screen style, colours, font and logo. Authors pick a theme in the quiz settings. A theme without a logo shows nothing in that spot on the game screen – not even the theme name.',
 				'**Settings**: panel logo, backup status and the **About** section (version, server space).',
@@ -352,6 +354,7 @@ export const HELP: HelpSection[] = [
 			summary: 'Користувачі, теми, логотип і налаштування.',
 			steps: [
 				'**Користувачі → Запросити людину**: вкажіть ел. пошту, ім’я, роль (**Автор** або **Адміністратор**) і мову облікового запису.',
+				'Список вікторин відкривається з фільтром **Мої**. Коли ви вибираєте інший фільтр, напр. **Усі**, панель запам’ятовує його на цьому пристрої.',
 				'Посилання-запрошення діє 7 днів – потім натисніть **Нове посилання**. Обліковий запис, який не активували (напр. через помилку в адресі), можна **видалити**. Активний обліковий запис можна лише **заблокувати** – його вікторини залишаються.',
 				'**Теми**: стиль екранів, кольори, шрифт і логотип. Автор вибирає тему в налаштуваннях вікторини. Тема без логотипа нічого не показує в цьому місці на екрані гри – навіть назви теми.',
 				'**Налаштування**: логотип у панелі, стан резервних копій і розділ **Про застосунок** (версія, місце на сервері).',

@@ -9,12 +9,12 @@
 	const t = $derived(panelDict(data.lang));
 	const fmt = (d: Date | string) => new Date(d).toLocaleDateString(t.list.dateLocale, { day: 'numeric', month: 'short', year: 'numeric' });
 	const current = $derived(data.folders.find((f) => f.id === data.folder) ?? null);
-	/** Adres listy z zachowaniem filtra i wyszukiwania. */
+	/** Adres listy z zachowaniem filtra i wyszukiwania. Filtr zawsze jawnie: samo /panel otwiera zapamiętany albo domyślny. */
 	const href = (o: { f?: string; q?: string; p?: number }) => {
 		const sp = new URLSearchParams();
 		const f = o.f ?? data.folder;
 		const q = o.q ?? data.query;
-		if (f !== 'all') sp.set('f', f);
+		sp.set('f', f);
 		if (q) sp.set('q', q);
 		if (o.p && o.p > 1) sp.set('p', String(o.p));
 		const s = sp.toString();
@@ -81,7 +81,8 @@
 		<p class="muted">{t.list.emptyHint}</p>
 	</div>
 {:else}
-	<div class="filters">
+	<!-- Bez wstępnego pobierania po najechaniu: `load` zapamiętuje filtr z linku, więc liczy się tylko kliknięcie. -->
+	<div class="filters" data-sveltekit-preload-data="off">
 		<nav class="folders" aria-label={t.list.folders}>
 			<a class="chip" class:on={data.folder === 'all'} href={href({ f: 'all', p: 1 })}>{t.list.allQuizzes} <span>{data.total}</span></a>
 			{#if data.mineCount !== null}<a class="chip" class:on={data.folder === 'mine'} href={href({ f: 'mine', p: 1 })}>{t.list.mineQuizzes} <span>{data.mineCount}</span></a>{/if}
@@ -102,7 +103,7 @@
 		{/if}
 
 		<form method="GET" action="/panel" class="search" class:open={searchOpen} id="list-search">
-			{#if data.folder !== 'all'}<input type="hidden" name="f" value={data.folder} />{/if}
+			<input type="hidden" name="f" value={data.folder} />
 			<input bind:this={searchInput} name="q" type="search" value={data.query} placeholder={t.list.search} aria-label={t.list.search} maxlength="100" />
 			<button class="secondary" title={t.list.searchBtn}><Icon name="search" weight={2} /><span class="lbl">{t.list.searchBtn}</span></button>
 			{#if data.query}<a class="btn secondary" href={href({ q: '', p: 1 })} title={t.list.clearSearch}><Icon name="close" weight={2} /><span class="lbl">{t.list.clearSearch}</span></a>{/if}
@@ -128,7 +129,9 @@
 		</div>
 	{/if}
 
-	{#if data.quizzes.length === 0}
+	{#if data.quizzes.length === 0 && data.foundAll > 0}
+		<p class="muted" data-sveltekit-preload-data="off">{t.list.noResultsMine} <a href={href({ f: 'all', p: 1 })}>{t.list.searchAll}</a></p>
+	{:else if data.quizzes.length === 0}
 		<p class="muted">{t.list.noResults}</p>
 	{:else}
 		{#if data.query || data.pages > 1}<p class="muted count">{t.list.found(data.found)}</p>{/if}
@@ -184,7 +187,7 @@
 			{/each}
 		</ul>
 		{#if data.pages > 1}
-			<nav class="pager" aria-label={t.list.pagination}>
+			<nav class="pager" aria-label={t.list.pagination} data-sveltekit-preload-data="off">
 				{#if data.page > 1}<a class="btn secondary" href={href({ p: data.page - 1 })}>{t.list.prev}</a>{:else}<span class="btn secondary disabled">{t.list.prev}</span>{/if}
 				<span class="muted">{t.list.pageOf(data.page, data.pages)}</span>
 				{#if data.page < data.pages}<a class="btn secondary" href={href({ p: data.page + 1 })}>{t.list.next}</a>{:else}<span class="btn secondary disabled">{t.list.next}</span>{/if}
