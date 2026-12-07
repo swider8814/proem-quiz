@@ -213,14 +213,23 @@ function hostConnection(socket, games) {
 	command('host:next', (g) => g.next());
 	command('host:skip', (g) => (g.state === 'question' ? g.closeQuestion() : 'invalid-state'));
 	command('host:end', (g) => g.end());
+	// mode 'fix' – „Popraw nazwę” (bez blokady urządzenia, gracz może wrócić); domyślnie usunięcie z blokadą.
 	command('host:kick', (g, a) => {
 		const id = playerIdOf(a);
-		return id && g.kick(id) ? null : 'not-found';
+		return id && g.kick(id, a.mode === 'fix' ? 'fix' : 'ban') ? null : 'not-found';
 	});
+	// Bez `nick` – losowy nick; z `nick` (i członkami drużyny) – nazwa wpisana przez prowadzącego, punkty zostają.
 	command('host:rename', (g, a) => {
 		const id = playerIdOf(a);
-		return id && g.renameRandom(id) ? null : 'not-found';
+		if (!id) return 'not-found';
+		if (a.nick === undefined) return g.renameRandom(id) ? null : 'not-found';
+		const nick = str(a.nick, 100);
+		if (nick === null) return 'invalid';
+		const members = Array.isArray(a.members) ? a.members.slice(0, 20).map((m) => str(m, 40)).filter((m) => m !== null) : undefined;
+		return g.renameTo(id, { nick, members });
 	});
+	// Kłódka: zamknięcie / otwarcie dołączania nowych graczy (poczekalnia i trwająca gra).
+	command('host:lock', (g, a) => g.setJoinOpen(a.open));
 	// Ustawienia tej gry – tylko w poczekalni (sprawdza i waliduje Game.updateSettings).
 	command('host:settings', (g, a) => g.updateSettings(a.settings));
 	command('host:close', (g) => {
@@ -274,6 +283,9 @@ function playerConnection(socket, games) {
 		const found = findGame(arg, { allowEnded: false });
 		if (!found.game) return reply(ack, found);
 		const game = found.game;
+		// Zamknięte dołączanie widać już po wpisaniu PIN-u, a nie dopiero po wypełnieniu formularza.
+		const block = game.joinBlock(str(arg.pass, 100));
+		if (block) return reply(ack, { error: block });
 		reply(ack, {
 			ok: true,
 			title: game.quiz.title,
@@ -314,7 +326,8 @@ function playerConnection(socket, games) {
 			random: arg.random === true,
 			deviceId: str(arg.deviceId, 64),
 			avatar: Number.isInteger(arg.avatar) ? arg.avatar : undefined,
-			members
+			members,
+			pass: str(arg.pass, 100) ?? undefined
 		});
 		if ('error' in res) return reply(ack, { error: res.error });
 		reply(ack, { ok: true, token: res.token, pin: game.pin });
@@ -329,6 +342,9 @@ function playerConnection(socket, games) {
 		const game = pin ? games.get(pin) : null;
 		const player = game && token ? game.findByToken(token) : null;
 		if (!game || !player) {
+			// Telefon był offline, gdy prowadzący wybrał „Popraw nazwę” – dostaje przepustkę i dawną nazwę do poprawy.
+			const fix = game && token && !boundTo() ? game.fixPassForToken(token) : null;
+			if (fix) return reply(ack, { error: 'fix-name', pass: fix.pass, nick: fix.nick, members: fix.members });
 			limited(`rejoinfail:${ip}`, LIMITS.rejoinFail.max, LIMITS.rejoinFail.windowMs);
 			return reply(ack, { error: 'no-session' });
 		}
