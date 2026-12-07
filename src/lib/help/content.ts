@@ -172,7 +172,8 @@ export const HELP: HelpSection[] = [
 				'Okno widzów musi być widoczne na drugim ekranie. Pełny ekran na tym samym monitorze, za którym przełączasz się do prowadzenia (np. Ctrl + strzałka na Macu), przeglądarka usypia i obraz się nie odświeża. Gdy tak się stanie, widok prowadzącego pokaże ostrzeżenie.',
 				'Tablet albo jeden ekran powielony na telewizor: zostań w widoku prowadzącego i kliknij **Pełny ekran**. Widzowie widzą to samo co Ty.',
 				'Kliknij **Test dźwięku**, zanim wejdą gracze. Jeśli przeglądarka zablokuje dźwięk, kliknij dowolny przycisk na stronie.',
-				'Przy graczu w poczekalni: strzałka w kółku nadaje nowy losowy nick, **×** usuwa gracza (nie wróci z tego telefonu).',
+				'Przy graczu (w poczekalni, a w trakcie gry w panelu **Gracze**): ołówek otwiera **Zmień nazwę** – poprawisz literówkę w nicku lub nazwie drużyny, a punkty zostają. **Losuj** nadaje losowy nick. **×** usuwa gracza: **Popraw nazwę** odsyła telefon do formularza, żeby gracz wpisał nazwę jeszcze raz (w trakcie gry traci punkty), a **Usuń i zablokuj** sprawia, że z tego telefonu już nie wróci.',
+				'**Zamknij dołączanie** nie wpuszcza nowych graczy – w poczekalni i w trakcie gry. Kto już gra, wraca po utracie zasięgu bez przeszkód. **Otwórz dołączanie** znowu wpuszcza nowych, także po **Start**, nawet jeśli quiz nie pozwala dołączać w trakcie gry.',
 				'**Ustawienia** w poczekalni zmieniają tylko tę grę, np. tryb drużynowy albo muzykę. Quiz w edytorze zostaje bez zmian. Tryb drużynowy przełączysz, dopóki nikt nie dołączył, a po **Start** ustawień już nie zmienisz.',
 				'Gdy wszyscy są, kliknij **Start**. Dalej: **spacja** lub strzałka w prawo przechodzi do kolejnego kroku, **R** odtwarza fragment piosenki ponownie.',
 				'Na końcu jest podium, a raport zapisuje się sam.'
@@ -192,7 +193,8 @@ export const HELP: HelpSection[] = [
 				'The audience window must stay visible on the second screen. In full screen on the same monitor that you switch away from to host (e.g. Ctrl + arrow on a Mac), the browser puts it to sleep and the picture stops refreshing. When that happens, the host view shows a warning.',
 				'Tablet or one screen mirrored to the TV: stay in the host view and click **Full screen**. The audience sees the same as you.',
 				'Click **Sound test** before players join. If the browser blocks sound, click any button on the page.',
-				'Next to a player in the lobby: the circular arrow gives a new random nickname, **×** removes the player (they cannot rejoin from that phone).',
+				'Next to a player (in the lobby, and during the game in the **Players** panel): the pencil opens **Change name** – fix a typo in a nickname or team name and the points are kept. **Random** gives a random nickname. **×** removes the player: **Fix name** sends the phone back to the join form so the player can type the name again (during the game they lose their points), and **Remove and block** means they cannot come back from that phone.',
+				'**Close joining** keeps new players out – in the lobby and during the game. Players who are already in come back after losing signal as usual. **Open joining** lets new players in again, also after **Start**, even if the quiz does not allow joining during the game.',
 				'**Settings** in the lobby change only this game, e.g. team mode or music. The quiz in the editor stays the same. Team mode can be switched only until someone joins, and after **Start** the settings can no longer be changed.',
 				'When everyone is in, click **Start**. Then **space** or the right arrow moves to the next step, **R** replays the song clip.',
 				'The game ends with a podium and the report is saved automatically.'
@@ -212,7 +214,8 @@ export const HELP: HelpSection[] = [
 				'Вікно для глядачів має бути видимим на другому екрані. На повному екрані того самого монітора, з якого ви перемикаєтеся до керування (напр. Ctrl + стрілка на Mac), браузер присипляє його, і зображення не оновлюється. Тоді вигляд ведучого покаже попередження.',
 				'Планшет або один екран, продубльований на телевізор: залишайтеся у вигляді ведучого й натисніть **Повний екран**. Глядачі бачать те саме, що й ви.',
 				'Натисніть **Тест звуку**, перш ніж приєднаються гравці. Якщо браузер заблокує звук, натисніть будь-яку кнопку на сторінці.',
-				'Біля гравця в лобі: стрілка в колі дає новий випадковий нікнейм, **×** видаляє гравця (з цього телефона він не повернеться).',
+				'Біля гравця (у лобі, а під час гри – на панелі **Гравці**): олівець відкриває **Змінити назву** – виправте помилку в нікнеймі чи назві команди, бали зберігаються. **Випадкова** дає випадковий нікнейм. **×** видаляє гравця: **Виправити назву** повертає телефон до форми, щоб гравець ввів назву ще раз (під час гри бали пропадають), а **Видалити й заблокувати** означає, що з цього телефона він уже не повернеться.',
+				'**Закрити приєднання** не впускає нових гравців – у лобі й під час гри. Ті, хто вже грає, повертаються після втрати зв’язку як зазвичай. **Відкрити приєднання** знову впускає нових, також після **Починаємо**, навіть якщо вікторина не дозволяє приєднуватися під час гри.',
 				'**Налаштування** в лобі змінюють лише цю гру, напр. командний режим чи музику. Вікторина в редакторі не змінюється. Командний режим можна перемкнути, доки ніхто не приєднався, а після **Починаємо** налаштування вже не змінити.',
 				'Коли всі на місці, натисніть **Починаємо**. Далі **пробіл** або стрілка праворуч переходить до наступного кроку, **R** повторює фрагмент пісні.',
 				'Наприкінці – п’єдестал, а звіт зберігається автоматично.'

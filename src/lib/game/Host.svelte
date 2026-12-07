@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ask as askDialog, dialogState } from '#lib/dialog.svelte.js';
+	import { choose as chooseDialog, ask as askDialog, dialogState } from '#lib/dialog.svelte.js';
 	import { page } from '$app/state';
 	import { panelDict } from '#lib/i18n/panel.js';
 	import { onMount, tick } from 'svelte';
@@ -59,13 +59,13 @@
 	type HS = {
 		pin: string; state: 'lobby' | 'intro' | 'question' | 'reveal' | 'leaderboard' | 'ended';
 		title: string; locale: string; theme: GameTheme; settings: GameSettings;
-		totalQuestions: number; players?: { id: string; nick: string; avatar?: number; connected: boolean; members?: string[] }[]; playerCount: number;
+		totalQuestions: number; players?: { id: string; nick: string; avatar?: number; connected: boolean; members?: string[] }[]; playerCount: number; joinOpen?: boolean;
 		now: number; question?: HQ; deadline?: number | null; introEnds?: number | null; answered?: number;
 		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; margin?: number; unit?: string; explanation?: string; explanationTranslation?: string | null };
 		distribution?: { counts?: number[]; correct?: number; wrong?: number; average?: number | null };
 		ranking?: { id: string; nick: string; avatar?: number; score: number; rank: number; members?: string[]; prevRank?: number; prevScore?: number }[];
 		summary?: { players: number; questions: number; correctPct: number | null; hardest: { n: number; prompt: string; pct: number } | null };
-		standings?: { id: string; nick: string; avatar?: number; score: number; rank: number; connected: boolean }[];
+		standings?: { id: string; nick: string; avatar?: number; score: number; rank: number; connected: boolean; members?: string[] }[];
 	};
 	type ScreenMsg =
 		| { t: 'state'; hs: HS; offset: number; answered: { count: number; total: number }; playing: boolean; qr: string; joinHost: string }
@@ -373,8 +373,76 @@
 		stopPodium = playPodium(set?.podiumSound ?? 'fanfare', { firstAt: PODIUM_DELAY[0], url: set?.podiumUrl });
 	}
 
+	/** Usunięcie gracza: „Popraw nazwę” (może wrócić, także przy zamkniętym dołączaniu) albo z blokadą telefonu. */
 	async function kickPlayer(p: { id: string; nick: string }) {
-		if (await askDialog({ message: PH.kickConfirm(p.nick), confirmLabel: PH.kickBtn, cancelLabel: PD.common.cancel, danger: true })) cmd('host:kick', { playerId: p.id });
+		const choice = await chooseDialog({
+			title: PH.kickTitle(p.nick),
+			message: hs?.state === 'lobby' ? PH.kickMsg : PH.kickMsgGame,
+			actions: [
+				{ id: 'fix', label: PH.kickFix, kind: 'primary' },
+				{ id: 'ban', label: PH.kickBan, kind: 'danger', icon: 'trash' },
+				{ id: 'cancel', label: PD.common.cancel, kind: 'secondary' }
+			]
+		});
+		if (choice === 'fix' || choice === 'ban') cmd('host:kick', { playerId: p.id, mode: choice });
+	}
+
+	/** Kłódka: zamknięcie / otwarcie dołączania nowych graczy. */
+	async function toggleJoin() {
+		if (!socket || !hs || hs.state === 'ended') return;
+		const r = await ask<{ ok?: boolean; error?: string }>(socket, 'host:lock', { open: !hs.joinOpen });
+		error = r.ok ? '' : PH.lockFailed;
+	}
+
+	// ── Zmiana nazwy gracza / drużyny (literówka) – punkty zostają ──
+	/** Jak MAX_MEMBERS w server/game/engine.js. */
+	const MAX_MEMBERS = 6;
+	let renameDlg: HTMLDialogElement | undefined = $state();
+	let renaming = $state<{ id: string; nick: string; members: string[] } | null>(null);
+	let renameNick = $state('');
+	let renameMembers = $state<string[]>([]);
+	let renameError = $state('');
+	let renameBusy = $state(false);
+
+	function openRename(p: { id: string; nick: string; members?: string[] }) {
+		renaming = { id: p.id, nick: p.nick, members: p.members ?? [] };
+		renameNick = p.nick;
+		renameMembers = hs?.settings.teamMode ? [...(p.members ?? []), ''].slice(0, MAX_MEMBERS) : [];
+		renameError = '';
+	}
+	$effect(() => {
+		if (!renameDlg) return;
+		if (renaming && !renameDlg.open) renameDlg.showModal();
+		else if (!renaming && renameDlg.open) renameDlg.close();
+	});
+	// Gracz zniknął (wyszedł, usunięty) albo gra się skończyła – okno się zamyka.
+	$effect(() => {
+		if (!renaming || !hs) return;
+		const id = renaming.id;
+		const still = hs.state !== 'ended' && ((hs.players ?? hs.standings ?? []) as { id: string }[]).some((x) => x.id === id);
+		if (!still) renaming = null;
+	});
+	const renameErr = (code?: string) => (code && L.err[code] && code !== 'default' ? L.err[code] : PH.renameFailed);
+
+	async function saveRename(e: Event) {
+		e.preventDefault();
+		if (!socket || !renaming || renameBusy) return;
+		renameBusy = true;
+		const arg: Record<string, unknown> = { playerId: renaming.id, nick: renameNick };
+		if (hs?.settings.teamMode) arg.members = renameMembers.map((m) => m.trim()).filter(Boolean);
+		const r = await ask<{ ok?: boolean; error?: string }>(socket, 'host:rename', arg);
+		renameBusy = false;
+		if (r.ok) renaming = null;
+		else renameError = renameErr(r.error);
+	}
+
+	async function randomRename() {
+		if (!socket || !renaming || renameBusy) return;
+		renameBusy = true;
+		const r = await ask<{ ok?: boolean; error?: string }>(socket, 'host:rename', { playerId: renaming.id });
+		renameBusy = false;
+		if (r.ok) renaming = null;
+		else renameError = renameErr(r.error);
 	}
 
 	async function endGame() {
@@ -710,6 +778,7 @@
 						<p class="pin">{pinFmt(hs.pin)}</p>
 					</div>
 					<img class="qr" src={qr} alt={PH.qrAlt} />
+					{#if hs.joinOpen === false}<p class="g-chip closed-badge" role="status"><Icon name="lock" /> {L.joinClosed}</p>{/if}
 				</div>
 				<div class="count g-box">
 					<span class="n">{hs.playerCount}</span>
@@ -722,7 +791,7 @@
 						{#if p.avatar != null}<Avatar id={p.avatar} size="1.7em" animated />{/if}
 						{@render teamName(p.nick, p.members)}
 						{#if !isScreen}
-						<button class="mini" onclick={() => cmd('host:rename', { playerId: p.id })} aria-label="{L.randomNick}: {p.nick}" title={L.randomNick}><Icon name="replay" /></button>
+						<button class="mini" onclick={() => openRename(p)} aria-label="{PH.renameTitle}: {p.nick}" title={PH.renameTitle}><Icon name="edit" /></button>
 						<button class="mini" onclick={() => kickPlayer(p)} aria-label="{L.removePlayer}: {p.nick}" title={L.removePlayer}><Icon name="close" /></button>
 						{/if}
 					</li>
@@ -954,6 +1023,7 @@
 					{#each hs.standings as r (r.id)}
 						<li class:off={!r.connected}>
 							<span class="pos">{r.rank}.</span>{#if r.avatar != null}<Avatar id={r.avatar} size="1.3em" />{/if}<span class="nm">{r.nick}</span><span class="sc">{r.score}</span>
+							<button class="mini" onclick={() => openRename(r)} aria-label="{PH.renameTitle}: {r.nick}" title={PH.renameTitle}><Icon name="edit" /></button>
 							<button class="mini" onclick={() => kickPlayer(r)} aria-label="{L.removePlayer}: {r.nick}" title={L.removePlayer}><Icon name="close" /></button>
 						</li>
 					{/each}
@@ -978,6 +1048,12 @@
 			{#if !screenOn}<button class="g-btn ghost tool" onclick={openScreen}><Icon name="screen" /> {PH.openScreen}</button>{/if}
 			{#if hs.state === 'lobby'}<button class="g-btn ghost tool" onclick={soundTest}><Icon name="sound" /> {L.soundTest}</button>{/if}
 			{#if hs.state === 'lobby'}<button class="g-btn ghost tool" onclick={() => (settingsOpen = true)} aria-haspopup="dialog"><Icon name="settings" /> {PH.settingsBtn}</button>{/if}
+			{#if hs.state !== 'ended' && hs.joinOpen !== undefined}
+				<button class="g-btn ghost tool lock" class:join-closed={!hs.joinOpen} onclick={toggleJoin} aria-pressed={!hs.joinOpen} data-join-lock
+					aria-label={hs.joinOpen ? PH.lockJoin : PH.unlockJoin} title={hs.joinOpen ? PH.lockJoin : PH.unlockJoin}>
+					<Icon name={hs.joinOpen ? 'lock' : 'unlock'} /> <span class="lbl">{hs.joinOpen ? PH.lockJoin : PH.unlockJoin}</span>
+				</button>
+			{/if}
 			{#if hs.settings.music && hs.settings.music !== 'none'}
 				<button class="g-btn ghost tool" onclick={toggleMusic} aria-pressed={!musicOff}><Icon name="music" /> {musicOff ? PH.musicOn : PH.musicOff}</button>
 			{/if}
@@ -1032,6 +1108,38 @@
 					</section>
 				{/if}
 				<div class="gs-foot"><button class="g-btn primary" onclick={() => (settingsOpen = false)}>{PH.settingsDone}</button></div>
+			{/if}
+		</dialog>
+		<!-- Zmiana nazwy gracza / drużyny: tylko okno prowadzącego, w poczekalni i w trakcie gry. -->
+		<dialog class="gsettings rename" bind:this={renameDlg} onclose={() => (renaming = null)} aria-labelledby="rn-title">
+			{#if renaming}
+				<form onsubmit={saveRename}>
+					<div class="gs-head">
+						<h2 id="rn-title"><Icon name="edit" /> {PH.renameTitle}</h2>
+						<button type="button" class="mini" onclick={() => (renaming = null)} aria-label={PD.common.cancel} title={PD.common.cancel}><Icon name="close" /></button>
+					</div>
+					<p class="gs-note">{PH.renameNote}</p>
+					<label class="rn-field"><b>{hs.settings.teamMode ? PH.renameTeam : PH.renameNick}</b>
+						<!-- svelte-ignore a11y_autofocus -->
+						<input name="nick" bind:value={renameNick} maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" required autofocus />
+					</label>
+					{#if hs.settings.teamMode}
+						<fieldset class="rn-field">
+							<legend><b>{PH.renameMembers}</b></legend>
+							{#each renameMembers as _, i (i)}
+								<input name="member" bind:value={renameMembers[i]} maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="{PH.renameMembers} {i + 1}"
+									oninput={() => { if (i === renameMembers.length - 1 && renameMembers[i].trim() && renameMembers.length < MAX_MEMBERS) renameMembers = [...renameMembers, '']; }} />
+							{/each}
+						</fieldset>
+					{/if}
+					{#if renameError}<p class="rn-err" role="alert">{renameError}</p>{/if}
+					<div class="gs-foot rn-foot">
+						<button type="button" class="g-btn ghost tool" onclick={randomRename} disabled={renameBusy}><Icon name="dice" /> {PH.renameRandom}</button>
+						<span class="spacer"></span>
+						<button type="button" class="g-btn ghost tool" onclick={() => (renaming = null)}>{PD.common.cancel}</button>
+						<button class="g-btn primary" disabled={renameBusy || renameNick.trim().length < 2}>{PH.renameSave}</button>
+					</div>
+				</form>
 			{/if}
 		</dialog>
 		{/if}
@@ -1125,6 +1233,22 @@
 	/* width: auto – globalne „select { width: 100% }” ściskało opis czasu narady do jednego słowa w linii na telefonie. */
 	.gsettings select { flex: none; width: auto; max-width: 7em; font: inherit; padding: 0.3em 0.5em; border-radius: 8px; border: 1px solid rgba(29, 18, 54, 0.3); background: #fff; color: inherit; }
 	.gs-foot { display: flex; justify-content: flex-end; padding-top: 0.6em; }
+	.rn-foot { align-items: center; gap: 0.5em; flex-wrap: wrap; }
+	.rn-foot .spacer { flex: 1; }
+	.rn-field { display: flex; flex-direction: column; gap: 0.35em; margin: 0.5em 0; border: 0; padding: 0; min-width: 0; }
+	.rn-field legend { padding: 0; margin-bottom: 0.35em; }
+	.rn-field input { font: inherit; padding: 0.45em 0.6em; border-radius: 8px; border: 1px solid rgba(29, 18, 54, 0.3); background: #fff; color: inherit; min-height: 44px; box-sizing: border-box; width: 100%; }
+	.rn-err { margin: 0.3em 0 0; color: #b3261e; font-weight: 700; }
+	.join { position: relative; }
+	.closed-badge { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); margin: 0; display: inline-flex; align-items: center; gap: 0.4em; background: #b3261e; color: #fff; font-weight: 800; white-space: nowrap; }
+	.g-btn.tool.join-closed { background: #b3261e; color: #fff; }
+	/* Pasek prowadzącego jest pełny – kłódka jako sama ikona (czerwona, gdy zamknięte); opis w title i dla czytnika
+	   ekranu, a w poczekalni napis „Dołączanie zamknięte” przy PIN-ie. Na telefonie (pasek się zawija) – z napisem. */
+	@media (min-width: 761px) {
+		.controls .g-btn.tool.lock { padding-left: 0; padding-right: 0; aspect-ratio: 1; justify-content: center; }
+		.controls .g-btn.tool.lock .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	}
+	.side .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2vh; }
 	.intro { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; }
 	.intro .promptbox { max-width: 90%; }

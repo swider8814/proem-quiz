@@ -71,7 +71,12 @@
 		}
 		return out;
 	});
-	let phase = $state<'pin' | 'nick' | 'game' | 'kicked' | 'replaced'>('pin');
+	let phase = $state<'pin' | 'nick' | 'game' | 'kicked' | 'replaced' | 'fixname'>('pin');
+	/**
+	 * „Popraw nazwę”: prowadzący usunął gracza bez blokady. Jednorazowa przepustka pozwala dołączyć ponownie
+	 * (także do zamkniętej gry); dawna nazwa i członkowie drużyny wypełniają formularz do poprawy.
+	 */
+	let fix = $state<{ pin: string; pass: string; nick: string; members: string[] } | null>(null);
 	let pin = $state('');
 	let info = $state<{ title: string; locale: string; theme: GameTheme; nicknameMode: string; teamMode: boolean; avatars?: boolean; playerLanguage?: boolean } | null>(null);
 	let nick = $state('');
@@ -151,8 +156,9 @@
 			// Po zerwaniu połączenia (Wi-Fi, blokada ekranu) wracamy do gry tym samym tokenem.
 			const token = gs ? store.get(sessionKey(gs.pin)) : null;
 			if (gs && token) {
-				const r = await ask(socket!, 'rejoin', { pin: gs.pin, token });
-				if (r.error === 'no-session') leaveGame();
+				const r = await ask<FixReply>(socket!, 'rejoin', { pin: gs.pin, token });
+				if (r.error === 'fix-name') startFix(gs.pin, r);
+				else if (r.error === 'no-session') leaveGame();
 			}
 		});
 		socket.on('disconnect', () => (connected = false));
@@ -171,11 +177,76 @@
 			gs = s;
 			phase = 'game';
 		});
-		socket.on('kicked', () => {
+		socket.on('kicked', (info?: { fix?: boolean; pass?: string; nick?: string; members?: string[] }) => {
+			if (gs && info?.fix && typeof info.pass === 'string') return startFix(gs.pin, info);
 			if (gs) store.del(sessionKey(gs.pin));
 			phase = 'kicked';
 		});
 		socket.on('replaced', () => (phase = 'replaced'));
+	}
+
+	type FixReply = { ok?: boolean; error?: string; pass?: string; nick?: string; members?: string[] };
+
+	/** Przepustka „Popraw nazwę” zapisana na telefonie – przetrwa odświeżenie strony aż do ponownego dołączenia. */
+	const fixKey = (p: string) => `pq:fix:${p}`;
+	function forgetFix() {
+		if (fix) store.del(fixKey(fix.pin));
+		fix = null;
+	}
+
+	/** Prośba prowadzącego o poprawienie nazwy: stary token przestaje działać, zostaje przepustka. */
+	function startFix(p: string, r: { pass?: string; nick?: string; members?: string[] }) {
+		if (typeof r.pass !== 'string') return;
+		store.del(sessionKey(p));
+		fix = { pin: p, pass: r.pass, nick: typeof r.nick === 'string' ? r.nick : '', members: Array.isArray(r.members) ? r.members.filter((m) => typeof m === 'string') : [] };
+		store.set(fixKey(p), JSON.stringify(fix));
+		gs = null;
+		phase = 'fixname';
+	}
+
+	/** Po odświeżeniu strony: niewykorzystana przepustka dla tego PIN-u wraca na ekran „Popraw nazwę”. */
+	function restoreFix(p: string) {
+		try {
+			const f = JSON.parse(store.get(fixKey(p)) ?? 'null');
+			if (f && typeof f.pass === 'string') startFix(p, f);
+			return !!fix;
+		} catch {
+			store.del(fixKey(p));
+			return false;
+		}
+	}
+
+	/** „Popraw nazwę” na telefonie: formularz dołączania z dawną nazwą (serwer rozłączył telefon przy usunięciu). */
+	async function fixName() {
+		if (!fix || !socket) return;
+		busy = true;
+		error = '';
+		if (!socket.connected) {
+			socket.connect();
+			await new Promise<void>((res) => {
+				const t = setTimeout(res, 8000);
+				socket!.once('connect', () => { clearTimeout(t); res(); });
+			});
+		}
+		const r = await ask<{ ok?: boolean; error?: string; title: string; locale: string; theme: GameTheme; nicknameMode: string; teamMode: boolean; avatars?: boolean; playerLanguage?: boolean; suggestion: string }>(socket, 'check', { pin: fix.pin, pass: fix.pass });
+		busy = false;
+		if (!r.ok) {
+			error = errText(locale, r.error ?? 'default');
+			// Gra się skończyła albo zniknęła – przepustka nic nie da; wracamy do wpisywania PIN-u (z komunikatem).
+			if (r.error === 'no-game' || r.error === 'game-ended') {
+				forgetFix();
+				phase = 'pin';
+			}
+			return;
+		}
+		pin = fix.pin;
+		info = r;
+		suggestion = r.suggestion;
+		nick = r.nicknameMode === 'random-only' ? '' : fix.nick;
+		ownNick = r.nicknameMode !== 'random-only';
+		members = r.teamMode ? [...fix.members, ''].slice(0, 6) : [''];
+		manualPin = true;
+		phase = 'nick';
 	}
 
 	function leaveGame() {
@@ -218,9 +289,15 @@
 		const token = tryPin ? store.get(sessionKey(tryPin)) : null;
 		let destroyed = false;
 		(async () => {
+			if (tryPin && !token && restoreFix(tryPin)) return;
 			if (tryPin && token) {
 				const res = await resumePlayer(
-					() => ask(socket!, 'rejoin', { pin: tryPin, token }),
+					async () => {
+						const r = await ask<FixReply>(socket!, 'rejoin', { pin: tryPin, token });
+						if (r.error !== 'fix-name') return r;
+						startFix(tryPin, r); // prowadzący poprosił o poprawienie nazwy, gdy telefon był offline
+						return { ok: true };
+					},
 					() => store.del(sessionKey(tryPin)),
 					// Gracz sam zaczął dołączać (zatwierdził PIN) albo już jest w grze – nie ponawiamy i nie nadpisujemy ekranu.
 					{ shouldStop: () => destroyed || manualPin || phase !== 'pin' || gs !== null }
@@ -277,6 +354,7 @@
 		const useOwn = ownNick && info?.nicknameMode !== 'random-only';
 		const r = await ask<{ ok?: boolean; error?: string; token?: string; pin?: string; teamMode?: boolean }>(socket!, 'join', {
 			pin,
+			pass: fix && fix.pin === pin ? fix.pass : undefined,
 			nick: useOwn ? nick : suggestion,
 			// Podpowiedź z serwera traktujemy jak własny nick (żeby gracz dostał dokładnie to, co widzi).
 			random: false,
@@ -294,6 +372,7 @@
 		}
 		store.set(sessionKey(r.pin), r.token);
 		store.set('pq:last', r.pin);
+		forgetFix(); // przepustka zużyta
 	}
 
 	async function answer(payload: Record<string, unknown>) {
@@ -427,6 +506,14 @@
 					<button class="g-btn wide join" disabled={busy || (ownNick && nick.trim().length < 2)}>{L.join}</button>
 				</div>
 			</form>
+		</main>
+	{:else if phase === 'fixname' && fix}
+		<main class="center" in:fly={{ y: 24, duration: 380 }}>
+			<div class="g-box card msg">
+				<p>{L.fixName}</p>
+				{#if error}<p class="err" role="alert">{error}</p>{/if}
+				<button class="g-btn wide" onclick={fixName} disabled={busy}><Icon name="edit" /> {L.fixNameBtn}</button>
+			</div>
 		</main>
 	{:else if phase === 'kicked' || phase === 'replaced'}
 		<main class="center" in:fly={{ y: 24, duration: 380 }}>
