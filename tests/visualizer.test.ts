@@ -1,6 +1,6 @@
 // Słupki przy odtwarzaniu audio (#156): widmo z analizatora → wysokości słupków.
 //   npx tsx tests/visualizer.test.ts
-import { EQ_BARS, FFT_SIZE, bandEdges, barLevels, packLevels, unpackLevels } from '../src/lib/game/visualizer.ts';
+import { ClipAnalyser, EQ_BARS, FFT_SIZE, bandEdges, barLevels, packLevels, unpackLevels } from '../src/lib/game/visualizer.ts';
 
 let failed = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✔' : '✘'} ${m}`); if (!c) failed++; };
@@ -58,5 +58,42 @@ ok(unpackLevels([...packed.slice(1), { valueOf: () => 5 }], EQ_BARS) === null, '
 ok(unpackLevels([...packed.slice(1), NaN], EQ_BARS) === null, 'NaN → null');
 const clamped = unpackLevels([...packed.slice(1), 5000], EQ_BARS);
 ok(clamped?.[EQ_BARS - 1] === 1, 'za duża wartość przycięta do 1');
+
+// Koniec gry: analizator zamyka swój AudioContext i nie tworzy nowego (kolejne gry bez przeładowania strony)
+{
+	let created = 0;
+	let closed = 0;
+	class FakeCtx {
+		state = 'suspended';
+		destination = {};
+		onstatechange: (() => void) | null = null;
+		constructor() { created++; }
+		createAnalyser() { return { connect() {}, frequencyBinCount: BINS }; }
+		resume() { this.state = 'running'; this.onstatechange?.(); return Promise.resolve(); }
+		close() { closed++; this.state = 'closed'; this.onstatechange?.(); return Promise.resolve(); }
+	}
+	const g = globalThis as unknown as { AudioContext?: unknown };
+	const saved = g.AudioContext;
+	g.AudioContext = FakeCtx;
+	try {
+		const viz = new ClipAnalyser();
+		let stops = 0;
+		viz.onStop = () => stops++;
+		await viz.resume();
+		ok(created === 1 && viz.running(), 'gest prowadzącego tworzy i wznawia kontekst');
+		viz.close();
+		ok(closed === 1, 'close() zamyka kontekst');
+		ok(stops === 0, 'zamknięcie kontekstu nie wywołuje onStop (to nie przerwa dźwięku)');
+		ok(!viz.running() && viz.levels(EQ_BARS) === null, 'po zamknięciu analizator nie gra');
+		await viz.resume();
+		ok(viz.context() === null && created === 1, 'po zamknięciu gest nie tworzy nowego kontekstu');
+		viz.close();
+		ok(closed === 1, 'ponowne close() nic nie robi i nie rzuca');
+		new ClipAnalyser().close();
+		ok(created === 1, 'close() bez kontekstu (quiz bez audio, brak gestu) nie tworzy kontekstu');
+	} finally {
+		g.AudioContext = saved;
+	}
+}
 
 process.exit(failed ? 1 : 0);

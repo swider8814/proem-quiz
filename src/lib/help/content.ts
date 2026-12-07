@@ -177,7 +177,10 @@ export const HELP: HelpSection[] = [
 				'Gdy wszyscy są, kliknij **Start**. Dalej: **spacja** lub strzałka w prawo przechodzi do kolejnego kroku, **R** odtwarza fragment piosenki ponownie.',
 				'Na końcu jest podium, a raport zapisuje się sam.'
 			],
-			tips: ['W jednej grze może być do 300 graczy.']
+			tips: [
+				'W jednej grze może być do 300 graczy.',
+				'Przy pytaniu audio słupki na ekranie ruszają się razem z muzyką: bas po lewej, wysokie tony po prawej. Jeśli przeglądarka na to nie pozwala (np. iPad przed pierwszym dotknięciem), piosenka gra normalnie, a słupki poruszają się równo, jak zwykła animacja.'
+			]
 		},
 		en: {
 			title: 'Running a game',
@@ -194,7 +197,10 @@ export const HELP: HelpSection[] = [
 				'When everyone is in, click **Start**. Then **space** or the right arrow moves to the next step, **R** replays the song clip.',
 				'The game ends with a podium and the report is saved automatically.'
 			],
-			tips: ['Up to 300 players can join one game.']
+			tips: [
+				'Up to 300 players can join one game.',
+				'During an audio question the bars on screen move with the music: bass on the left, high notes on the right. If the browser does not allow it (e.g. an iPad before the first tap), the song plays normally and the bars move evenly, like a simple animation.'
+			]
 		},
 		uk: {
 			title: 'Проведення гри',
@@ -211,7 +217,10 @@ export const HELP: HelpSection[] = [
 				'Коли всі на місці, натисніть **Починаємо**. Далі **пробіл** або стрілка праворуч переходить до наступного кроку, **R** повторює фрагмент пісні.',
 				'Наприкінці – п’єдестал, а звіт зберігається автоматично.'
 			],
-			tips: ['В одній грі може бути до 300 гравців.']
+			tips: [
+				'В одній грі може бути до 300 гравців.',
+				'Під час аудіопитання стовпчики на екрані рухаються разом із музикою: баси ліворуч, високі тони праворуч. Якщо браузер цього не дозволяє (напр. iPad до першого дотику), пісня грає звичайно, а стовпчики рухаються рівномірно, як проста анімація.'
+			]
 		}
 	},
 	{

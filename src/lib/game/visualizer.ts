@@ -158,6 +158,27 @@ export class ClipAnalyser {
 		}
 	}
 
+	/**
+	 * Koniec gry (demontaż widoku prowadzącego): zamyka kontekst, żeby nie trzymał zasobów audio.
+	 * Bez wywołania onStop (to nie przerwa dźwięku) i bez tworzenia nowego kontekstu później. Nigdy nie rzuca.
+	 */
+	close() {
+		const ctx = this.ctx;
+		this.failed = true;
+		this.onStop = null;
+		this.ctx = null;
+		this.analyser = null;
+		this.data = null;
+		this.prev = null;
+		if (!ctx) return;
+		ctx.onstatechange = null;
+		try {
+			void ctx.close().catch(() => {});
+		} catch {
+			/* już zamknięty */
+		}
+	}
+
 	/** Bieżące wysokości słupków albo null, gdy analizator nie gra. */
 	levels(bars: number): number[] | null {
 		if (!this.running() || !this.analyser || !this.data) return null;

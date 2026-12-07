@@ -569,6 +569,8 @@
 			clearInterval(tick);
 			unlock();
 			stopAudio();
+			stopViz();
+			viz.close();
 			music.stop();
 			stopPodium?.();
 			socket?.disconnect();
