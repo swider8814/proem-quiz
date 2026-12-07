@@ -54,14 +54,19 @@ export const HELP: HelpSection[] = [
 			steps: [
 				'Na liście **Quizy** wpisz tytuł i kliknij **Utwórz quiz**. Na telefonie najpierw dotknij **+** obok nagłówka „Quizy”.',
 				'Wybierz typ pytania i kliknij **Dodaj pytanie**. Na telefonie użyj **+** obok „Pytanie 1 z 1” albo przycisku na dole edytora.',
-				'Wpisz treść, odpowiedzi i zaznacz **poprawna**. Zmiany zapisuj przyciskiem **Zapisz** (albo Ctrl+S). Gdy wszystko jest zapisane, przycisk pokazuje **Zapisano**.',
+				'Wpisz treść i odpowiedzi, a potem zaznacz **poprawna**. Nowe pytanie nie ma zaznaczonej odpowiedzi, więc wybierasz ją sam. Zmiany zapisuj przyciskiem **Zapisz** (albo Ctrl+S). Gdy wszystko jest zapisane, przycisk pokazuje **Zapisano**.',
+				'Gdy w pytaniu czegoś brakuje, pod treścią widać **Do uzupełnienia** z listą braków, a puste pola mają ramkę. Jeśli klikniesz **Uruchom grę** z brakami, zrobią się czerwone, a **Pokaż pytanie** przeniesie Cię do pierwszego z nich.',
+				'**Prawda / fałsz**: kliknij kafelek **Prawda** albo **Fałsz**, żeby oznaczyć poprawną odpowiedź.',
 				'Obrazek do pytania: **Dodaj obrazek**. Zdjęcie z telefonu zostanie samo zmniejszone. Zamiast tekstu odpowiedzi możesz dać obrazek: **obrazek zamiast tekstu**.',
+				'**Odsłaniaj obrazek stopniowo** (w ustawieniach pytania z obrazkiem): obrazek widać tylko na ekranie prowadzącego, a kolorowe kwadraty znikają w losowych miejscach, aż przed końcem czasu widać go w całości. Telefony pokazują wtedy „Patrz na ekran”. Ustaw co najmniej 10 s, przy krótszym czasie obrazek odsłania się za szybko.',
 				'Pytanie audio („jaka to piosenka?”): wgraj plik MP3, przeciągnij niebieskie pole na fali, żeby wybrać fragment, i sprawdź go przyciskiem **Odsłuchaj fragment**.',
+				'**Wyjaśnienie (opcjonalnie)** pod odpowiedziami: napisz krótko, dlaczego odpowiedź jest poprawna. Po zakończeniu pytania wyjaśnienie widać na ekranie i na telefonach, a ranking pojawia się dopiero po kliknięciu **Dalej**.',
 				'Kolejność pytań zmienisz strzałkami albo przeciągając je na liście. **Duplikuj** kopiuje pytanie.'
 			],
 			tips: [
 				'Typy pytań: **Wybór (ABCD)**, **Prawda / fałsz**, **Audio**, **Wpisywana odpowiedź**, **Ułóż w kolejności**, **Ankieta** (bez punktów), **Suwak** (liczba) i **Slajd** (sam tekst, bez pytania).',
 				'Pole **Tłumaczenie / drugi wiersz** pokazuje się pod pytaniem mniejszą czcionką – np. wersja angielska dla lekcji.',
+				'**Suwak**: w polu **Położenie jednostki** wybierasz, czy jednostka stoi przed liczbą, czy po niej, ze spacją albo bez (np. „850 $” albo „$850”).',
 				'Limity plików: audio do 30 MB, obrazki do 20 MB.'
 			]
 		},
@@ -71,14 +76,19 @@ export const HELP: HelpSection[] = [
 			steps: [
 				'On the **Quizzes** list type a title and click **Create quiz**. On a phone, first tap **+** next to the “Quizzes” heading.',
 				'Choose a question type and click **Add question**. On a phone use **+** next to “Question 1 of 1” or the button at the bottom of the editor.',
-				'Type the question and answers and tick **correct**. Save with **Save** (or Ctrl+S). When everything is saved, the button shows **Saved**.',
+				'Type the question and answers, then tick **correct**. A new question has no correct answer marked, so you choose it yourself. Save with **Save** (or Ctrl+S). When everything is saved, the button shows **Saved**.',
+				'When something is missing, **Needs attention** appears under the question with a list of what to fix, and the empty fields are outlined. If you click **Start game** anyway, they turn red and **Show question** takes you to the first one.',
+				'**True / false**: click the **True** or **False** tile to mark the correct answer.',
 				'Picture for the question: **Add image**. Photos from a phone are resized automatically. An answer can be a picture instead of text: **image instead of text**.',
+				'**Reveal the image gradually** (in the settings of a question with an image): the image is shown only on the host screen and coloured squares disappear in random places until it is fully visible before time runs out. Phones show “Watch the screen”. Set at least 10 s – with less time the image is revealed too quickly.',
 				'Audio question (“name that song”): upload an MP3, drag the blue area on the waveform to pick the clip and check it with **Play clip**.',
+				'**Explanation (optional)** under the answers: write briefly why the answer is correct. When the question ends, the explanation appears on the screen and on phones, and the leaderboard comes only after you click **Next**.',
 				'Reorder questions with the arrows or by dragging them in the list. **Duplicate** copies a question.'
 			],
 			tips: [
 				'Question types: **Multiple choice (ABCD)**, **True / false**, **Audio**, **Type the answer**, **Put in order**, **Poll** (no points), **Slider** (a number) and **Slide** (text only, no question).',
 				'The **Translation / second line** field appears under the question in a smaller font – e.g. a Polish version for a lesson.',
+				'**Slider**: in **Unit position** you choose whether the unit goes before or after the number, with or without a space (e.g. “850 $” or “$850”).',
 				'File limits: audio up to 30 MB, images up to 20 MB.'
 			]
 		},
@@ -88,14 +98,19 @@ export const HELP: HelpSection[] = [
 			steps: [
 				'У списку **Вікторини** введіть назву й натисніть **Створити вікторину**. На телефоні спершу торкніться **+** біля заголовка «Вікторини».',
 				'Виберіть тип питання й натисніть **Додати питання**. На телефоні скористайтеся **+** біля «Питання 1 з 1» або кнопкою внизу редактора.',
-				'Введіть питання й відповіді та позначте **правильна**. Зберігайте кнопкою **Зберегти** (або Ctrl+S). Коли все збережено, кнопка показує **Збережено**.',
+				'Введіть питання й відповіді, а потім позначте **правильна**. Нове питання не має позначеної відповіді, тож ви вибираєте її самі. Зберігайте кнопкою **Зберегти** (або Ctrl+S). Коли все збережено, кнопка показує **Збережено**.',
+				'Коли чогось бракує, під питанням з’являється **Потребує уваги** зі списком того, що треба виправити, а порожні поля мають рамку. Якщо все одно натиснете **Почати гру**, вони стануть червоними, а **Показати питання** перенесе вас до першого з них.',
+				'**Правда / неправда**: натисніть плитку **Правда** або **Неправда**, щоб позначити правильну відповідь.',
 				'Зображення до питання: **Додати зображення**. Фото з телефона буде зменшено автоматично. Замість тексту відповіді можна дати зображення: **зображення замість тексту**.',
+				'**Відкривати зображення поступово** (у налаштуваннях питання із зображенням): зображення видно лише на екрані ведучого, а кольорові квадрати зникають у випадкових місцях, аж поки перед кінцем часу його не буде видно повністю. Телефони тоді показують «Дивіться на екран». Встановіть щонайменше 10 с – за коротшого часу зображення відкривається надто швидко.',
 				'Аудіопитання («вгадай пісню»): завантажте MP3, перетягніть синю область на хвилі, щоб вибрати фрагмент, і перевірте його кнопкою **Прослухати фрагмент**.',
+				'**Пояснення (необов’язково)** під відповідями: коротко напишіть, чому відповідь правильна. Після завершення питання пояснення видно на екрані й на телефонах, а рейтинг з’являється лише після натискання **Далі**.',
 				'Порядок питань змінюйте стрілками або перетягуванням у списку. **Дублювати** копіює питання.'
 			],
 			tips: [
 				'Типи питань: **Вибір відповіді (ABCD)**, **Правда / неправда**, **Аудіо**, **Введи відповідь**, **Розстав по порядку**, **Опитування** (без балів), **Повзунок** (число) і **Слайд** (лише текст, без питання).',
 				'Поле **Переклад / другий рядок** з’являється під питанням меншим шрифтом – напр. український переклад для уроку англійської.',
+				'**Повзунок**: у полі **Розташування одиниці** ви вибираєте, чи одиниця стоїть перед числом чи після нього, з пробілом чи без (напр. «850 $» або «$850»).',
 				'Обмеження файлів: аудіо до 30 МБ, зображення до 20 МБ.'
 			]
 		}
@@ -109,9 +124,10 @@ export const HELP: HelpSection[] = [
 				'W edytorze kliknij **Ustawienia**. Tu wybierasz motyw (kolory i logo) oraz **Język gry** – napisy na ekranie i telefonach.',
 				'**Gracze mogą zmienić język napisów** – np. dziecko z Ukrainy ma przyciski na telefonie po ukraińsku, a pytania zostają w języku quizu. Na lekcji języka wyłącz, żeby cała gra była w jednym języku.',
 				'**Domyślny czas na odpowiedź** dostaje każde nowe pytanie. W samym pytaniu możesz go zmienić (przyciski 10/20/30/60 albo pole **inny**).',
-				'**Punkty** w pytaniu: **Zwykłe**, **Podwójne** (np. ostatnie pytanie) albo **Bez** (rozgrzewka).',
+				'**Punkty** w pytaniu: **Zwykłe**, **Podwójne** (np. ostatnie pytanie) albo **Bez** (rozgrzewka). Gdy pytanie ma podwójne punkty albo jest bez punktów, gracze widzą plakietkę na ekranie i na telefonie. Ankieta i slajd nie dają punktów, więc plakietki nie mają.',
+				'**Prawda / fałsz** z kciukami: w ustawieniach pytania (obok czasu i punktów) zaznacz **Pokaż jako kciuk w górę / kciuk w dół**. Kafelki w edytorze od razu pokazują kciuki.',
 				'**Nicki graczy**: **Losowe lub własne** (z filtrem słów), **Tylko losowe** (najbezpieczniej dla młodszych dzieci) albo **Tylko własne** (każdy wpisuje imię lub nick). Własne nicki pisane cyrylicą widać alfabetem łacińskim (Олена → Olena), chyba że quiz jest po ukraińsku.',
-				'**Tryb drużynowy**: jeden telefon na drużynę. **Czas na naradę** pokazuje pytanie przed odpowiadaniem, żeby drużyna mogła się naradzić.',
+				'**Tryb drużynowy**: jeden telefon na drużynę. **Czas na naradę** pokazuje pytanie przed odpowiadaniem, żeby drużyna mogła się naradzić. W drużynie może być do 6 osób – ich imiona widać w rankingu pod nazwą drużyny.',
 				'**Muzyka w tle** gra z komputera prowadzącego. Milknie przy pytaniach audio i na podium.'
 			]
 		},
@@ -122,9 +138,10 @@ export const HELP: HelpSection[] = [
 				'In the editor click **Settings**. Here you choose the theme (colours and logo) and the **Game language** – texts on the screen and on phones.',
 				'**Players can change the language on their phones** – e.g. a child from Ukraine sees the buttons in Ukrainian while the questions stay in the quiz language. In a language lesson turn it off so the whole game is in one language.',
 				'Every new question gets the **Default answer time**. You can change it in the question itself (10/20/30/60 buttons or the **other** field).',
-				'**Points** per question: **Standard**, **Double** (e.g. the last question) or **None** (a warm-up).',
+				'**Points** per question: **Standard**, **Double** (e.g. the last question) or **None** (a warm-up). With double or no points, players see a badge on the screen and on their phones. Polls and slides never give points, so they have no badge.',
+				'**True / false** with thumbs: in the question settings (next to time and points) tick **Show as thumbs up / thumbs down**. The tiles in the editor show the thumbs straight away.',
 				'**Player nicknames**: **Random or custom** (with a word filter), **Random only** (safest for younger children) or **Custom only** (everyone types a name or nickname). Custom nicknames typed in Cyrillic are shown in the Latin alphabet (Олена → Olena) unless the quiz is in Ukrainian.',
-				'**Team mode**: one phone per team. **Team discussion time** shows the question before answering so the team can discuss it.',
+				'**Team mode**: one phone per team. **Team discussion time** shows the question before answering so the team can discuss it. A team can have up to 6 people – their names appear under the team name in the leaderboard.',
 				'**Background music** plays from the host computer. It stops during audio questions and on the podium.'
 			]
 		},
@@ -135,9 +152,10 @@ export const HELP: HelpSection[] = [
 				'У редакторі натисніть **Налаштування**. Тут ви вибираєте тему (кольори й логотип) і **Мову гри** – написи на екрані й телефонах.',
 				'**Гравці можуть змінити мову написів** – напр. дитина з України бачить кнопки українською, а питання залишаються мовою вікторини. На уроці мови вимкніть, щоб уся гра була однією мовою.',
 				'Кожне нове питання отримує **Час на відповідь за замовчуванням**. У самому питанні його можна змінити (кнопки 10/20/30/60 або поле **інший**).',
-				'**Бали** за питання: **Звичайні**, **Подвійні** (напр. останнє питання) або **Без балів** (розминка).',
+				'**Бали** за питання: **Звичайні**, **Подвійні** (напр. останнє питання) або **Без балів** (розминка). За подвійних балів і без балів гравці бачать позначку на екрані й на телефоні. Опитування і слайд не дають балів, тож позначки не мають.',
+				'**Правда / неправда** з пальцями: у налаштуваннях питання (поруч із часом і балами) позначте **Показувати як палець угору / вниз**. Плитки в редакторі одразу показують пальці.',
 				'**Нікнейми гравців**: **Випадкові або власні** (з фільтром слів), **Лише випадкові** (найбезпечніше для молодших дітей) або **Лише власні** (кожен вводить ім’я чи нікнейм). Власні нікнейми, написані кирилицею, показуються латиницею (Олена → Olena), якщо вікторина не українською.',
-				'**Командний режим**: один телефон на команду. **Час на обговорення в команді** показує питання до відповідей, щоб команда могла порадитися.',
+				'**Командний режим**: один телефон на команду. **Час на обговорення в команді** показує питання до відповідей, щоб команда могла порадитися. У команді може бути до 6 осіб – їхні імена видно в рейтингу під назвою команди.',
 				'**Фонова музика** грає з комп’ютера ведучого. Вона затихає на аудіопитаннях і на п’єдесталі.'
 			]
 		}
@@ -155,6 +173,7 @@ export const HELP: HelpSection[] = [
 				'Tablet albo jeden ekran powielony na telewizor: zostań w widoku prowadzącego i kliknij **Pełny ekran**. Widzowie widzą to samo co Ty.',
 				'Kliknij **Test dźwięku**, zanim wejdą gracze. Jeśli przeglądarka zablokuje dźwięk, kliknij dowolny przycisk na stronie.',
 				'Przy graczu w poczekalni: strzałka w kółku nadaje nowy losowy nick, **×** usuwa gracza (nie wróci z tego telefonu).',
+				'**Ustawienia** w poczekalni zmieniają tylko tę grę, np. tryb drużynowy albo muzykę. Quiz w edytorze zostaje bez zmian. Tryb drużynowy przełączysz, dopóki nikt nie dołączył, a po **Start** ustawień już nie zmienisz.',
 				'Gdy wszyscy są, kliknij **Start**. Dalej: **spacja** lub strzałka w prawo przechodzi do kolejnego kroku, **R** odtwarza fragment piosenki ponownie.',
 				'Na końcu jest podium, a raport zapisuje się sam.'
 			],
@@ -171,6 +190,7 @@ export const HELP: HelpSection[] = [
 				'Tablet or one screen mirrored to the TV: stay in the host view and click **Full screen**. The audience sees the same as you.',
 				'Click **Sound test** before players join. If the browser blocks sound, click any button on the page.',
 				'Next to a player in the lobby: the circular arrow gives a new random nickname, **×** removes the player (they cannot rejoin from that phone).',
+				'**Settings** in the lobby change only this game, e.g. team mode or music. The quiz in the editor stays the same. Team mode can be switched only until someone joins, and after **Start** the settings can no longer be changed.',
 				'When everyone is in, click **Start**. Then **space** or the right arrow moves to the next step, **R** replays the song clip.',
 				'The game ends with a podium and the report is saved automatically.'
 			],
@@ -187,6 +207,7 @@ export const HELP: HelpSection[] = [
 				'Планшет або один екран, продубльований на телевізор: залишайтеся у вигляді ведучого й натисніть **Повний екран**. Глядачі бачать те саме, що й ви.',
 				'Натисніть **Тест звуку**, перш ніж приєднаються гравці. Якщо браузер заблокує звук, натисніть будь-яку кнопку на сторінці.',
 				'Біля гравця в лобі: стрілка в колі дає новий випадковий нікнейм, **×** видаляє гравця (з цього телефона він не повернеться).',
+				'**Налаштування** в лобі змінюють лише цю гру, напр. командний режим чи музику. Вікторина в редакторі не змінюється. Командний режим можна перемкнути, доки ніхто не приєднався, а після **Починаємо** налаштування вже не змінити.',
 				'Коли всі на місці, натисніть **Починаємо**. Далі **пробіл** або стрілка праворуч переходить до наступного кроку, **R** повторює фрагмент пісні.',
 				'Наприкінці – п’єдестал, а звіт зберігається автоматично.'
 			],
@@ -310,7 +331,7 @@ export const HELP: HelpSection[] = [
 			steps: [
 				'**Użytkownicy → Zaproś osobę**: podaj e-mail, imię, rolę (**Autor** albo **Administrator**) i język konta. Lektorom anglojęzycznym ustaw **English**, osobom z Ukrainy – **Українська**.',
 				'Link z zaproszenia działa 7 dni – potem kliknij **Nowy link**. Konto, które nie zostało aktywowane (np. z literówką w e-mailu), możesz **usunąć**. Aktywne konto można tylko **zablokować** – jego quizy zostają.',
-				'**Motywy**: styl ekranów, kolory, czcionka i logo. Autor wybiera motyw w ustawieniach quizu.',
+				'**Motywy**: styl ekranów, kolory, czcionka i logo. Autor wybiera motyw w ustawieniach quizu. Gdy motyw nie ma logo, w tym miejscu ekranu gry nic się nie wyświetla – nawet nazwa motywu.',
 				'**Ustawienia**: logo w panelu, stan kopii zapasowych i sekcja **O aplikacji** (wersja, miejsce na serwerze).',
 				'Nowa wersja aplikacji trafia na serwer dopiero po ręcznym wdrożeniu w GitHub Actions – numer wersji widać w stopce panelu.'
 			]
@@ -321,7 +342,7 @@ export const HELP: HelpSection[] = [
 			steps: [
 				'**Users → Invite a person**: enter the e-mail, name, role (**Author** or **Administrator**) and account language.',
 				'The invitation link works for 7 days – after that click **New link**. An account that was never activated (e.g. a typo in the e-mail) can be **deleted**. Active accounts can only be **blocked** – their quizzes stay.',
-				'**Themes**: screen style, colours, font and logo. Authors pick a theme in the quiz settings.',
+				'**Themes**: screen style, colours, font and logo. Authors pick a theme in the quiz settings. A theme without a logo shows nothing in that spot on the game screen – not even the theme name.',
 				'**Settings**: panel logo, backup status and the **About** section (version, server space).',
 				'A new app version reaches the server only after a manual deploy in GitHub Actions – the version number is in the panel footer.'
 			]
@@ -332,7 +353,7 @@ export const HELP: HelpSection[] = [
 			steps: [
 				'**Користувачі → Запросити людину**: вкажіть ел. пошту, ім’я, роль (**Автор** або **Адміністратор**) і мову облікового запису.',
 				'Посилання-запрошення діє 7 днів – потім натисніть **Нове посилання**. Обліковий запис, який не активували (напр. через помилку в адресі), можна **видалити**. Активний обліковий запис можна лише **заблокувати** – його вікторини залишаються.',
-				'**Теми**: стиль екранів, кольори, шрифт і логотип. Автор вибирає тему в налаштуваннях вікторини.',
+				'**Теми**: стиль екранів, кольори, шрифт і логотип. Автор вибирає тему в налаштуваннях вікторини. Тема без логотипа нічого не показує в цьому місці на екрані гри – навіть назви теми.',
 				'**Налаштування**: логотип у панелі, стан резервних копій і розділ **Про застосунок** (версія, місце на сервері).',
 				'Нова версія застосунку потрапляє на сервер лише після ручного розгортання в GitHub Actions – номер версії видно в нижньому колонтитулі панелі.'
 			]

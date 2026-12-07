@@ -589,7 +589,6 @@
 		const d = current.data;
 		if (d.type !== 'choice' && d.type !== 'audio') return;
 		d.correct = d.correct.includes(i) ? d.correct.filter((c: number) => c !== i) : [...d.correct, i].sort();
-		if (d.correct.length === 0) d.correct = [i];
 	}
 
 	let imageError = $state('');
@@ -648,7 +647,7 @@
 	const shapes = ['M20 4 L37 34 L3 34 Z', 'M20 2 L38 20 L20 38 L2 20 Z', 'circle', 'square'];
 </script>
 
-<!-- Komunikat przy polu z brakiem (wskazywany przez aria-describedby pola): ikona Lucide + polecenie, nie tylko kolor. -->
+<!-- Komunikat przy polu z brakiem dla czytnika ekranu (aria-describedby pola). Widocznie: ramka pola + boks „Do uzupełnienia”. -->
 {#snippet fieldMsg(id: string, ps: Problem[])}
 	{#if ps.length}
 		<p class="field-msg" class:bad={red} {id}><span class="mark"><Icon name={red ? 'alertCircle' : 'alertTriangle'} size="1.3rem" weight={2} /></span><span>{ps.map((p) => E.problems[p]).join('. ')}</span></p>
@@ -1370,7 +1369,9 @@
 	.q-problems p, .q-problems ul { margin: 0; }
 	.q-problems ul { padding-left: 1.2rem; margin-top: 0.2rem; }
 	.mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; }
-	.field-msg { display: flex; align-items: center; gap: 0.45rem; margin: -0.35rem 0 0; color: var(--warn-text); font-size: 0.87rem; font-weight: 600; }
+	/* Tekst przy polu tylko dla czytnika ekranu (aria-describedby): ta sama lista jest już w boksie „Do uzupełnienia”
+	   nad polami, a pole ma ramkę – widoczny duplikat tylko zaśmiecał edytor. */
+	.field-msg { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
 	.field-msg.bad { color: var(--danger); }
 	.q input.need { border-color: var(--warn-line); box-shadow: 0 0 0 1px var(--warn-line); }
 	.q input.need.bad { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
@@ -1398,6 +1399,9 @@
 	.image img { max-height: 120px; max-width: 100%; border-radius: 0.5rem; border: 1px solid var(--line); }
 	.reveal-opt { flex-basis: 100%; display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; }
 	.reveal-opt p { flex-basis: 100%; margin: 0; }
+	/* Przełącznik odsłaniania: pole i tekst w jednej linii (reguła „.props label { display: block }” zrzucała tekst niżej). */
+	.props .reveal-opt label.check { display: flex; align-items: center; gap: 0.5rem; }
+	.props .reveal-opt label.check > input { margin-top: 0; flex: none; }
 	/* display: flex – inaczej reguła „.props label { display: block }” zdejmuje wyśrodkowanie tekstu w przycisku. */
 	.props label.file { display: flex; position: relative; overflow: hidden; flex: 1; font-size: 0.93rem; border-style: dashed; border-color: #9ea3b5; }
 	.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

@@ -20,6 +20,15 @@ Model zagrożeń: `docs/threat-model.md`.
   np. `npm pack lucide-static` → `package/icons/<nazwa>.svg`, i dopisz nazwę ikony Lucide w komentarzu.
 - Bez emoji i znaków Unicode jako ikon w interfejsie.
 
+## Pomoc i polskie teksty
+- Każda zmiana, którą widzi autor quizu, prowadzący albo gracz (nowa opcja, zmieniony przycisk, inne zachowanie),
+  wymaga aktualizacji Pomocy w tym samym PR-ze: `src/lib/help/content.ts`, wersje **PL, EN i UK** (tyle samo kroków
+  i wskazówek – pilnuje tego `tests/help.test.ts`). Nazwy przycisków i pól pisz dokładnie jak w panelu, pogrubione `**…**`.
+- Polskie teksty widoczne dla ludzi (Pomoc, napisy w panelu i grze, komunikaty) pisz i sprawdzaj według skilla
+  **Miodkuj**: `.claude/skills/miodkuj/SKILL.md`. Jeśli masz narzędzie Skill, użyj go; jeśli nie – przeczytaj
+  `SKILL.md` oraz `references/plain-polish.md`, `references/polish-patterns.md` i `references/eval.md` i zastosuj je
+  do polskiej wersji przed oddaniem zmian. Prosty, bezpośredni polski, bez urzędniczych zwrotów i kalek z angielskiego.
+
 ## Okna z pytaniem
 - Nie używaj natywnych `confirm()`, `alert()` ani `prompt()`. Pytania i potwierdzenia: `ask()` / `choose()`
   z `#lib/dialog.svelte.js` (jedno okno w stylu aplikacji, `ConfirmDialog.svelte` w głównym layoucie).

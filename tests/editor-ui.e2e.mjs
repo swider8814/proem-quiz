@@ -83,6 +83,13 @@ try {
 	await p.locator('.answer').nth(0).locator('input[type="checkbox"]').check();
 	await p.locator('.answer').nth(1).locator('input[type="checkbox"]').check();
 	ok(!(await p.isVisible('.list .item.active .warn')) && !(await p.isVisible('.editor .q-problems')), 'po zaznaczeniu poprawnych wykrzyknik i komunikat znikają');
+	// Odznaczenie wszystkich poprawnych: komunikat wraca (wcześniej ostatnie odznaczenie było cofane w danych, a pole wyglądało na puste).
+	await p.locator('.answer').nth(0).locator('input[type="checkbox"]').uncheck();
+	await p.locator('.answer').nth(1).locator('input[type="checkbox"]').uncheck();
+	ok((await p.locator('.answer input[type="checkbox"]:checked').count()) === 0 && /Zaznacz poprawną odpowiedź/.test((await p.textContent('.editor .q-problems')) ?? ''), 'po odznaczeniu wszystkich poprawnych komunikat wraca');
+	ok((await p.locator('.editor .field-msg').count()) === 0 || !(await p.locator('.editor .field-msg').first().evaluate((e) => e.getBoundingClientRect().width > 2)), 'braki nie są wypisane drugi raz pod boksem (tekst przy polu tylko dla czytnika)');
+	await p.locator('.answer').nth(0).locator('input[type="checkbox"]').check();
+	await p.locator('.answer').nth(1).locator('input[type="checkbox"]').check();
 	await p.setInputFiles('.image input[type="file"]', png);
 	await p.waitForSelector('.image img');
 	ok(true, 'obrazek dodany do pytania');
