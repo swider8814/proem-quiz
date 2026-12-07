@@ -258,6 +258,9 @@ try {
 		const miss = (await adm3.req('/panel?q=autora')).text;
 		ok(miss.includes('Szukaj we wszystkich') && /href="\/panel\?f=all&(amp;)?q=autora"/.test(miss), 'w „Moje” bez wyników: link do wyszukania we wszystkich');
 		ok(!(await adm3.req('/panel?q=nikt-taki-nie-istnieje')).text.includes('Szukaj we wszystkich'), 'bez wyników także we wszystkich: brak linku');
+		// Linki zmieniające filtr bez wstępnego pobierania po najechaniu – inaczej samo najechanie zapisałoby wybór (review Codexa)
+		ok(/<div class="filters(?: svelte-[\w-]+)?" data-sveltekit-preload-data="off">/.test(first), 'filtry listy: bez preload-data po najechaniu');
+		ok(/<p class="muted" data-sveltekit-preload-data="off">(?:(?!<\/p>)[\s\S])*<a href="\/panel\?f=all/.test(miss), 'link „Szukaj we wszystkich”: bez preload-data po najechaniu');
 		// Wybór „Wszystkie” zapamiętany; jawne `f` w adresie ma pierwszeństwo
 		ok((await adm3.req('/panel?f=all')).text.includes('Quiz autora'), 'filtr „Wszystkie” pokazuje cudze quizy');
 		const again = (await adm3.req('/panel')).text;

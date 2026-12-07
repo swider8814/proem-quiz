@@ -81,7 +81,8 @@
 		<p class="muted">{t.list.emptyHint}</p>
 	</div>
 {:else}
-	<div class="filters">
+	<!-- Bez wstępnego pobierania po najechaniu: `load` zapamiętuje filtr z linku, więc liczy się tylko kliknięcie. -->
+	<div class="filters" data-sveltekit-preload-data="off">
 		<nav class="folders" aria-label={t.list.folders}>
 			<a class="chip" class:on={data.folder === 'all'} href={href({ f: 'all', p: 1 })}>{t.list.allQuizzes} <span>{data.total}</span></a>
 			{#if data.mineCount !== null}<a class="chip" class:on={data.folder === 'mine'} href={href({ f: 'mine', p: 1 })}>{t.list.mineQuizzes} <span>{data.mineCount}</span></a>{/if}
@@ -129,7 +130,7 @@
 	{/if}
 
 	{#if data.quizzes.length === 0 && data.foundAll > 0}
-		<p class="muted">{t.list.noResultsMine} <a href={href({ f: 'all', p: 1 })}>{t.list.searchAll}</a></p>
+		<p class="muted" data-sveltekit-preload-data="off">{t.list.noResultsMine} <a href={href({ f: 'all', p: 1 })}>{t.list.searchAll}</a></p>
 	{:else if data.quizzes.length === 0}
 		<p class="muted">{t.list.noResults}</p>
 	{:else}
@@ -186,7 +187,7 @@
 			{/each}
 		</ul>
 		{#if data.pages > 1}
-			<nav class="pager" aria-label={t.list.pagination}>
+			<nav class="pager" aria-label={t.list.pagination} data-sveltekit-preload-data="off">
 				{#if data.page > 1}<a class="btn secondary" href={href({ p: data.page - 1 })}>{t.list.prev}</a>{:else}<span class="btn secondary disabled">{t.list.prev}</span>{/if}
 				<span class="muted">{t.list.pageOf(data.page, data.pages)}</span>
 				{#if data.page < data.pages}<a class="btn secondary" href={href({ p: data.page + 1 })}>{t.list.next}</a>{:else}<span class="btn secondary disabled">{t.list.next}</span>{/if}
