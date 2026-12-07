@@ -9,6 +9,8 @@ Zasady:
 - Jeśli zmiana jest widoczna dla użytkownika, zaktualizuj Pomoc (`src/lib/help/content.ts`, PL/EN/UK) – zob. sekcję
   „Pomoc i polskie teksty” w `AGENTS.md`. Polską wersję każdego tekstu dla ludzi sprawdź według
   `.claude/skills/miodkuj/` (SKILL.md i references/plain-polish.md, polish-patterns.md, eval.md).
+- Nowy test jednostkowy nazwij `tests/<nazwa>.test.mjs` albo `.test.ts` – `npm test` uruchomi go sam, bez zmian
+  w `package.json` (nowy test e2e z osobnym serwerem = wpis w `tests/run-e2e.mjs`).
 - Używaj wyłącznie fikcyjnych danych (nicki, adresy, quizy). Żadnych prawdziwych danych osób.
 - Nie zmieniaj: `.github/`, `.claude/`, `scripts/`, `infra/`, `AGENTS.md`, Dockera, `package*.json`,
   migracji bazy, logowania ani 2FA – chyba że zadanie wprost tego wymaga; wtedy opisz to w podsumowaniu.

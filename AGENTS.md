@@ -12,6 +12,9 @@ Model zagrożeń: `docs/threat-model.md`.
 - `npm run test:ui` – cała gra i edytor w Chrome (prowadzący + telefony); `CHROME_PATH` wskazuje przeglądarkę
 - `npm run test:load` – 300 graczy przez Socket.IO, serwer na jednym rdzeniu (progi opóźnień i RAM)
 - `npm run test:load:media` – pełny serwer na jednym rdzeniu, 300 telefonów naraz pobiera obrazki odpowiedzi
+- Nowy test jednostkowy wystarczy nazwać `tests/<nazwa>.test.mjs` albo `tests/<nazwa>.test.ts` – `npm test` znajdzie go
+  sam, bez zmian w `package.json`. Nowy test e2e (z osobnym procesem serwera) = wpis na liście w `tests/run-e2e.mjs`.
+  Nowy test UI = plik `tests/<nazwa>.e2e.mjs`.
 
 ## Ikony
 - Wszystkie ikony pochodzą z zestawu **Lucide** (https://lucide.dev, licencja ISC – `static/licenses/lucide.txt`),
