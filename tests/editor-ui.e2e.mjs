@@ -284,7 +284,7 @@ try {
 	await p.waitForURL(/f=fld_/);
 	ok((await p.textContent('.folder-bar')).includes('Zimowisko'), 'folder utworzony i otwarty');
 	await p.click('.chip >> text=Wszystkie');
-	await p.waitForURL(/\/panel$/);
+	await p.waitForURL(/\/panel\?f=all$/);
 	const fid = await p.$eval('.chip.folder', (a) => new URL(a.href).searchParams.get('f'));
 	// Karta przy :hover ma transform – menu (position: fixed) musi i tak otworzyć się przy przycisku ⋯.
 	await p.hover('.list li >> nth=0');
@@ -326,7 +326,7 @@ try {
 	await p.click('.list li >> nth=0 >> button.trigger');
 	await p.selectOption('.pop:not([hidden]) select[name=folder]', fid);
 	await p.waitForFunction(() => document.querySelector('.chip.folder span')?.textContent === '1');
-	ok(/\/panel$/.test(p.url()), 'przeniesienie do folderu bez zmiany widoku listy');
+	ok(/\/panel\?f=all$/.test(p.url()), 'przeniesienie do folderu bez zmiany widoku listy');
 	ok((await p.$$('.pop:not([hidden])')).length === 0, 'menu zamyka się po przeniesieniu do folderu');
 	await p.click('.chip.folder');
 	await p.waitForURL(/f=fld_/);

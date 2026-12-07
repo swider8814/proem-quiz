@@ -244,6 +244,37 @@ try {
 	ok((await kasia.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: quizBody('Przejęty'), headers: json })).status === 403, 'dostęp „prowadzenie” nie pozwala edytować');
 	ok((await kasia.req(`/panel/quizzes/${sq}/share`)).status === 403, 'osoba z dostępem nie zarządza udostępnianiem');
 
+	// ── Domyślny i zapamiętany filtr listy (#151) ──
+	{
+		const onChip = (html, label) => new RegExp(`class="chip[^"]*\\bon\\b[^"]*"[^>]*>${label} <span`).test(html);
+		const adm3 = (await makeAdmin(srv, 'admin3@proem.pl')).browser;
+		const ownQuiz = await adm3.req('/panel?/create', { method: 'POST', form: { title: 'Quiz administratora' } });
+		ok(ownQuiz.status === 303, 'admin tworzy własny quiz');
+		const first = (await adm3.req('/panel')).text;
+		ok(onChip(first, 'Moje') && first.includes('Quiz administratora') && !first.includes('Quiz autora'), 'admin domyślnie widzi „Moje” (tylko swoje quizy)');
+		const authorList = (await author.req('/panel')).text;
+		ok(onChip(authorList, 'Wszystkie') && authorList.includes('Quiz autora'), 'autor domyślnie widzi „Wszystkie”, jak dotąd');
+		// Wyszukiwanie w „Moje” bez wyników, a we wszystkich coś jest → link „Szukaj we wszystkich”
+		const miss = (await adm3.req('/panel?q=autora')).text;
+		ok(miss.includes('Szukaj we wszystkich') && /href="\/panel\?f=all&(amp;)?q=autora"/.test(miss), 'w „Moje” bez wyników: link do wyszukania we wszystkich');
+		ok(!(await adm3.req('/panel?q=nikt-taki-nie-istnieje')).text.includes('Szukaj we wszystkich'), 'bez wyników także we wszystkich: brak linku');
+		// Wybór „Wszystkie” zapamiętany; jawne `f` w adresie ma pierwszeństwo
+		ok((await adm3.req('/panel?f=all')).text.includes('Quiz autora'), 'filtr „Wszystkie” pokazuje cudze quizy');
+		const again = (await adm3.req('/panel')).text;
+		ok(onChip(again, 'Wszystkie') && again.includes('Quiz autora'), 'po ponownym wejściu dalej „Wszystkie” (zapamiętane)');
+		ok(!(await adm3.req('/panel?f=mine')).text.includes('Quiz autora'), 'parametr f w adresie ma pierwszeństwo przed zapamiętanym');
+		ok(onChip((await adm3.req('/panel')).text, 'Moje'), 'ostatni wybór („Moje”) zapamiętany');
+		// Zapamiętany filtr innej osoby w tej samej przeglądarce jest pomijany
+		const k2 = kasia.clone();
+		k2.jar.pq_list_filter = adm3.jar.pq_list_filter;
+		ok((await k2.req('/panel')).text.includes('Quiz autora'), 'cudzy zapamiętany filtr nie działa na innym koncie');
+		// Śmieci w ciasteczku → filtr domyślny, bez błędu
+		const junk = adm3.clone();
+		junk.jar.pq_list_filter = 'xyz';
+		const jr = await junk.req('/panel');
+		ok(jr.status === 200 && onChip(jr.text, 'Moje'), 'nieprawidłowe ciasteczko filtra → filtr domyślny');
+	}
+
 	// ── Dźwięk na podium: własny plik (fragment, wyrównana głośność), dostępny dla prowadzących ──
 	const memMp3 = JSON.parse((await upload(author, makeMp3(6), 'mem.mp3')).text);
 	const withPodium = (settings) => {
@@ -291,7 +322,7 @@ try {
 	const delShared = await kasia.req('/panel?/delete', { method: 'POST', form: { id: sq } });
 	ok(delShared.status === 403, 'osoba z dostępem nie usunie cudzego quizu');
 	ok((await kasia.req('/panel?/duplicate', { method: 'POST', form: { id: sq } })).status === 403, 'dostęp „prowadzenie” nie pozwala zrobić kopii quizu (review Codexa #4)');
-	ok(!/action="\?\/duplicate"/.test((await kasia.req('/panel')).text), 'przy „prowadzeniu” brak przycisku Duplikuj');
+	ok(!/action="\?\/duplicate"/.test((await kasia.req('/panel?f=all')).text), 'przy „prowadzeniu” brak przycisku Duplikuj');
 
 	ok((await setShare(author, { userId: kasiaId, permission: 'edit' })).status === 200, 'zmiana na edycję');
 	ok((await kasia.req(`/panel/api/quizzes/${sq}`, { method: 'PUT', body: quizBody('Quiz autora v2'), headers: json })).status === 200, 'dostęp „edycja” pozwala zapisać');
@@ -303,7 +334,7 @@ try {
 
 	ok((await setShare(author, { userId: kasiaId, permission: 'host', remove: '1' })).status === 200, 'odebranie dostępu');
 	ok((await kasia.req(`/panel/quizzes/${sq}`)).status === 404, 'po odebraniu dostępu quiz znika');
-	ok(!(await kasia.req('/panel')).text.includes(`/panel/quizzes/${sq}"`), 'po odebraniu dostępu quizu nie ma na liście');
+	ok(!(await kasia.req('/panel?f=all')).text.includes(`/panel/quizzes/${sq}"`), 'po odebraniu dostępu quizu nie ma na liście');
 
 	// Admin zarządza udostępnianiem cudzego quizu
 	ok((await adm2.req(`/panel/quizzes/${sq}/share`)).status === 200, 'admin otwiera udostępnianie cudzego quizu');
@@ -432,12 +463,15 @@ try {
 		ok(new Set([...titles(p1.text), ...titles(p2.text)]).size === 23, 'strony nie powtarzają quizów');
 		ok(p1.text.includes('Strona 1 z 2') && titles((await fo.req('/panel?f=none&p=999')).text).length === 3, 'numer strony poza zakresem → ostatnia strona');
 		// Wyszukiwanie po całej liście, bez polskich znaków i wielkości liter
-		const sr = await fo.req('/panel?q=KOLEDY');
+		const sr = await fo.req('/panel?f=all&q=KOLEDY');
 		ok(titles(sr.text).join() === 'Kolędy i pastorałki', `wyszukiwanie bez polskich znaków (${titles(sr.text)})`);
 		// Duplikat trafia do tego samego folderu
 		const dup = await fo.req('/panel?/duplicate', { method: 'POST', form: { id: kol } });
 		ok(titles((await fo.req(`/panel?f=${fid}`)).text).includes('Kolędy i pastorałki (kopia)'), 'kopia quizu w tym samym folderze');
 		void dup;
+		// Zapamiętany filtr (#151): samo /panel otwiera ostatnio wybrany folder.
+		const remembered = titles((await fo.req('/panel')).text);
+		ok(remembered.includes('Kolędy i pastorałki (kopia)') && !remembered.some((t) => t.startsWith('Quiz numer')), `zapamiętany folder po ponownym wejściu (${remembered.length})`);
 		// Cudze foldery i quizy: nie da się przenieść cudzego quizu ani użyć cudzego folderu
 		const otherQuiz = (await other.req('/panel?/create', { method: 'POST', form: { title: 'Cudzy quiz' } })).loc.split('/').pop();
 		ok((await fo.req('/panel?/move', { method: 'POST', form: { id: otherQuiz, folder: fid } })).status === 404, 'nie można przenieść quizu bez dostępu');
@@ -449,8 +483,10 @@ try {
 		ok((await fo.req('/panel?/folderRename', { method: 'POST', form: { id: fid, name: 'Zimowisko' } })).status === 200, 'zmiana nazwy folderu');
 		ok((await fo.req('/panel')).text.includes('Zimowisko'), 'nowa nazwa na liście folderów');
 		ok((await fo.req('/panel?/folderDelete', { method: 'POST', form: { id: fid } })).status === 303, 'usunięcie folderu');
+		// Zapamiętany jest usunięty folder → filtr domyślny („Wszystkie” u autora), bez błędu.
 		const after = await fo.req('/panel?q=kol');
-		ok(titles(after.text).length === 2, 'quizy z usuniętego folderu zostały (Bez folderu)');
+		ok(after.status === 200 && titles(after.text).length === 2, 'quizy z usuniętego folderu zostały (Bez folderu)');
+		ok(/class="chip[^"]*\bon\b[^"]*"[^>]*>Wszystkie <span/.test(after.text), 'usunięty zapamiętany folder → filtr domyślny');
 		void inFolder; void ids;
 	}
 
