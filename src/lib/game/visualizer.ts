@@ -90,6 +90,14 @@ export class ClipAnalyser {
 			const g = globalThis as unknown as { AudioContext?: AudioCtxCtor; webkitAudioContext?: AudioCtxCtor };
 			const AC = g.AudioContext ?? g.webkitAudioContext;
 			if (!AC) throw new Error('no Web Audio');
+			// iPhone / iPad: Web Audio domyślnie milknie w trybie cichym, a zwykły <audio> gra. Fragment piosenki
+			// podłączony do analizatora byłby wtedy cichy – sesja „playback” jak w odtwarzaczu (Safari 16.4+).
+			try {
+				const session = (globalThis.navigator as unknown as { audioSession?: { type: string } } | undefined)?.audioSession;
+				if (session && session.type !== 'playback') session.type = 'playback';
+			} catch {
+				/* starsza przeglądarka – bez zmian */
+			}
 			const ctx = new AC();
 			const an = ctx.createAnalyser();
 			an.fftSize = FFT_SIZE;
