@@ -166,6 +166,9 @@ const sliderNum = z.number().finite().min(-1_000_000).max(1_000_000);
 /** Wyjaśnienie poprawnej odpowiedzi (#126): opcjonalne, w JSON `data`, tylko typy z poprawną odpowiedzią. */
 export const EXPLANATION_MAX = 300;
 const explained = { explanation: str(EXPLANATION_MAX).nullable().optional(), explanationTranslation: str(EXPLANATION_MAX).nullable().optional() };
+/** Stopniowe odsłanianie obrazka i rozmiar siatki (#144): tylko te trzy wartości; brak pola = duża siatka 8×6. */
+const IMAGE_REVEAL_GRIDS = ['small', 'medium', 'large'] as const;
+const revealable = { imageReveal: z.boolean().optional(), imageRevealGrid: z.enum(IMAGE_REVEAL_GRIDS).optional() };
 export const QUESTION_TYPES =['choice', 'truefalse', 'audio', 'text', 'order', 'poll', 'slider', 'slide'] as const;
 
 /** Pytanie gotowe do gry – sprawdzane przy starcie gry (`quizReadyProblem`), nie przy zapisie. */
@@ -186,10 +189,10 @@ const questionSchema = z
 				correct: correctList,
 				images: z.array(mediaId.nullable()).max(4).optional(),
 				alts: z.array(str(150).nullable()).max(4).optional(),
-				imageReveal: z.boolean().optional()
+				...revealable
 			}),
 			// Szkic może nie mieć wybranej odpowiedzi (null) – do gry wymagamy true/false.
-			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean({ error: 'markCorrect' }), thumbs: z.boolean().optional(), imageReveal: z.boolean().optional() }),
+			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean({ error: 'markCorrect' }), thumbs: z.boolean().optional(), ...revealable }),
 			z.object({
 				type: z.literal('audio'),
 				...explained,
@@ -201,7 +204,7 @@ const questionSchema = z
 				loop: z.boolean(),
 				revealEndMs: z.number().int().min(0).max(3 * 60 * 60 * 1000).nullable().optional()
 			}),
-			z.object({ ...explained, type: z.literal('text'), accepted: z.array(str(80).min(1)).min(1).max(10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]), imageReveal: z.boolean().optional() }),
+			z.object({ ...explained, type: z.literal('text'), accepted: z.array(str(80).min(1)).min(1).max(10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]), ...revealable }),
 			z.object({ ...explained, type: z.literal('order'), items: z.array(str(60).min(1)).min(3).max(6), partialCredit: z.boolean() }),
 			z.object({
 				type: z.literal('poll'),
@@ -219,7 +222,7 @@ const questionSchema = z
 				margin: z.enum(['none', 'low', 'medium', 'high']),
 				unit: str(12).optional(),
 				unitPosition: z.enum(UNIT_POSITIONS).optional(),
-				imageReveal: z.boolean().optional()
+				...revealable
 			}),
 			z.object({ type: z.literal('slide'), text: str(500) })
 		])
@@ -275,9 +278,9 @@ const draftQuestionSchema = z
 				correct: z.array(z.number().int().min(0).max(3)).max(4),
 				images: z.array(mediaId.nullable()).max(4).optional(),
 				alts: z.array(str(150).nullable()).max(4).optional(),
-				imageReveal: z.boolean().optional()
+				...revealable
 			}),
-			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean().nullable(), thumbs: z.boolean().optional(), imageReveal: z.boolean().optional() }),
+			z.object({ ...explained, type: z.literal('truefalse'), correct: z.boolean().nullable(), thumbs: z.boolean().optional(), ...revealable }),
 			z.object({
 				type: z.literal('audio'),
 				...explained,
@@ -289,7 +292,7 @@ const draftQuestionSchema = z
 				loop: z.boolean(),
 				revealEndMs: z.number().int().min(0).max(3 * 60 * 60 * 1000).nullable().optional()
 			}),
-			z.object({ ...explained, type: z.literal('text'), accepted: draftText(80, 1, 10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]), imageReveal: z.boolean().optional() }),
+			z.object({ ...explained, type: z.literal('text'), accepted: draftText(80, 1, 10), typoTolerance: z.union([z.literal(0), z.literal(1), z.literal(2)]), ...revealable }),
 			z.object({ ...explained, type: z.literal('order'), items: draftText(60, 3, 6), partialCredit: z.boolean() }),
 			z.object({
 				type: z.literal('poll'),
@@ -307,7 +310,7 @@ const draftQuestionSchema = z
 				margin: z.enum(['none', 'low', 'medium', 'high']),
 				unit: str(12).optional(),
 				unitPosition: z.enum(UNIT_POSITIONS).optional(),
-				imageReveal: z.boolean().optional()
+				...revealable
 			}),
 			z.object({ type: z.literal('slide'), text: str(500) })
 		])

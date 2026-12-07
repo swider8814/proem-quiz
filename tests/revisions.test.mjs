@@ -118,6 +118,17 @@ try {
 		ok(l4.map((r) => r.title).join(' / ') === 'Karta B / Karta A2 / Dwie karty', `dwie karty: wymuszony zapis to osobna pozycja, zmiany karty A zostają w historii (${l4.map((r) => r.title).join(' / ')})`);
 	}
 
+	// Rozmiar siatki odsłaniania (#144): zapis tylko small/medium/large, wartość zostaje w pytaniu.
+	{
+		const c5 = await author.req('/panel?/create', { method: 'POST', form: { title: 'Siatka' } });
+		const id5 = c5.loc.split('/').pop();
+		const put5 = (grid) => author.req(`/panel/api/quizzes/${id5}`, { method: 'PUT', body: body('Siatka', [{ ...tf('Co to?'), data: { type: 'truefalse', correct: true, imageReveal: true, imageRevealGrid: grid } }]), headers: json });
+		for (const bad of ['huge', '', 4, null, { small: true }]) ok((await put5(bad)).status === 400, `siatka: nieprawidłowa wartość ${JSON.stringify(bad)} odrzucona`);
+		ok((await put5('small')).status === 200, 'siatka: small zapisana');
+		const page5 = await author.req(`/panel/quizzes/${id5}`);
+		ok(/imageRevealGrid"?:"small"/.test(page5.text), 'siatka: wybór wraca do edytora po odświeżeniu');
+	}
+
 	// ── Uprawnienia ──
 	ok((await revs(stranger)) === 403, 'obcy nie widzi historii');
 	const strangerRestore = await stranger.req(`/panel/api/quizzes/${id}/revisions`, { method: 'POST', body: JSON.stringify({ id: autorRev.id }), headers: json });

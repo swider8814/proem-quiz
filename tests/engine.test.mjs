@@ -721,6 +721,31 @@ for (const cd of [0, 3]) {
 	g.state = 'ended';
 }
 
+// Rozmiar siatki odsłaniania (#144): small 4×3, medium 6×4, large 8×6; brak pola lub nieznana wartość = 8×6.
+{
+	const img = '/media/med_fikcyjny0002';
+	const grids = [['small', 4, 3], ['medium', 6, 4], ['large', 8, 6], [undefined, 8, 6], ['__proto__', 8, 6], ['toString', 8, 6]];
+	const gridQuiz = {
+		...quiz,
+		quizId: 'reveal-grid',
+		questions: grids.map(([grid], i) => ({
+			id: `g${i}`, type: 'choice', prompt: `Siatka ${i}`, imageUrl: img, timeLimit: 10, multiplier: 1,
+			data: { answers: ['Kot', 'Pies'], correct: [0], imageReveal: true, ...(grid === undefined ? {} : { imageRevealGrid: grid }) }
+		}))
+	};
+	const g = registry().get(registry().create(gridQuiz, 'user-reveal-grid').pin);
+	g.state = 'question';
+	grids.forEach(([grid, cols, rows], i) => {
+		g.index = i;
+		const r = g.publicQuestion(true).imageReveal;
+		ok(r?.cols === cols && r?.rows === rows, `siatka ${grid ?? '(brak)'}: ${cols}×${rows} (${r?.cols}×${r?.rows})`);
+		ok(r.order.length === cols * rows && [...r.order].sort((a, b) => a - b).every((v, k) => v === k), `siatka ${grid ?? '(brak)'}: kolejność to pełna permutacja ${cols * rows} pól`);
+		ok(g.publicQuestion(true).imageReveal.order.join() === r.order.join(), `siatka ${grid ?? '(brak)'}: ta sama kolejność po odświeżeniu`);
+		ok(!JSON.stringify(g.publicQuestion(false)).includes('imageRevealGrid'), `siatka ${grid ?? '(brak)'}: telefon nie dostaje siatki`);
+	});
+	g.state = 'ended';
+}
+
 // PIN brute force: wspólny budżet nietrafień dla check, suggest i join (review Codexa).
 // Wymagamy jawnej odpowiedzi „rate-limited” – sam brak odpowiedzi nie jest dowodem działania limitu.
 {

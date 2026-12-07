@@ -7,13 +7,13 @@ export const EXPLANATION_MAX = 300;
 export const hasExplanation = (t: QType) => t !== 'poll' && t !== 'slide';
 
 export type QData = (
-	| { type: 'choice'; answers: string[]; correct: number[]; images?: (string | null)[]; alts?: (string | null)[]; imageReveal?: boolean }
-	| { type: 'truefalse'; correct: boolean | null; thumbs?: boolean; imageReveal?: boolean } // null: odpowiedź jeszcze niewybrana
+	| { type: 'choice'; answers: string[]; correct: number[]; images?: (string | null)[]; alts?: (string | null)[]; imageReveal?: boolean; imageRevealGrid?: RevealGrid }
+	| { type: 'truefalse'; correct: boolean | null; thumbs?: boolean; imageReveal?: boolean; imageRevealGrid?: RevealGrid } // null: odpowiedź jeszcze niewybrana
 	| { type: 'audio'; answers: string[]; correct: number[]; audioMediaId: string; startMs: number; endMs: number; loop: boolean; revealEndMs: number | null }
-	| { type: 'text'; accepted: string[]; typoTolerance: 0 | 1 | 2; imageReveal?: boolean }
+	| { type: 'text'; accepted: string[]; typoTolerance: 0 | 1 | 2; imageReveal?: boolean; imageRevealGrid?: RevealGrid }
 	| { type: 'order'; items: string[]; partialCredit: boolean }
 	| { type: 'poll'; answers: string[]; images?: (string | null)[]; alts?: (string | null)[] }
-	| { type: 'slider'; min: number; max: number; step: number; correct: number; margin: 'none' | 'low' | 'medium' | 'high'; unit?: string; unitPosition?: 'after-space' | 'after' | 'before-space' | 'before'; imageReveal?: boolean }
+	| { type: 'slider'; min: number; max: number; step: number; correct: number; margin: 'none' | 'low' | 'medium' | 'high'; unit?: string; unitPosition?: 'after-space' | 'after' | 'before-space' | 'before'; imageReveal?: boolean; imageRevealGrid?: RevealGrid }
 	| { type: 'slide'; text: string }
 ) & QExplanation;
 
@@ -35,6 +35,11 @@ export const QTYPES: QType[] = ['choice', 'truefalse', 'audio', 'text', 'order',
 export const IMAGE_REVEAL_TYPES: QType[] = ['choice', 'truefalse', 'text', 'slider'];
 type RevealData = Extract<QData, { type: 'choice' | 'truefalse' | 'text' | 'slider' }>;
 export const canImageReveal = (d: QData): d is RevealData => (IMAGE_REVEAL_TYPES as string[]).includes(d.type);
+/** Rozmiar siatki odsłaniania (#144) – jak REVEAL_GRIDS w server/game/engine.js. Brak pola = large (stare pytania). */
+export type RevealGrid = 'small' | 'medium' | 'large';
+export const REVEAL_GRIDS: Record<RevealGrid, { cols: number; rows: number }> = { small: { cols: 4, rows: 3 }, medium: { cols: 6, rows: 4 }, large: { cols: 8, rows: 6 } };
+/** Siatka dla nowo włączonego odsłaniania. */
+export const DEFAULT_REVEAL_GRID: RevealGrid = 'medium';
 
 export const ANSWER_COLORS =['#ff5d8f', '#3d7bff', '#ffc93c', '#2ec27e'];
 
@@ -100,7 +105,10 @@ export function changeType(q: EditorQuestion, type: QType): EditorQuestion {
 			if (src.alts) d.alts = [...src.alts];
 		}
 	}
-	if (canImageReveal(src) && src.imageReveal && canImageReveal(d)) d.imageReveal = true;
+	if (canImageReveal(src) && src.imageReveal && canImageReveal(d)) {
+		d.imageReveal = true;
+		if (src.imageRevealGrid) d.imageRevealGrid = src.imageRevealGrid;
+	}
 	// Wyjaśnienie zostaje przy zmianie typu (o ile nowy typ ma poprawną odpowiedź).
 	if (hasExplanation(type)) {
 		if (src.explanation) d.explanation = src.explanation;
