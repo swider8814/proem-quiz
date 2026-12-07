@@ -43,6 +43,8 @@ export const imageRevealMs = (timeLimitS) => {
 };
 const hasImageReveal = (q) => !!q?.imageUrl && q.data?.imageReveal === true && IMAGE_REVEAL_TYPES.has(q.type);
 const MAX_GAMES_PER_USER = 3;
+/** Najwięcej naraz czekających „Popraw nazwę” (jednorazowych przepustek) w jednej grze. */
+const MAX_FIX_PASSES = 50;
 const isBool = (v) => typeof v === 'boolean';
 /** Ustawienia, które prowadzący może zmienić w poczekalni: klucz → sprawdzenie wartości. */
 export const LOBBY_SETTINGS = new Map([
@@ -61,6 +63,7 @@ const IDLE_TTL_MS = 2 * 60 * 60 * 1000;
 const ENDED_TTL_MS = 15 * 60 * 1000;
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
+const shaHex = (s) => createHash('sha256').update(String(s)).digest('hex');
 const token = () => randomBytes(24).toString('base64url');
 const shortId = () => randomBytes(6).toString('base64url');
 
@@ -139,6 +142,18 @@ export class Game {
 		/** @type {Map<string, any>} */
 		this.players = new Map();
 		this.bannedDevices = new Set();
+		/**
+		 * Dołączanie ustawione przez prowadzącego (kłódka): null = według ustawień quizu (poczekalnia otwarta,
+		 * po starcie – „dołączanie po starcie”), true / false = prowadzący otworzył / zamknął.
+		 */
+		this.joinOverride = null;
+		/**
+		 * „Popraw nazwę”: gracz usunięty bez blokady dostaje jednorazową przepustkę, która pozwala wejść ponownie
+		 * także do zamkniętej gry. Klucz = skrót przepustki; tokenKey = skrót starego tokenu gracza (telefon,
+		 * który był wtedy offline, dostaje przepustkę przy próbie powrotu starym tokenem).
+		 * @type {Map<string, { pass: string, tokenKey: string, nick: string, members: string[] }>}
+		 */
+		this.fixPasses = new Map();
 		this.lastActivity = Date.now();
 		this.endedAt = 0;
 		this.startedAt = 0;
@@ -215,25 +230,73 @@ export class Game {
 		return new Set([...this.players.values()].filter((p) => p.id !== exceptId && !p.kicked).map((p) => p.nick.toLowerCase()));
 	}
 
-	/** @returns {{ error: string } | { player: any, token: string }} */
-	addPlayer({ nick, random, deviceId, members, avatar }) {
-		if (this.state === 'ended') return { error: 'game-ended' };
-		if (this.state !== 'lobby' && !this.quiz.settings.lateJoin) return { error: 'started' };
-		if (deviceId && this.bannedDevices.has(deviceId)) return { error: 'removed' };
-		const active = [...this.players.values()].filter((p) => !p.kicked).length;
-		if (active >= MAX_PLAYERS) return { error: 'full' };
+	/** Dołączanie otwarte według ustawień quizu (bez kłódki prowadzącego). */
+	defaultJoinOpen() {
+		return this.state === 'lobby' || !!this.quiz.settings.lateJoin;
+	}
 
+	/** Czy nowi gracze mogą teraz dołączyć (kłódka prowadzącego albo ustawienia quizu). */
+	joinOpen() {
+		if (this.state === 'ended') return false;
+		return this.joinOverride ?? this.defaultJoinOpen();
+	}
+
+	/**
+	 * Kłódka prowadzącego (`host:lock`). Wartość równa domyślnej kasuje ręczne ustawienie – np. otwarcie
+	 * w poczekalni nie otwiera gry po starcie, gdy quiz nie pozwala dołączać w trakcie.
+	 * @returns {string|null} kod błędu albo null
+	 */
+	setJoinOpen(open) {
+		if (typeof open !== 'boolean') return 'invalid';
+		if (this.state === 'ended') return 'invalid-state';
+		this.joinOverride = open === this.defaultJoinOpen() ? null : open;
+		this.touch();
+		this.broadcastLobby();
+		return null;
+	}
+
+	/** Ważna przepustka „Popraw nazwę” (bez zużywania). */
+	fixPass(pass) {
+		if (typeof pass !== 'string' || pass.length === 0 || pass.length > 100) return null;
+		return this.fixPasses.get(shaHex(pass)) ?? null;
+	}
+
+	/** Przepustka dla telefonu, który wraca starym tokenem gracza usuniętego przez „Popraw nazwę”. */
+	fixPassForToken(t) {
+		if (typeof t !== 'string' || t.length > 200) return null;
+		const key = shaHex(t);
+		for (const f of this.fixPasses.values()) if (f.tokenKey === key) return f;
+		return null;
+	}
+
+	/**
+	 * Powód odmowy dołączenia albo null. Ważna przepustka „Popraw nazwę” omija kłódkę i „gra już trwa”.
+	 * @returns {string|null}
+	 */
+	joinBlock(pass) {
+		if (this.state === 'ended') return 'game-ended';
+		if (this.fixPass(pass) || this.joinOpen()) return null;
+		// Po starcie bez kłódki prowadzącego (quiz nie pozwala dołączać w trakcie) – dotychczasowy komunikat.
+		return this.joinOverride === null && this.state !== 'lobby' ? 'started' : 'locked';
+	}
+
+	/**
+	 * Sprawdzenie nicka i członków drużyny (dołączanie i zmiana nazwy przez prowadzącego).
+	 * @returns {{ error: string } | { nick: string, members: string[] }}
+	 */
+	checkNames({ nick, random, members, byHost = false }, exceptId = null) {
 		let finalNick;
 		const mode = this.quiz.settings.nicknameMode;
 		// „Tylko własny”: gracz musi wpisać imię/nick – prośba o losowy jest ignorowana (sprawdzamy wpisany).
-		if (mode === 'random-only' || (random && mode !== 'custom-only')) {
-			finalNick = randomNick(this.quiz.locale, this.takenNicks());
+		// Tryb „tylko losowe nicki” dotyczy graczy – prowadzący poprawiający nazwę może ją wpisać (byHost).
+		if (!byHost && (mode === 'random-only' || (random && mode !== 'custom-only'))) {
+			finalNick = randomNick(this.quiz.locale, this.takenNicks(exceptId));
 		} else {
 			const typed = cleanNick(nick);
 			finalNick = this.readableNick(typed);
 			if (finalNick.length < 2) return { error: 'nick-short' };
 			if (isProfane(typed, this.quiz.blockedWords) || isProfane(finalNick, this.quiz.blockedWords)) return { error: 'nick-blocked' };
-			if (this.takenNicks().has(finalNick.toLowerCase())) return { error: 'nick-taken' };
+			if (this.takenNicks(exceptId).has(finalNick.toLowerCase())) return { error: 'nick-taken' };
 		}
 		// Drużyna: opcjonalne imiona członków (tylko w trybie drużynowym), te same zasady co nicki.
 		let team = [];
@@ -242,6 +305,23 @@ export class Game {
 			team = typedTeam.map((m) => this.readableNick(m));
 			if ([...typedTeam, ...team].some((m) => isProfane(m, this.quiz.blockedWords))) return { error: 'nick-blocked' };
 		}
+		return { nick: finalNick, members: team };
+	}
+
+	/** @returns {{ error: string } | { player: any, token: string }} */
+	addPlayer({ nick, random, deviceId, members, avatar, pass }) {
+		const block = this.joinBlock(pass);
+		if (block) return { error: block };
+		if (deviceId && this.bannedDevices.has(deviceId)) return { error: 'removed' };
+		const active = [...this.players.values()].filter((p) => !p.kicked).length;
+		if (active >= MAX_PLAYERS) return { error: 'full' };
+
+		const names = this.checkNames({ nick, random, members });
+		if ('error' in names) return names;
+		const finalNick = names.nick;
+		const team = names.members;
+		// Przepustka zużyta dopiero po udanym dołączeniu (literówka w nowej nazwie nie odbiera prawa powrotu).
+		if (this.fixPass(pass)) this.fixPasses.delete(shaHex(pass));
 		const t = token();
 		const player = {
 			id: shortId(),
@@ -291,13 +371,25 @@ export class Game {
 		this.players.delete(p.id);
 	}
 
-	kick(playerId) {
+	/**
+	 * Usunięcie gracza przez prowadzącego.
+	 *  - 'ban' – urządzenie nie dołączy ponownie (np. nieodpowiedni nick);
+	 *  - 'fix' – „Popraw nazwę”: bez blokady, telefon dostaje jednorazową przepustkę do ponownego dołączenia
+	 *    (działa też przy zamkniętym dołączaniu). Punkty przepadają – w trakcie gry lepiej zmienić nazwę.
+	 */
+	kick(playerId, mode = 'ban') {
 		const p = this.players.get(playerId);
 		if (!p || p.kicked) return false;
-		if (p.deviceId) this.bannedDevices.add(p.deviceId);
+		let fix = null;
+		if (mode === 'fix') {
+			const pass = token();
+			fix = { pass, tokenKey: p.tokenHash.toString('hex'), nick: p.nick, members: p.members ?? [] };
+			if (this.fixPasses.size >= MAX_FIX_PASSES) this.fixPasses.delete(this.fixPasses.keys().next().value);
+			this.fixPasses.set(shaHex(pass), fix);
+		} else if (p.deviceId) this.bannedDevices.add(p.deviceId);
 		if (p.socketId) {
 			const s = this.io.sockets.get(p.socketId);
-			s?.emit('kicked');
+			s?.emit('kicked', fix ? { fix: true, pass: fix.pass, nick: fix.nick, members: fix.members } : undefined);
 			s?.leave(this.playerRoom);
 			s?.disconnect(true);
 		}
@@ -311,6 +403,24 @@ export class Game {
 			if (waitingFor > 0 && answered >= waitingFor) this.closeQuestion();
 		}
 		return true;
+	}
+
+	/**
+	 * Zmiana nazwy przez prowadzącego (literówka) – punkty zostają. Te same zasady co przy dołączaniu.
+	 * @returns {string|null} kod błędu albo null
+	 */
+	renameTo(playerId, { nick, members }) {
+		const p = this.players.get(playerId);
+		if (!p || p.kicked) return 'not-found';
+		if (typeof nick !== 'string') return 'invalid';
+		const names = this.checkNames({ nick, members: Array.isArray(members) ? members : p.members, byHost: true }, p.id);
+		if ('error' in names) return names.error;
+		p.nick = names.nick;
+		if (this.quiz.settings.teamMode) p.members = names.members;
+		this.touch();
+		this.sendPlayerState(p);
+		this.broadcastLobby();
+		return null;
 	}
 
 	renameRandom(playerId) {
@@ -707,6 +817,7 @@ export class Game {
 			totalQuestions: this.quiz.questions.length,
 			players: this.state === 'lobby' ? this.activePlayers().map((p) => ({ id: p.id, nick: p.nick, avatar: p.avatar, connected: p.connected, ...(p.members?.length ? { members: p.members } : {}) })) : undefined,
 			playerCount: this.activePlayers().length,
+			joinOpen: this.joinOpen(),
 			now: Date.now()
 		};
 		if (['intro', 'question', 'reveal'].includes(this.state)) {

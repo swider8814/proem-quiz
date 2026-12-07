@@ -87,6 +87,9 @@ const pl = {
 	lookAtScreen: 'Odpowiedzi widać na ekranie prowadzącego',
 	lookAtImage: 'Patrz na ekran – obrazek się odsłania!',
 	kicked: 'Prowadzący usunął Cię z gry.',
+	fixName: 'Prowadzący prosi o poprawienie nazwy.',
+	fixNameBtn: 'Popraw nazwę',
+	joinClosed: 'Dołączanie zamknięte',
 	replaced: 'Grasz teraz na innym urządzeniu.',
 	reconnecting: 'Łączenie…',
 	/** Wybór języka napisów na telefonie (etykieta dla czytnika ekranu). */
@@ -104,6 +107,7 @@ const pl = {
 		'nick-taken': 'Ten nick jest już zajęty.',
 		'team-changed': 'Prowadzący zmienił tryb gry. Sprawdź formularz i dołącz ponownie.',
 		'rate-limited': 'Za dużo prób. Odczekaj chwilę.',
+		locked: 'Prowadzący zamknął dołączanie do tej gry.',
 		closed: 'Czas minął.',
 		default: 'Coś poszło nie tak. Spróbuj ponownie.'
 	} as Record<string, string>,
@@ -155,14 +159,14 @@ const en: Dict = {
 	noVote: 'You didn’t vote.', yourAnswer: 'Your answer', slideLook: 'Look at the screen',
 	stayInGame: 'Still playing! The ‘Back’ button doesn’t take you out of the game.', rejoinHint: 'Dropped out? Scan the code – you keep your points.',
 	disconnected: (n: number) => `Disconnected: ${n}`,
-	lookAtScreen: 'Answers are on the host’s screen', lookAtImage: 'Watch the screen – the picture is being revealed!', kicked: 'The host removed you from the game.', replaced: 'You’re now playing on another device.',
+	lookAtScreen: 'Answers are on the host’s screen', lookAtImage: 'Watch the screen – the picture is being revealed!', kicked: 'The host removed you from the game.', fixName: 'The host asked you to fix your name.', fixNameBtn: 'Fix name', joinClosed: 'Joining closed', replaced: 'You’re now playing on another device.',
 	reconnecting: 'Connecting…',
 	language: 'Language',
 	shownAs: (n: string) => `On the screen: ${n}`,
 	err: {
 		'no-game': 'No game with that PIN.', 'game-ended': 'This game has ended.', started: 'The game has started – joining is closed.',
 		removed: 'You were removed from this game.', full: 'The game is full.', 'nick-short': 'Nickname is too short.',
-		'nick-blocked': 'Please choose another nickname.', 'nick-taken': 'That nickname is taken.', 'team-changed': 'The host changed the game mode. Check the form and join again.', 'rate-limited': 'Too many attempts. Please wait.',
+		'nick-blocked': 'Please choose another nickname.', 'nick-taken': 'That nickname is taken.', 'team-changed': 'The host changed the game mode. Check the form and join again.', 'rate-limited': 'Too many attempts. Please wait.', locked: 'The host has closed joining for this game.',
 		closed: 'Time’s up.', default: 'Something went wrong. Please try again.'
 	},
 	joinAt: 'Go to', andEnterPin: 'and enter PIN', players: forms('en', ['player', 'players', 'players']), teams: forms('en', ['team', 'teams', 'teams']), start: 'Start', soundTest: 'Sound test',
@@ -186,14 +190,14 @@ const uk: Dict = {
 	noVote: 'Ви не проголосували.', yourAnswer: 'Ваша відповідь', slideLook: 'Дивіться на екран',
 	stayInGame: 'Ви все ще граєте! Кнопка «Назад» не виводить із гри.', rejoinHint: 'Випали з гри? Скануйте код – бали збережуться.',
 	disconnected: (n: number) => `Від’єднані: ${n}`,
-	lookAtScreen: 'Відповіді на екрані ведучого', lookAtImage: 'Дивіться на екран – зображення відкривається!', kicked: 'Ведучий видалив вас із гри.', replaced: 'Ви тепер граєте на іншому пристрої.',
+	lookAtScreen: 'Відповіді на екрані ведучого', lookAtImage: 'Дивіться на екран – зображення відкривається!', kicked: 'Ведучий видалив вас із гри.', fixName: 'Ведучий просить виправити назву.', fixNameBtn: 'Виправити назву', joinClosed: 'Приєднання закрито', replaced: 'Ви тепер граєте на іншому пристрої.',
 	reconnecting: 'З’єднання…',
 	language: 'Мова',
 	shownAs: (n: string) => `На екрані: ${n}`,
 	err: {
 		'no-game': 'Немає гри з таким PIN.', 'game-ended': 'Ця гра вже завершилася.', started: 'Гра вже йде – приєднання закрито.',
 		removed: 'Вас видалено з цієї гри.', full: 'Гра заповнена.', 'nick-short': 'Нік закороткий.',
-		'nick-blocked': 'Оберіть інший нік.', 'nick-taken': 'Цей нік уже зайнятий.', 'team-changed': 'Ведучий змінив режим гри. Перевірте форму й приєднайтеся ще раз.', 'rate-limited': 'Забагато спроб. Зачекайте.',
+		'nick-blocked': 'Оберіть інший нік.', 'nick-taken': 'Цей нік уже зайнятий.', 'team-changed': 'Ведучий змінив режим гри. Перевірте форму й приєднайтеся ще раз.', 'rate-limited': 'Забагато спроб. Зачекайте.', locked: 'Ведучий закрив приєднання до цієї гри.',
 		closed: 'Час минув.', default: 'Щось пішло не так. Спробуйте ще раз.'
 	},
 	joinAt: 'Зайдіть на', andEnterPin: 'і введіть PIN', players: forms('uk', ['гравець', 'гравці', 'гравців']), teams: forms('uk', ['команда', 'команди', 'команд']), start: 'Починаємо', soundTest: 'Тест звуку',

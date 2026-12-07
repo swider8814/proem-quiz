@@ -326,14 +326,14 @@ try {
 	await host.keyboard.press('Space'); // ranking
 	await host.waitForSelector('.board');
 	// Spacja przy otwartym oknie „Usunąć gracza?” klika zaznaczone „Anuluj”, a nie przechodzi dalej (review Codexa)
-	await host.click('.side li:has-text("Ola") .mini');
+	await host.click('.side li:has-text("Ola") .mini[aria-label^="Usuń gracza"]');
 	await host.waitForSelector('dialog.pq-dialog[open]');
 	// Hover na czerwonym przycisku: globalne panel.css (button.danger:hover) nie może dać białego napisu na jasnym tle
 	await host.hover('dialog.pq-dialog button.danger');
 	await sleep(250);
 	const dangerHover = await host.$eval('dialog.pq-dialog button.danger', (b) => { const c = getComputedStyle(b); return [c.color, c.backgroundColor]; });
 	ok(dangerHover[1] === 'rgb(138, 13, 35)' && dangerHover[0] === 'rgb(255, 255, 255)', `okno z pytaniem: czerwony przycisk po najechaniu nadal czytelny (${dangerHover.join(' na ')})`);
-	ok(await host.isVisible('dialog.pq-dialog button.danger:has-text("Wyrzuć gracza")'), 'przycisk w oknie w języku panelu');
+	ok(await host.isVisible('dialog.pq-dialog button.danger:has-text("Usuń i zablokuj")') && await host.isVisible('dialog.pq-dialog button:has-text("Popraw nazwę")'), 'okno usuwania: „Popraw nazwę” i „Usuń i zablokuj” w języku gry');
 	await host.keyboard.press('Space');
 	await host.waitForSelector('dialog.pq-dialog[open]', { state: 'detached' }).catch(() => {});
 	await sleep(400);
@@ -341,11 +341,11 @@ try {
 		'Spacja w oknie z pytaniem: zamyka je (Anuluj), gra nie przechodzi dalej, gracz zostaje');
 	// Wyrzucenie gracza w trakcie gry – z potwierdzeniem
 	hostDlg.once('dialog', (d) => d.dismiss());
-	await host.click('.side li:has-text("Ola") .mini');
+	await host.click('.side li:has-text("Ola") .mini[aria-label^="Usuń gracza"]');
 	await sleep(300);
 	ok((await host.$$('.side li')).length === 3, 'anulowane potwierdzenie → gracz zostaje');
-	hostDlg.once('dialog', (d) => d.accept());
-	await host.click('.side li:has-text("Ola") .mini');
+	hostDlg.once('dialog', (d) => d.choose('ban'));
+	await host.click('.side li:has-text("Ola") .mini[aria-label^="Usuń gracza"]');
 	await phones[2].waitForSelector('text=Prowadzący usunął Cię z gry.');
 	await host.waitForFunction(() => document.querySelectorAll('.side li').length === 2);
 	ok(true, 'wyrzucenie w trakcie gry: gracz dostaje komunikat, znika z rankingu');
