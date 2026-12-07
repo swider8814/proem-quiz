@@ -3,6 +3,7 @@
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, openSync, closeSync, unlinkSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { stopChildren } from './sh.mjs';
 
 const HOME = homedir();
 
@@ -230,7 +231,40 @@ export class State {
 	}
 }
 
-/** Blokada na jeden bieg danego procesu (supervisor / keeper). Martwy PID = blokada przeterminowana. */
+/**
+ * Czy blokada `path` należy do żywego biegu? Pusty lub uszkodzony plik (proces przerwany między założeniem
+ * pliku a wpisaniem PID-u) był wcześniej czytany jako PID 0, a `kill(0)` zawsze się udaje – blokada nigdy
+ * nie wygasała i Opiekun stał godzinami. Teraz: PID musi być liczbą > 1, a na Linuksie proces musi być
+ * biegiem automatu (`run-once.mjs` w linii poleceń) – PID mógł zostać ponownie przydzielony innemu procesowi.
+ */
+export function lockHolderAlive(path, { now = Date.now(), graceMs = 10_000 } = {}) {
+	let text = '';
+	let mtime = now;
+	try {
+		text = readFileSync(path, 'utf8').trim();
+		mtime = statSync(path).mtimeMs;
+	} catch {
+		return false;
+	}
+	const pid = Number(text);
+	// Świeżo założony plik może jeszcze nie mieć PID-u – chwilę czekamy, potem uznajemy za martwy.
+	if (text === '') return now - mtime < graceMs;
+	if (!Number.isInteger(pid) || pid <= 1) return false;
+	try {
+		process.kill(pid, 0);
+	} catch (e) {
+		if (e.code !== 'EPERM') return false;
+	}
+	const cmdline = `/proc/${pid}/cmdline`;
+	if (!existsSync('/proc/self/cmdline')) return true; // poza Linuksem: wystarczy żywy PID
+	try {
+		return readFileSync(cmdline, 'utf8').includes('run-once.mjs');
+	} catch {
+		return false;
+	}
+}
+
+/** Blokada na jeden bieg danego procesu (supervisor / keeper). Martwy, pusty lub cudzy PID = blokada przeterminowana. */
 export function acquireLock(dir, name) {
 	mkdirSync(dir, { recursive: true, mode: 0o700 });
 	const path = join(dir, `${name}.lock`);
@@ -246,17 +280,31 @@ export function acquireLock(dir, name) {
 			};
 		} catch (e) {
 			if (e.code !== 'EEXIST') throw e;
-			const pid = Number(readFileSync(path, 'utf8'));
-			let alive = false;
+			if (lockHolderAlive(path)) return null;
 			try {
-				process.kill(pid, 0);
-				alive = true;
+				unlinkSync(path);
 			} catch {}
-			if (alive) return null;
-			unlinkSync(path);
 		}
 	}
 	return null;
+}
+
+/**
+ * Bezpiecznik: bieg, który wisi dłużej niż `minutes`, kończy się sam (blokada znika razem z procesem).
+ * Najpierw zatrzymuje trwające polecenia (koder, testy) – przy ręcznym uruchomieniu nie ma systemd, który
+ * posprzątałby grupę procesów, a ich limity czasu obsługiwał właśnie kończony proces (review Codexa).
+ */
+export function watchdog(minutes, log = console.error, { exit = (c) => process.exit(c), graceMs = 10_000 } = {}) {
+	const t = setTimeout(async () => {
+		log(`Bieg trwa dłużej niż ${minutes} min – zatrzymuję polecenia i przerywam (bezpiecznik).`);
+		try {
+			await stopChildren(graceMs);
+		} finally {
+			exit(3);
+		}
+	}, minutes * 60_000);
+	t.unref();
+	return t;
 }
 
 export function ensureDir(p) {

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { globToRegExp, classifyChanges, parseNameStatus, parseModeChanges, changesFromPullFiles, modeChangesFromTrees } from '../infra/autonomy/lib/policy.mjs';
 import { appJwt, netCause } from '../infra/autonomy/lib/github.mjs';
-import { cleanEnv, sandboxInvocation, run } from '../infra/autonomy/lib/sh.mjs';
-import { DEFAULTS, State } from '../infra/autonomy/lib/config.mjs';
+import { cleanEnv, sandboxInvocation, run, activeChildren } from '../infra/autonomy/lib/sh.mjs';
+import { DEFAULTS, State, acquireLock, lockHolderAlive, watchdog } from '../infra/autonomy/lib/config.mjs';
+import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -305,6 +306,62 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 	assert.equal(fixBlockedBy(['automation:needs-human'], DEFAULTS.labels), 'automation:needs-human');
 	n++;
 	console.log('✔ poprawki PR-ów: etykiety keeper:hold i needs-human blokują poprawkę');
+}
+
+// Blokada biegu: pusty plik (PID 0) i cudzy proces nie blokują automatu na zawsze (7.12: Opiekun stał od rana).
+{
+	const dir = mkdtempSync(join(tmpdir(), 'lock-'));
+	const path = join(dir, 'keeper.lock');
+	writeFileSync(path, '');
+	assert.equal(lockHolderAlive(path), true, 'świeży pusty plik – chwila na wpisanie PID-u');
+	utimesSync(path, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+	assert.equal(lockHolderAlive(path), false, 'stary pusty plik = martwa blokada');
+	const release = acquireLock(dir, 'keeper');
+	assert.ok(release, 'stara pusta blokada przejęta');
+	release();
+	writeFileSync(path, '1');
+	assert.equal(lockHolderAlive(path), false, 'PID 1 to nie bieg automatu');
+	writeFileSync(path, String(process.pid));
+	assert.equal(lockHolderAlive(path), false, 'żywy PID innego programu (ten test) nie trzyma blokady');
+	const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)', 'infra/autonomy/keeper/run-once.mjs'], { stdio: 'ignore' });
+	await new Promise((r) => setTimeout(r, 200));
+	writeFileSync(path, String(child.pid));
+	assert.equal(lockHolderAlive(path), true, 'żywy bieg automatu trzyma blokadę');
+	assert.equal(acquireLock(dir, 'keeper'), null);
+	child.kill();
+	await new Promise((r) => child.on('exit', r));
+	assert.equal(lockHolderAlive(path), false, 'po zakończeniu biegu blokada martwa');
+	n++;
+	console.log('✔ blokada biegu: pusty plik, PID 1 i cudzy proces nie blokują; żywy bieg tak');
+}
+
+// Podsumowanie Codexa „z uwagami” po starych wątkach, ale czyste review tego SHA (7.12, #147) → clean.
+{
+	const codex = DEFAULTS.codex;
+	const sha = 'fefb0edfd23ee13123d07a24f08a3ecbc7c192f0';
+	const summary = { user: { login: codex.login }, created_at: '2026-12-07T06:50:53Z', updated_at: '2026-12-07T07:11:04Z', body: `<!-- codex-review-state:v1 {"code_review":{"commit_sha":"${sha}","has_any_findings":true,"has_unresolved_findings":true,"status":"completed"}} -->` };
+	const receipt = { user: { login: codex.login }, created_at: '2026-12-07T07:11:01Z', body: "Codex Review: Didn't find any major issues. Delightful!\n\n**Reviewed commit:** `fefb0edfd2`" };
+	const old = { user: { login: codex.login }, commit_id: sha, original_commit_id: '79b5b03', body: 'stara uwaga' };
+	const fresh = { user: { login: codex.login }, commit_id: sha, original_commit_id: sha, body: 'nowa uwaga' };
+	const at = '2026-12-07T07:00:00Z';
+	assert.equal(codexVerdict({ issueComments: [summary, receipt], reviews: [], reviewComments: [old] }, codex, at, sha), 'clean');
+	assert.equal(codexVerdict({ issueComments: [summary, receipt], reviews: [], reviewComments: [old, fresh] }, codex, at, sha), 'findings');
+	assert.equal(codexVerdict({ issueComments: [summary], reviews: [], reviewComments: [old] }, codex, at, sha), 'findings');
+	n++;
+	console.log('✔ Codex: podsumowanie po starych wątkach + czyste review tego SHA = clean; nowa uwaga = findings');
+}
+
+// Bezpiecznik czasu zatrzymuje trwające polecenia przed wyjściem (review Codexa #147).
+{
+	const pending = run('sleep', ['30'], { env: cleanEnv('/tmp') });
+	await new Promise((r) => setTimeout(r, 100));
+	assert.equal(activeChildren.size, 1, 'polecenie zarejestrowane');
+	const exited = new Promise((r) => watchdog(0.002, () => {}, { exit: r, graceMs: 500 }));
+	assert.equal(await exited, 3, 'kod wyjścia bezpiecznika');
+	const r = await pending;
+	assert.ok(r.ms < 5000 && activeChildren.size === 0, 'polecenie zatrzymane przed wyjściem');
+	n++;
+	console.log('✔ bezpiecznik czasu: najpierw zatrzymuje polecenia (koder, testy), potem kończy bieg');
 }
 
 // Sprzątanie obejmuje też katalogi poprawek PR-ów (pr-<N>-<rodzaj>-<znacznik>).
