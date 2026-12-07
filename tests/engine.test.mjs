@@ -270,6 +270,9 @@ for (const cd of [0, 3]) {
 	await emit(h, 'host:next', {});
 	const st = await intro;
 	ok(Math.abs(st.introEnds - t0 - 8000) < 500 && st.question.answers?.length === 4, `narada: odliczanie 3 s + 5 s, odpowiedzi widoczne (${st.introEnds - t0} ms)`);
+	// #155: narada to osobna część po odliczaniu – telefon i prowadzący dostają chwilę jej rozpoczęcia.
+	ok(Math.abs(st.talkFrom - t0 - 3000) < 500 && st.introEnds - st.talkFrom === 5000, `narada: zaczyna się po 3 s odliczania i trwa dokładnie 5 s (${st.talkFrom - t0} ms, ${st.introEnds - st.talkFrom} ms)`);
+	ok(Math.abs(hostSt.talkFrom - st.talkFrom) < 5, 'prowadzący dostaje ten sam początek narady');
 	// Raport po grze drużynowej: bez imion członków (review Codexa – dane dzieci)
 	const gg = registry().get(g.pin);
 	let rep = null;

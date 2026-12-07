@@ -127,7 +127,7 @@ export const HELP: HelpSection[] = [
 				'**Punkty** w pytaniu: **Zwykłe**, **Podwójne** (np. ostatnie pytanie) albo **Bez** (rozgrzewka). Gdy pytanie ma podwójne punkty albo jest bez punktów, gracze widzą plakietkę na ekranie i na telefonie. Ankieta i slajd nie dają punktów, więc plakietki nie mają.',
 				'**Prawda / fałsz** z kciukami: w ustawieniach pytania (obok czasu i punktów) zaznacz **Pokaż jako kciuk w górę / kciuk w dół**. Kafelki w edytorze od razu pokazują kciuki.',
 				'**Nicki graczy**: **Losowe lub własne** (z filtrem słów), **Tylko losowe** (najbezpieczniej dla młodszych dzieci) albo **Tylko własne** (każdy wpisuje imię lub nick). Własne nicki pisane cyrylicą widać alfabetem łacińskim (Олена → Olena), chyba że quiz jest po ukraińsku.',
-				'**Tryb drużynowy**: jeden telefon na drużynę. **Czas na naradę** pokazuje pytanie przed odpowiadaniem, żeby drużyna mogła się naradzić. W drużynie może być do 6 osób – ich imiona widać w rankingu pod nazwą drużyny.',
+				'**Tryb drużynowy**: jeden telefon na drużynę. **Czas na naradę** to osobny licznik po odliczaniu przed pytaniem: drużyny widzą pytanie i odpowiedzi, ale jeszcze nie odpowiadają. Odliczanie i narada trwają dokładnie tyle, ile ustawisz. W drużynie może być do 6 osób – ich imiona widać w rankingu pod nazwą drużyny.',
 				'**Muzyka w tle** gra z komputera prowadzącego. Milknie przy pytaniach audio i na podium.'
 			]
 		},
@@ -141,7 +141,7 @@ export const HELP: HelpSection[] = [
 				'**Points** per question: **Standard**, **Double** (e.g. the last question) or **None** (a warm-up). With double or no points, players see a badge on the screen and on their phones. Polls and slides never give points, so they have no badge.',
 				'**True / false** with thumbs: in the question settings (next to time and points) tick **Show as thumbs up / thumbs down**. The tiles in the editor show the thumbs straight away.',
 				'**Player nicknames**: **Random or custom** (with a word filter), **Random only** (safest for younger children) or **Custom only** (everyone types a name or nickname). Custom nicknames typed in Cyrillic are shown in the Latin alphabet (Олена → Olena) unless the quiz is in Ukrainian.',
-				'**Team mode**: one phone per team. **Team discussion time** shows the question before answering so the team can discuss it. A team can have up to 6 people – their names appear under the team name in the leaderboard.',
+				'**Team mode**: one phone per team. **Team discussion time** is a separate timer after the pre-question countdown: teams see the question and answers but cannot answer yet. The countdown and the discussion each last exactly as long as you set. A team can have up to 6 people – their names appear under the team name in the leaderboard.',
 				'**Background music** plays from the host computer. It stops during audio questions and on the podium.'
 			]
 		},
@@ -155,7 +155,7 @@ export const HELP: HelpSection[] = [
 				'**Бали** за питання: **Звичайні**, **Подвійні** (напр. останнє питання) або **Без балів** (розминка). За подвійних балів і без балів гравці бачать позначку на екрані й на телефоні. Опитування і слайд не дають балів, тож позначки не мають.',
 				'**Правда / неправда** з пальцями: у налаштуваннях питання (поруч із часом і балами) позначте **Показувати як палець угору / вниз**. Плитки в редакторі одразу показують пальці.',
 				'**Нікнейми гравців**: **Випадкові або власні** (з фільтром слів), **Лише випадкові** (найбезпечніше для молодших дітей) або **Лише власні** (кожен вводить ім’я чи нікнейм). Власні нікнейми, написані кирилицею, показуються латиницею (Олена → Olena), якщо вікторина не українською.',
-				'**Командний режим**: один телефон на команду. **Час на обговорення в команді** показує питання до відповідей, щоб команда могла порадитися. У команді може бути до 6 осіб – їхні імена видно в рейтингу під назвою команди.',
+				'**Командний режим**: один телефон на команду. **Час на обговорення в команді** – окремий лічильник після відліку перед питанням: команди бачать питання й відповіді, але ще не відповідають. Відлік і обговорення тривають рівно стільки, скільки ви встановите. У команді може бути до 6 осіб – їхні імена видно в рейтингу під назвою команди.',
 				'**Фонова музика** грає з комп’ютера ведучого. Вона затихає на аудіопитаннях і на п’єдесталі.'
 			]
 		}

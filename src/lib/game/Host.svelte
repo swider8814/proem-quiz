@@ -60,7 +60,7 @@
 		pin: string; state: 'lobby' | 'intro' | 'question' | 'reveal' | 'leaderboard' | 'ended';
 		title: string; locale: string; theme: GameTheme; settings: GameSettings;
 		totalQuestions: number; players?: { id: string; nick: string; avatar?: number; connected: boolean; members?: string[] }[]; playerCount: number; joinOpen?: boolean;
-		now: number; question?: HQ; deadline?: number | null; introEnds?: number | null; answered?: number;
+		now: number; question?: HQ; deadline?: number | null; introEnds?: number | null; talkFrom?: number | null; answered?: number;
 		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; margin?: number; unit?: string; explanation?: string; explanationTranslation?: string | null };
 		distribution?: { counts?: number[]; correct?: number; wrong?: number; average?: number | null };
 		ranking?: { id: string; nick: string; avatar?: number; score: number; rank: number; members?: string[]; prevRank?: number; prevScore?: number }[];
@@ -106,7 +106,12 @@
 	/** Odliczanie przed pytaniem: 5, 4, 3, 2, 1. */
 	const introLeft = $derived.by(() => {
 		void now;
-		return Math.max(1, Math.ceil(remaining(hs?.introEnds, offset) / 1000));
+		return Math.max(1, Math.ceil(remaining(talking ? hs?.introEnds : (hs?.talkFrom ?? hs?.introEnds), offset) / 1000));
+	});
+	/** Narada drużyny (#155): osobna część po odliczaniu, z własnym licznikiem – odpowiedzi już widać. */
+	const talking = $derived.by(() => {
+		void now;
+		return hs?.state === 'intro' && !!hs.talkFrom && remaining(hs.talkFrom, offset) <= 0;
 	});
 	/** Nowy widok = animacja wejścia; pytanie → wyniki zostają na tym samym ekranie. */
 	const viewKey = $derived(!hs ? '' : hs.state === 'question' || hs.state === 'reveal' ? `q${q?.index}` : `${hs.state}${q?.index ?? ''}`);
@@ -811,10 +816,10 @@
 						<div class="cd g-box" in:scale={{ start: 1.6, duration: 450, easing: backOut }}>{introLeft}</div>
 					{/key}
 				</div>
-				{#if hs.settings.teamMode && q.slider}
+				{#if talking && q.slider}
 					<p class="listen">{L.teamTalk}</p>
 					<p class="listen big-range">{rangeWithUnit(fmtNum(q.slider.min), fmtNum(q.slider.max), q.slider.unit, q.slider.unitPosition)}</p>
-				{:else if hs.settings.teamMode && (q.answers || q.items)}
+				{:else if talking && (q.answers || q.items)}
 					<p class="listen">{L.teamTalk}</p>
 					<div class="answers talk">
 						{#each q.answers ?? q.items?.map((x) => x.label) ?? [] as a, i}
@@ -825,7 +830,7 @@
 						{/each}
 					</div>
 				{:else}
-					<p class="listen">{L.getReady}</p>
+					<p class="listen">{talking ? L.teamTalk : L.getReady}</p>
 				{/if}
 			</section>
 		{:else if hs.state === 'question' && q?.type === 'slide'}

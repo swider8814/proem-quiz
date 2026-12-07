@@ -8,13 +8,24 @@ import { translit } from './translit.js';
 
 /** Domyślne odliczanie przed pytaniem (gdy quiz nie ma ustawienia). */
 export const INTRO_MS = 5000;
-/** Odliczanie z ustawień quizu: 0 (bez odliczania) … 10 s. */
-export const introMs = (settings) => {
+/** Domyślny czas na naradę drużyny (s) – jak domyślne `teamTalk` w ustawieniach quizu (src/lib/server/quizzes.ts). */
+export const TEAM_TALK_S = 10;
+/**
+ * Części fazy przed pytaniem (#155): najpierw odliczanie z ustawień quizu (0 … 10 s, pytanie widać),
+ * potem – tylko w trybie drużynowym – osobna narada (odpowiedzi widać, odpowiadać jeszcze nie można).
+ * Każda część trwa dokładnie tyle, ile ustawiono; ekrany pokazują dwa osobne liczniki.
+ */
+export const introParts = (settings) => {
 	const s = Number(settings?.countdown);
-	const base = Number.isInteger(s) && s >= 0 && s <= 10 ? s * 1000 : INTRO_MS;
-	// Tryb drużynowy: dodatkowy czas na naradę (pytanie i odpowiedzi już widać, odpowiadać jeszcze nie można).
-	const talk = Number(settings?.teamTalk);
-	return base + (settings?.teamMode && Number.isInteger(talk) && talk > 0 && talk <= 30 ? talk * 1000 : 0);
+	const countMs = Number.isInteger(s) && s >= 0 && s <= 10 ? s * 1000 : INTRO_MS;
+	const t = settings?.teamTalk === undefined || settings?.teamTalk === null ? TEAM_TALK_S : Number(settings.teamTalk);
+	const talkMs = settings?.teamMode && Number.isInteger(t) && t > 0 && t <= 30 ? t * 1000 : 0;
+	return { countMs, talkMs };
+};
+/** Cała faza przed pytaniem: odliczanie + narada. */
+export const introMs = (settings) => {
+	const { countMs, talkMs } = introParts(settings);
+	return countMs + talkMs;
 };
 export const MAX_MEMBERS = 6;
 /** Liczba awatarów (jak AVATAR_COUNT w Avatar.svelte). */
@@ -487,13 +498,17 @@ export class Game {
 			this.broadcastAll();
 			return null;
 		}
-		const ms = introMs(this.quiz.settings);
+		const { countMs, talkMs } = introParts(this.quiz.settings);
+		const ms = countMs + talkMs;
 		if (ms === 0) {
 			this.openQuestion();
 			return null;
 		}
 		this.state = 'intro';
-		this.introEnds = Date.now() + ms;
+		const now = Date.now();
+		this.introEnds = now + ms;
+		// Początek narady (null = bez narady). Ekrany przełączają się same w tej chwili – bez dodatkowego rozesłania stanu.
+		this.talkFrom = talkMs > 0 ? now + countMs : null;
 		this.broadcastAll();
 		this.timer = setTimeout(() => this.safely(() => this.openQuestion()), ms);
 		return null;
@@ -823,7 +838,10 @@ export class Game {
 		if (['intro', 'question', 'reveal'].includes(this.state)) {
 			v.question = this.publicQuestion(true);
 			v.deadline = this.state === 'question' ? this.deadline : null;
-			if (this.state === 'intro') v.introEnds = this.introEnds;
+			if (this.state === 'intro') {
+				v.introEnds = this.introEnds;
+				v.talkFrom = this.talkFrom ?? null;
+			}
 			v.answered = this.answeredCount();
 		}
 		if (this.state === 'reveal') {
@@ -873,7 +891,10 @@ export class Game {
 			if (current) v.me = { ...v.me, score: current.before.score, streak: current.before.streak };
 			v.question = this.publicQuestion(false);
 			v.deadline = this.state === 'question' ? this.deadline : null;
-			if (this.state === 'intro') v.introEnds = this.introEnds;
+			if (this.state === 'intro') {
+				v.introEnds = this.introEnds;
+				v.talkFrom = this.talkFrom ?? null;
+			}
 			v.answered = p.answers.has(this.index);
 		}
 		if (this.state === 'reveal' || this.state === 'leaderboard' || this.state === 'ended') {
