@@ -7,7 +7,7 @@
 //   node infra/autonomy/keeper/run-once.mjs           # tylko odczyt: decyzja dla każdego PR-a
 //   node infra/autonomy/keeper/run-once.mjs --apply   # prośby o review, etykiety, merge
 import { fileURLToPath } from 'node:url';
-import { loadConfig, State, acquireLock, isPaused } from '../lib/config.mjs';
+import { loadConfig, State, acquireLock, isPaused, watchdog } from '../lib/config.mjs';
 import { GitHub } from '../lib/github.mjs';
 import { classifyChanges, changesFromPullFiles, modeChangesFromTrees } from '../lib/policy.mjs';
 import { requestCodexReview } from '../supervisor/run-once.mjs';
@@ -145,6 +145,8 @@ export function codexVerdict({ issueComments, reviews, reviewComments }, codex, 
 async function main() {
 	const cfg = loadConfig();
 	const state = new State(cfg.stateDir);
+	// Bezpiecznik: zawieszony bieg nie może trzymać blokady w nieskończoność.
+	watchdog(20, log);
 	const release = acquireLock(cfg.stateDir, 'keeper');
 	if (!release) return log('Inny bieg Opiekuna trwa – kończę.');
 	try {

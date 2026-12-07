@@ -4,7 +4,8 @@ import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { globToRegExp, classifyChanges, parseNameStatus, parseModeChanges, changesFromPullFiles, modeChangesFromTrees } from '../infra/autonomy/lib/policy.mjs';
 import { appJwt, netCause } from '../infra/autonomy/lib/github.mjs';
 import { cleanEnv, sandboxInvocation, run } from '../infra/autonomy/lib/sh.mjs';
-import { DEFAULTS, State } from '../infra/autonomy/lib/config.mjs';
+import { DEFAULTS, State, acquireLock, lockHolderAlive } from '../infra/autonomy/lib/config.mjs';
+import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -305,6 +306,33 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 	assert.equal(fixBlockedBy(['automation:needs-human'], DEFAULTS.labels), 'automation:needs-human');
 	n++;
 	console.log('✔ poprawki PR-ów: etykiety keeper:hold i needs-human blokują poprawkę');
+}
+
+// Blokada biegu: pusty plik (PID 0) i cudzy proces nie blokują automatu na zawsze (7.12: Opiekun stał od rana).
+{
+	const dir = mkdtempSync(join(tmpdir(), 'lock-'));
+	const path = join(dir, 'keeper.lock');
+	writeFileSync(path, '');
+	assert.equal(lockHolderAlive(path), true, 'świeży pusty plik – chwila na wpisanie PID-u');
+	utimesSync(path, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+	assert.equal(lockHolderAlive(path), false, 'stary pusty plik = martwa blokada');
+	const release = acquireLock(dir, 'keeper');
+	assert.ok(release, 'stara pusta blokada przejęta');
+	release();
+	writeFileSync(path, '1');
+	assert.equal(lockHolderAlive(path), false, 'PID 1 to nie bieg automatu');
+	writeFileSync(path, String(process.pid));
+	assert.equal(lockHolderAlive(path), false, 'żywy PID innego programu (ten test) nie trzyma blokady');
+	const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)', 'infra/autonomy/keeper/run-once.mjs'], { stdio: 'ignore' });
+	await new Promise((r) => setTimeout(r, 200));
+	writeFileSync(path, String(child.pid));
+	assert.equal(lockHolderAlive(path), true, 'żywy bieg automatu trzyma blokadę');
+	assert.equal(acquireLock(dir, 'keeper'), null);
+	child.kill();
+	await new Promise((r) => child.on('exit', r));
+	assert.equal(lockHolderAlive(path), false, 'po zakończeniu biegu blokada martwa');
+	n++;
+	console.log('✔ blokada biegu: pusty plik, PID 1 i cudzy proces nie blokują; żywy bieg tak');
 }
 
 // Sprzątanie obejmuje też katalogi poprawek PR-ów (pr-<N>-<rodzaj>-<znacznik>).

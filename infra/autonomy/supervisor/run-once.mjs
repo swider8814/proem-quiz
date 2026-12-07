@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, readEnvFile, State, acquireLock, isPaused } from '../lib/config.mjs';
+import { loadConfig, readEnvFile, State, acquireLock, isPaused, watchdog } from '../lib/config.mjs';
 import { GitHub } from '../lib/github.mjs';
 import { run, must, cleanEnv } from '../lib/sh.mjs';
 import { classifyChanges, parseNameStatus, parseModeChanges } from '../lib/policy.mjs';
@@ -26,6 +26,8 @@ async function main() {
 	const cfg = loadConfig();
 	cfg.allowedLabelers ??= [cfg.repo.split('/')[0]];
 	const state = new State(cfg.stateDir);
+	// Bezpiecznik: zawieszony bieg nie może trzymać blokady w nieskończoność.
+	watchdog(240, log);
 	const release = acquireLock(cfg.stateDir, 'supervisor');
 	if (!release) return log('Inny bieg supervisora trwa – kończę.');
 	try {
