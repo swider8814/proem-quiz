@@ -96,7 +96,9 @@ try {
 	await joinTeam(b, 'Orły', 'Jan');
 	await host.waitForSelector('.players li:has-text("Orły")');
 	await host.keyboard.press('Space');
-	await a.waitForSelector('.answers, .tf, button:has-text("Prawda")', { timeout: 10000 }).catch(() => {});
+	// Stan po starcie przychodzi z serwera chwilę później – czekamy na niego, a nie na stałą pauzę.
+	await host.waitForSelector('.closed-badge', { state: 'detached' });
+	await host.waitForFunction(() => document.querySelector('[data-join-lock]')?.getAttribute('aria-label') === 'Otwórz dołączanie', null, { timeout: 10000 }).catch(() => {});
 	ok((await lock.getAttribute("aria-label")) === "Otwórz dołączanie", 'po starcie (quiz bez dołączania w trakcie): kłódka zamknięta');
 
 	// 5. Zmiana nazwy w trakcie gry – punkty zostają, telefon dostaje nową nazwę.
