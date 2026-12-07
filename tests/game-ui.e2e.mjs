@@ -154,7 +154,8 @@ try {
 	await phones[0].waitForSelector('.tiles .g-tile', { timeout: 10000 });
 	await host.waitForSelector('.eq');
 	await sleep(500);
-	const audioPlaying = await host.evaluate(() => !!document.querySelector('.eq.on'));
+	// .on = animacja CSS, .live = słupki z analizatora Web Audio (#156)
+	const audioPlaying = await host.evaluate(() => !!document.querySelector('.eq.on, .eq.live'));
 	ok(audioPlaying, 'fragment audio gra u prowadzącego');
 	await snap(host, '05-prowadzacy-audio');
 	await snap(phones[0], '06-telefon-pytanie-audio');

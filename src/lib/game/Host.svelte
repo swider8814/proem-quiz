@@ -22,6 +22,8 @@
 	import { t } from './i18n.js';
 	import { rangeWithUnit, withUnit } from './slider.js';
 	import { logoFor, shapeColor, themeVars, type GameTheme } from './theme.js';
+	import { ClipAnalyser, EQ_BARS, packLevels, unpackLevels } from './visualizer.js';
+	import { reduceMotion } from '#lib/motion.js';
 
 	/**
 	 * mode="operator": okno prowadzącego – połączenie z serwerem, sterowanie, dźwięk.
@@ -68,6 +70,7 @@
 	type ScreenMsg =
 		| { t: 'state'; hs: HS; offset: number; answered: { count: number; total: number }; playing: boolean; qr: string; joinHost: string }
 		| { t: 'closed' }
+		| { t: 'eq'; l: number[] | null }
 		| { t: 'hello' | 'ping' | 'vis'; hidden?: boolean }
 		| { t: 'bye' | 'next' | 'replay' | 'op' | 'op-bye' };
 
@@ -119,24 +122,118 @@
 		if (audioStop) clearTimeout(audioStop);
 		audio?.pause();
 		playing = false;
+		stopViz();
+	}
+
+	// ── Słupki z prawdziwego dźwięku (#156) ──────────────────────────────
+	// Okno prowadzącego mierzy dźwięk analizatorem Web Audio i wysyła wysokości na ekran widzów.
+	// Gdy analizator nie działa, dźwięk gra jak dotąd, a słupki mają animację CSS (eqShown = null).
+	const viz = new ClipAnalyser();
+	/** Wysokości słupków 0–1; null = animacja CSS. */
+	let eqLevels = $state<number[] | null>(null);
+	/** Ekran widzów: kiedy przyszły ostatnie wysokości (bez sygnału – animacja CSS). */
+	let eqSeen = 0;
+	const eqShown = $derived(isScreen ? (playing && now - eqSeen < 1000 ? eqLevels : null) : eqLevels);
+	let vizFrame = 0;
+	let vizPosted = 0;
+	// Kontekst przestał grać (np. iOS przerwał dźwięk): podłączony element byłby cichy – zastępujemy go zwykłym.
+	viz.onStop = () => {
+		stopViz();
+		unhookAudio();
+	};
+
+	function stopViz() {
+		if (vizFrame) cancelAnimationFrame(vizFrame);
+		vizFrame = 0;
+		if (eqLevels) {
+			eqLevels = null;
+			post({ t: 'eq', l: null });
+		}
+	}
+
+	/** Po starcie odtwarzania: słupki z analizatora, w requestAnimationFrame tylko gdy gra muzyka. */
+	function startViz() {
+		const el = audio;
+		if (isScreen || !el || vizFrame || reduceMotion() || !viz.attach(el)) return;
+		const frame = (ts: number) => {
+			const l = el === audio && !el.paused ? viz.levels(EQ_BARS) : null;
+			if (!l) {
+				vizFrame = 0;
+				stopViz();
+				return;
+			}
+			eqLevels = l;
+			// Ekran widzów: ok. 16 komunikatów na sekundę.
+			if (ts - vizPosted >= 60) {
+				vizPosted = ts;
+				post({ t: 'eq', l: packLevels(l) });
+			}
+			vizFrame = requestAnimationFrame(frame);
+		};
+		vizFrame = requestAnimationFrame(frame);
+	}
+
+	/** Gest prowadzącego (kliknięcie, klawisz): wznawia muzykę i kontekst Web Audio (iOS Safari). */
+	function gesture() {
+		if (isScreen) return;
+		music.resume();
+		void viz.resume().then(() => {
+			if (playing) startViz();
+		});
+	}
+
+	/** Element podłączony do wstrzymanego kontekstu gra cicho – zamiana na zwykły element w tym samym miejscu. */
+	function unhookAudio() {
+		const old = audio;
+		if (!old || !viz.isAttached(old) || viz.running()) return;
+		const el = new Audio(old.src);
+		el.loop = old.loop;
+		el.onplaying = old.onplaying;
+		el.onpause = old.onpause;
+		el.onended = old.onended;
+		const wasPlaying = !old.paused;
+		const at = old.currentTime;
+		old.onplaying = old.onpause = old.onended = null;
+		old.pause();
+		viz.release(old);
+		audio = el;
+		el.currentTime = at;
+		if (wasPlaying) el.play().catch(() => (playing = false));
+	}
+
+	/** Przed odtworzeniem: podłączenie do analizatora (tylko gdy kontekst gra i ruch nie jest ograniczony). */
+	function hookAudio(el: HTMLAudioElement) {
+		if (!reduceMotion()) viz.attach(el);
 	}
 
 	function prepareAudio(url: string) {
 		if (audioUrl === url && audio) return;
 		stopAudio();
+		viz.release(audio);
 		audio = new Audio(url);
 		audio.preload = 'auto';
 		audio.load();
 		audioUrl = url;
-		audio.onplaying = () => (playing = true);
-		audio.onpause = () => (playing = false);
-		audio.onended = () => (playing = false);
+		audio.onplaying = () => {
+			playing = true;
+			startViz();
+		};
+		audio.onpause = () => {
+			playing = false;
+			stopViz();
+		};
+		audio.onended = () => {
+			playing = false;
+			stopViz();
+		};
 	}
 
 	async function playClip() {
 		if (!audio || !q?.audio) return;
+		unhookAudio();
 		audio.loop = q.audio.loop;
 		audio.currentTime = 0;
+		hookAudio(audio);
 		try {
 			await audio.play();
 		} catch {
@@ -151,11 +248,19 @@
 		const [url, frag] = r.split('#t=');
 		const [s, e] = (frag ?? '').split(',').map(Number);
 		stopAudio();
+		viz.release(audio);
 		audio = new Audio(url);
 		audioUrl = '';
-		audio.onplaying = () => (playing = true);
-		audio.onpause = () => (playing = false);
+		audio.onplaying = () => {
+			playing = true;
+			startViz();
+		};
+		audio.onpause = () => {
+			playing = false;
+			stopViz();
+		};
 		audio.currentTime = Number.isFinite(s) ? s : 0;
+		hookAudio(audio);
 		try {
 			await audio.play();
 			if (Number.isFinite(e) && Number.isFinite(s)) audioStop = setTimeout(stopAudio, (e - s) * 1000);
@@ -441,10 +546,14 @@
 				hs = m.hs;
 				answered = m.answered;
 				playing = m.playing;
+				if (!m.playing) eqLevels = null;
 				qrRecv = m.qr;
 				joinHostRecv = m.joinHost;
 				screenClosed = false;
 				if (prevState !== hs.state) wakeCursor();
+			} else if (m.t === 'eq') {
+				eqLevels = reduceMotion() ? null : unpackLevels(m.l, EQ_BARS);
+				eqSeen = Date.now();
 			} else if (m.t === 'closed') {
 				hs = null;
 				screenClosed = true;
@@ -528,6 +637,8 @@
 			clearInterval(tick);
 			unlock();
 			stopAudio();
+			stopViz();
+			viz.close();
 			music.stop();
 			stopPodium?.();
 			socket?.disconnect();
@@ -558,7 +669,10 @@
 
 	function soundTest() {
 		try {
-			const ctx = new AudioContext();
+			// Ten sam kontekst co analizator słupków – „Test dźwięku” odblokowuje go na iPadzie.
+			const ctx = viz.context();
+			if (!ctx) return;
+			void viz.resume();
 			const o = ctx.createOscillator();
 			const g = ctx.createGain();
 			o.frequency.value = 660;
@@ -577,7 +691,7 @@
 	const fullscreen = () => toggleFullscreen();
 
 	function onKey(e: KeyboardEvent) {
-		if (!isScreen) music.resume();
+		gesture();
 		if ((e.target as HTMLElement)?.closest('input, textarea, select')) return;
 		// Otwarte okno z pytaniem (np. „Usunąć gracza?”): skróty gry nie działają – Spacja ma kliknąć
 		// zaznaczony przycisk okna, a nie przejść do następnego pytania (review Codexa).
@@ -622,7 +736,7 @@
 	</label>
 {/snippet}
 
-<svelte:window onkeydown={onKey} onpointerdown={() => !isScreen && music.resume()} />
+<svelte:window onkeydown={onKey} onpointerdown={gesture} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
@@ -738,8 +852,8 @@
 							<ImageReveal src={q.imageUrl} cols={q.imageReveal.cols} rows={q.imageReveal.rows} order={q.imageReveal.order} start={revealStart} duration={q.imageReveal.durationMs} done={hs.state === 'reveal'} />
 						{:else if q.imageUrl}<img src={q.imageUrl} alt="" />{/if}
 						{#if q.audio}
-							<div class="eq" class:on={playing} aria-hidden="true">
-								{#each Array(24) as _, i}<span style:animation-delay="{(i % 7) * 0.09}s"></span>{/each}
+							<div class="eq" class:on={playing && !eqShown} class:live={!!eqShown} aria-hidden="true">
+								{#each Array(EQ_BARS) as _, i}<span style:animation-delay="{(i % 7) * 0.09}s" style:height={eqShown ? `${8 + Math.round(eqShown[i] * 92)}%` : null}></span>{/each}
 							</div>
 							{#if hs.state !== 'reveal'}<p class="listen">{L.listen}</p>{/if}
 							{#if !isScreen}<button class="g-btn ghost small" onclick={playClip}><Icon name="replay" /> {L.replay}</button>{/if}
@@ -1176,6 +1290,8 @@
 	.eq span { width: 0.6em; height: 20%; background: var(--accent); border: calc(var(--bw) / 2) solid var(--line); }
 	.eq.on span { animation: eq 0.6s ease-in-out infinite alternate; }
 	@keyframes eq { from { height: 15%; } to { height: 100%; } }
+	/* Wysokości z analizatora (#156): krótkie przejście wygładza komunikaty na ekranie widzów (ok. 16/s). */
+	.eq.live span { transition: height 0.07s linear; }
 	.dist { display: flex; gap: 2vw; align-items: flex-end; flex: 1 1 26vh; min-height: 6vh; max-height: 26vh; }
 	.col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; width: 5vw; }
 	.num { font-weight: 900; font-size: 1.4em; }
