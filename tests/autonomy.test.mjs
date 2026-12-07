@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { globToRegExp, classifyChanges, parseNameStatus, parseModeChanges, changesFromPullFiles, modeChangesFromTrees } from '../infra/autonomy/lib/policy.mjs';
 import { appJwt, netCause } from '../infra/autonomy/lib/github.mjs';
-import { cleanEnv, sandboxInvocation, run } from '../infra/autonomy/lib/sh.mjs';
-import { DEFAULTS, State, acquireLock, lockHolderAlive } from '../infra/autonomy/lib/config.mjs';
+import { cleanEnv, sandboxInvocation, run, activeChildren } from '../infra/autonomy/lib/sh.mjs';
+import { DEFAULTS, State, acquireLock, lockHolderAlive, watchdog } from '../infra/autonomy/lib/config.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -333,6 +333,19 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 	assert.equal(lockHolderAlive(path), false, 'po zakończeniu biegu blokada martwa');
 	n++;
 	console.log('✔ blokada biegu: pusty plik, PID 1 i cudzy proces nie blokują; żywy bieg tak');
+}
+
+// Bezpiecznik czasu zatrzymuje trwające polecenia przed wyjściem (review Codexa #147).
+{
+	const pending = run('sleep', ['30'], { env: cleanEnv('/tmp') });
+	await new Promise((r) => setTimeout(r, 100));
+	assert.equal(activeChildren.size, 1, 'polecenie zarejestrowane');
+	const exited = new Promise((r) => watchdog(0.002, () => {}, { exit: r, graceMs: 500 }));
+	assert.equal(await exited, 3, 'kod wyjścia bezpiecznika');
+	const r = await pending;
+	assert.ok(r.ms < 5000 && activeChildren.size === 0, 'polecenie zatrzymane przed wyjściem');
+	n++;
+	console.log('✔ bezpiecznik czasu: najpierw zatrzymuje polecenia (koder, testy), potem kończy bieg');
 }
 
 // Sprzątanie obejmuje też katalogi poprawek PR-ów (pr-<N>-<rodzaj>-<znacznik>).

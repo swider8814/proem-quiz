@@ -48,6 +48,20 @@ export function sandboxInvocation(asUser, cmd, args, env, input) {
 	};
 }
 
+/** Trwające polecenia (dla bezpiecznika czasu – zatrzymuje je przed wyjściem procesu automatu). */
+export const activeChildren = new Set();
+
+/** SIGTERM do wszystkich trwających poleceń, po `graceMs` SIGKILL; czeka na ich zamknięcie. */
+export async function stopChildren(graceMs = 10_000) {
+	const kids = [...activeChildren];
+	if (!kids.length) return;
+	const closed = Promise.all(kids.map((c) => new Promise((r) => (c.exitCode !== null || c.signalCode !== null ? r() : c.once('close', r)))));
+	for (const c of kids) c.kill('SIGTERM'); // sudo przekazuje SIGTERM do procesu w piaskownicy
+	const timer = setTimeout(() => kids.forEach((c) => c.kill('SIGKILL')), graceMs);
+	await Promise.race([closed, new Promise((r) => setTimeout(r, graceMs + 5_000))]);
+	clearTimeout(timer);
+}
+
 /**
  * @returns {Promise<{code:number, stdout:string, stderr:string, ms:number}>}
  * `log` – plik, do którego dopisywane jest wyjście (stdout+stderr).
@@ -68,6 +82,7 @@ export function run(cmd, args, { cwd, env, timeoutMs = 30 * 60_000, input, log, 
 		const sb = asUser ? sandboxInvocation(asUser, cmd, args, env, input) : null;
 		const [bin, argv] = sb ? [sb.bin, sb.argv] : [cmd, args];
 		const child = spawn(bin, argv, { cwd, env: sb ? { PATH: env.PATH, LANG: env.LANG } : env, stdio: ['pipe', 'pipe', 'pipe'] });
+		activeChildren.add(child);
 		let stdout = '';
 		let stderr = '';
 		child.stdout.on('data', (d) => {
@@ -87,6 +102,7 @@ export function run(cmd, args, { cwd, env, timeoutMs = 30 * 60_000, input, log, 
 			stderr += String(e);
 		});
 		child.on('close', (code) => {
+			activeChildren.delete(child);
 			clearTimeout(timer);
 			const ms = Date.now() - t0;
 			out?.write(`[kod wyjścia ${code ?? 'null'} po ${Math.round(ms / 1000)} s]\n`);

@@ -3,6 +3,7 @@
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, openSync, closeSync, unlinkSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { stopChildren } from './sh.mjs';
 
 const HOME = homedir();
 
@@ -288,11 +289,19 @@ export function acquireLock(dir, name) {
 	return null;
 }
 
-/** Bezpiecznik: bieg, który wisi dłużej niż `minutes`, kończy się sam (blokada znika razem z procesem). */
-export function watchdog(minutes, log = console.error) {
-	const t = setTimeout(() => {
-		log(`Bieg trwa dłużej niż ${minutes} min – przerywam (bezpiecznik).`);
-		process.exit(3);
+/**
+ * Bezpiecznik: bieg, który wisi dłużej niż `minutes`, kończy się sam (blokada znika razem z procesem).
+ * Najpierw zatrzymuje trwające polecenia (koder, testy) – przy ręcznym uruchomieniu nie ma systemd, który
+ * posprzątałby grupę procesów, a ich limity czasu obsługiwał właśnie kończony proces (review Codexa).
+ */
+export function watchdog(minutes, log = console.error, { exit = (c) => process.exit(c), graceMs = 10_000 } = {}) {
+	const t = setTimeout(async () => {
+		log(`Bieg trwa dłużej niż ${minutes} min – zatrzymuję polecenia i przerywam (bezpiecznik).`);
+		try {
+			await stopChildren(graceMs);
+		} finally {
+			exit(3);
+		}
 	}, minutes * 60_000);
 	t.unref();
 	return t;
