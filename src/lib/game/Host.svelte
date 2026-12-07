@@ -1004,11 +1004,12 @@
 	.gs-row { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.45em 0; cursor: pointer; }
 	.gs-row.sub { padding-left: 1em; cursor: default; }
 	.gs-row.locked { cursor: not-allowed; }
-	.gs-text { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
+	.gs-text { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; flex: 1; }
 	.gs-text small { font-size: 0.85em; opacity: 0.75; line-height: 1.3; }
 	.gs-row.locked small { opacity: 1; color: #7a4b00; font-weight: 600; }
 	.gs-switch { flex: none; width: 1.4em; height: 1.4em; margin: 0; accent-color: #5b2bd6; cursor: inherit; }
-	.gsettings select { flex: none; font: inherit; padding: 0.3em 0.5em; border-radius: 8px; border: 1px solid rgba(29, 18, 54, 0.3); background: #fff; color: inherit; }
+	/* width: auto – globalne „select { width: 100% }” ściskało opis czasu narady do jednego słowa w linii na telefonie. */
+	.gsettings select { flex: none; width: auto; max-width: 7em; font: inherit; padding: 0.3em 0.5em; border-radius: 8px; border: 1px solid rgba(29, 18, 54, 0.3); background: #fff; color: inherit; }
 	.gs-foot { display: flex; justify-content: flex-end; padding-top: 0.6em; }
 	.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2vh; }
 	.intro { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; }

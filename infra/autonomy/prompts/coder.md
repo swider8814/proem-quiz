@@ -6,6 +6,9 @@ Testy, publikację i prośbę o review robi zaufany proces po Tobie.
 Zasady:
 - Przeczytaj `AGENTS.md` i trzymaj się go.
 - Zmieniaj tylko to, czego wymaga zadanie. Mały diff, bez porządków przy okazji.
+- Jeśli zmiana jest widoczna dla użytkownika, zaktualizuj Pomoc (`src/lib/help/content.ts`, PL/EN/UK) – zob. sekcję
+  „Pomoc i polskie teksty” w `AGENTS.md`. Polską wersję każdego tekstu dla ludzi sprawdź według
+  `.claude/skills/miodkuj/` (SKILL.md i references/plain-polish.md, polish-patterns.md, eval.md).
 - Używaj wyłącznie fikcyjnych danych (nicki, adresy, quizy). Żadnych prawdziwych danych osób.
 - Nie zmieniaj: `.github/`, `.claude/`, `scripts/`, `infra/`, `AGENTS.md`, Dockera, `package*.json`,
   migracji bazy, logowania ani 2FA – chyba że zadanie wprost tego wymaga; wtedy opisz to w podsumowaniu.
