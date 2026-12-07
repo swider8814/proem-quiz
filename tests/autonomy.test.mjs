@@ -263,9 +263,11 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 {
 	const codex = DEFAULTS.codex;
 	const rc = [
-		{ user: { login: codex.login }, commit_id: 'abc', path: 'a.ts', line: 3, body: '**<sub><sub>![P1 Badge](https://x)</sub></sub> Zła kontrola** opis\n<!-- x -->\nUseful? React with 👍' },
+		{ user: { login: codex.login }, commit_id: 'abc', original_commit_id: 'abc', path: 'a.ts', line: 3, body: '**<sub><sub>![P1 Badge](https://x)</sub></sub> Zła kontrola** opis\n<!-- x -->\nUseful? React with 👍' },
 		{ user: { login: codex.login }, commit_id: 'old', path: 'b.ts', line: 1, body: 'stare' },
-		{ user: { login: 'ktoś' }, commit_id: 'abc', path: 'c.ts', line: 1, body: 'nie Codex' }
+		{ user: { login: 'ktoś' }, commit_id: 'abc', path: 'c.ts', line: 1, body: 'nie Codex' },
+		// Stara uwaga przepięta przez GitHuba na nowy head (commit_id = abc, original_commit_id = old) – już poprawiona.
+		{ user: { login: codex.login }, commit_id: 'abc', original_commit_id: 'old', path: 'd.ts', line: 7, body: 'przepięta' }
 	];
 	const f = codexFindings(rc, codex, 'abc');
 	assert.equal(f.length, 1);

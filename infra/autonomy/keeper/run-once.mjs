@@ -53,12 +53,14 @@ export function codexRetryPlan(retry, requestedAt, codex, now = Date.now()) {
 }
 
 /**
- * Uwagi Codexa przypięte do `sha` (komentarze w kodzie). Treść to dane od modelu – trafia do kodera
- * jako materiał wejściowy w wydzielonym bloku, nigdy jako polecenie systemowe.
+ * Uwagi Codexa napisane do `sha` (komentarze w kodzie). Liczy się `original_commit_id`: GitHub przepina
+ * stare, wciąż pasujące komentarze na nowy head (`commit_id`), a te są już poprawione – inaczej każda runda
+ * poprawiałaby od nowa uwagi z poprzednich commitów. Treść to dane od modelu – trafia do kodera jako
+ * materiał wejściowy w wydzielonym bloku, nigdy jako polecenie systemowe.
  */
 export function codexFindings(reviewComments, codex, sha) {
 	return reviewComments
-		.filter((c) => c.user?.login === codex.login && (c.commit_id === sha || c.original_commit_id === sha))
+		.filter((c) => c.user?.login === codex.login && (c.original_commit_id ?? c.commit_id) === sha)
 		.map((c) => ({
 			path: String(c.path ?? ''),
 			line: c.line ?? c.original_line ?? null,
@@ -222,7 +224,13 @@ async function handle(cfg, state, gh, p, mergePaused) {
 	if (!policy.autoMerge) return toHuman(cfg, state, gh, N, sha, 'policy', `polityka nie pozwala scalić automatycznie – ${policy.reasons.join('; ')}.`);
 
 	// Konflikt z main sprawdzamy przed review – po odświeżeniu i tak potrzebne nowe review dla nowego SHA.
-	if (pr.mergeable === false) return queueFix(cfg, state, gh, N, sha, 'refresh', `Konflikt z \`${cfg.baseBranch}\` (${pr.mergeable_state}).`);
+	if (pr.mergeable === false) {
+		// Uwaga P1 do tego SHA nie może zniknąć przy odświeżeniu (nowy SHA = nowe review) – wymóg przeglądu
+		// człowieka zapisujemy przed zleceniem (review Codexa #145).
+		const p1 = codexFindings(await gh.all(gh.r(`/pulls/${N}/comments`)), cfg.codex, sha).some((f) => f.p1);
+		if (p1 && APPLY) state.update((d) => (d.humanReview[N] ??= { sha, at: new Date().toISOString() }));
+		return queueFix(cfg, state, gh, N, sha, 'refresh', `Konflikt z \`${cfg.baseBranch}\` (${pr.mergeable_state}).`);
+	}
 
 	const checks = checksVerdict(await gh.all(gh.r(`/commits/${sha}/check-runs`)), cfg.requiredChecks);
 	if (checks.verdict === 'red') return toHuman(cfg, state, gh, N, sha, 'red-ci', `czerwone CI: ${JSON.stringify(checks.detail)}.`);
