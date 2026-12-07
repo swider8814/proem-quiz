@@ -26,10 +26,16 @@ const SLIDER_MARGIN = { none: 0, low: 0.05, medium: 0.1, high: 0.2 };
 const sliderMargin = (d) => (d.max - d.min) * (SLIDER_MARGIN[d.margin] ?? 0);
 const GRACE_MS = 600; // opóźnienie sieci przy odpowiedzi tuż przed końcem
 const MAX_PLAYERS = 300;
-/** Stopniowe odsłanianie obrazka (tylko ekran prowadzącego): typy z odpowiedzią i stała siatka pól. */
+/** Stopniowe odsłanianie obrazka (tylko ekran prowadzącego): typy z odpowiedzią i siatka pól wybrana w pytaniu. */
 const IMAGE_REVEAL_TYPES = new Set(['choice', 'truefalse', 'text', 'slider']);
-const REVEAL_COLS = 8;
-const REVEAL_ROWS = 6;
+/** Rozmiar siatki (`data.imageRevealGrid`, #144) → kolumny × wiersze. */
+export const REVEAL_GRIDS = new Map([
+	['small', { cols: 4, rows: 3 }],
+	['medium', { cols: 6, rows: 4 }],
+	['large', { cols: 8, rows: 6 }]
+]);
+/** Stare pytania bez pola (i każda nieznana wartość) – siatka 8×6 jak dotąd. */
+export const revealGrid = (data) => REVEAL_GRIDS.get(data?.imageRevealGrid) ?? REVEAL_GRIDS.get('large');
 /** Czas odsłaniania: czas pytania minus zapas (10%, nie mniej niż 1,5 s) – na końcu obrazek widać w całości. */
 export const imageRevealMs = (timeLimitS) => {
 	const ms = timeLimitS * 1000;
@@ -153,7 +159,10 @@ export class Game {
 				const items = q.data.items.map((label) => ({ id: shortId(), label }));
 				this.orderMaps.set(i, { correct: items.map((it) => it.id), shuffled: shuffle(items) });
 			}
-			if (hasImageReveal(q)) this.revealOrders.set(i, shuffle([...Array(REVEAL_COLS * REVEAL_ROWS).keys()]));
+			if (hasImageReveal(q)) {
+				const { cols, rows } = revealGrid(q.data);
+				this.revealOrders.set(i, { cols, rows, order: shuffle([...Array(cols * rows).keys()]) });
+			}
 		});
 	}
 
@@ -625,12 +634,12 @@ export class Game {
 		}
 		if (q.type === 'slider') base.slider = { min: d.min, max: d.max, step: d.step, unit: d.unit ?? '', unitPosition: d.unitPosition ?? 'after-space' };
 		if (q.type === 'slide') base.text = d.text ?? '';
-		const revealOrder = this.revealOrders.get(this.index);
+		const reveal = this.revealOrders.get(this.index);
 		// Telefon dostaje tylko informację „patrz na ekran” – obrazek widzi wyłącznie prowadzący.
-		if (revealOrder && !forHost) base.lookAtImage = true;
+		if (reveal && !forHost) base.lookAtImage = true;
 		if (forHost) {
 			base.imageUrl = q.imageUrl ?? null;
-			if (revealOrder) base.imageReveal = { cols: REVEAL_COLS, rows: REVEAL_ROWS, order: revealOrder, durationMs: imageRevealMs(q.timeLimit) };
+			if (reveal) base.imageReveal = { cols: reveal.cols, rows: reveal.rows, order: reveal.order, durationMs: imageRevealMs(q.timeLimit) };
 			if (q.type === 'audio') {
 				base.audio = { url: d.clipUrl, loop: !!d.loop, revealUrl: d.revealUrl ?? null };
 			}

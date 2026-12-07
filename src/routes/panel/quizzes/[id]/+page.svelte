@@ -7,8 +7,8 @@
 	import Shape from '#lib/game/Shape.svelte';
 	import { BUILTIN_MUSIC, Music, playPodium, type MusicKind, type PodiumSound } from '#lib/game/sounds.js';
 	import {
-		ANSWER_COLORS, EXPLANATION_MAX, QTYPES, canImageReveal, changeType, hasExplanation, newKey, newQuestion, problems, toPayload, uploadFile,
-		type EditorQuestion, type Problem, type QType
+		ANSWER_COLORS, DEFAULT_REVEAL_GRID, EXPLANATION_MAX, QTYPES, REVEAL_GRIDS, canImageReveal, changeType, hasExplanation, newKey, newQuestion, problems, toPayload, uploadFile,
+		type EditorQuestion, type Problem, type QType, type RevealGrid
 	} from '#lib/editor/model.js';
 	import ImageReveal from '#lib/game/ImageReveal.svelte';
 	import { panelDict } from '#lib/i18n/panel.js';
@@ -49,20 +49,20 @@
 	let media = $state<Record<string, { id: string; name: string; durationMs: number | null; kind: string }>>(structuredClone(data.media));
 	let selected = $state(0);
 
-	// Podgląd stopniowego odsłaniania obrazka (krótka animacja; w grze kolejność losuje serwer).
-	const PREVIEW_COLS = 8;
-	const PREVIEW_ROWS = 6;
+	// Podgląd stopniowego odsłaniania obrazka (krótka animacja; w grze kolejność losuje serwer) – z wybraną siatką.
 	const PREVIEW_MS = 3000;
-	let revealPreview = $state<{ key: string; start: number; order: number[] } | null>(null);
+	const REVEAL_GRID_KEYS = Object.keys(REVEAL_GRIDS) as RevealGrid[]; // small, medium, large – kolejność przycisków
+	let revealPreview = $state<{ key: string; start: number; order: number[]; cols: number; rows: number } | null>(null);
 	let revealPreviewTimer: ReturnType<typeof setTimeout> | undefined;
-	function previewReveal(key: string) {
-		const order = [...Array(PREVIEW_COLS * PREVIEW_ROWS).keys()];
+	function previewReveal(key: string, grid: RevealGrid | undefined) {
+		const { cols, rows } = REVEAL_GRIDS[grid ?? 'large'];
+		const order = [...Array(cols * rows).keys()];
 		for (let i = order.length - 1; i > 0; i--) {
 			const j = Math.floor(Math.random() * (i + 1));
 			[order[i], order[j]] = [order[j], order[i]];
 		}
 		clearTimeout(revealPreviewTimer);
-		revealPreview = { key, start: Date.now(), order };
+		revealPreview = { key, start: Date.now(), order, cols, rows };
 		revealPreviewTimer = setTimeout(() => (revealPreview = null), PREVIEW_MS + 1200);
 	}
 	let saving = $state(false);
@@ -1167,7 +1167,7 @@
 				<div class="image">
 					{#if current.imageMediaId}
 						{#if revealPreview?.key === current.key}
-							<ImageReveal src="/media/{current.imageMediaId}" cols={PREVIEW_COLS} rows={PREVIEW_ROWS} order={revealPreview.order} start={revealPreview.start} duration={PREVIEW_MS} maxHeight="120px" />
+							<ImageReveal src="/media/{current.imageMediaId}" cols={revealPreview.cols} rows={revealPreview.rows} order={revealPreview.order} start={revealPreview.start} duration={PREVIEW_MS} maxHeight="120px" />
 						{:else}
 							<img src="/media/{current.imageMediaId}" alt={E.imageAlt} />
 						{/if}
@@ -1175,9 +1175,22 @@
 						{#if canImageReveal(current.data)}
 							{@const d = current.data}
 							<div class="reveal-opt">
-								<label class="check"><input type="checkbox" checked={!!d.imageReveal} onchange={(e) => (d.imageReveal = (e.currentTarget as HTMLInputElement).checked || undefined)} /> {E.imageReveal}</label>
+								<!-- Włączenie: siatka średnia (#144); wyłączenie usuwa wybór. Stare pytania bez pola mają 8×6 (large). -->
+								<label class="check"><input type="checkbox" checked={!!d.imageReveal} onchange={(e) => {
+									const on = (e.currentTarget as HTMLInputElement).checked;
+									d.imageReveal = on || undefined;
+									d.imageRevealGrid = on ? DEFAULT_REVEAL_GRID : undefined;
+								}} /> {E.imageReveal}</label>
 								{#if d.imageReveal}
-									<button type="button" class="secondary" onclick={() => previewReveal(current.key)}><Icon name="play" weight={2} />{E.imageRevealPreview}</button>
+									<div class="field reveal-grid">
+										<span class="lbl" id="q-reveal-grid">{E.revealGrid}</span>
+										<div class="seg" role="group" aria-labelledby="q-reveal-grid">
+											{#each REVEAL_GRID_KEYS as g}
+												<button type="button" class="secondary" title={E.revealGridTips[g]} aria-pressed={(d.imageRevealGrid ?? 'large') === g} onclick={() => (d.imageRevealGrid = g)}>{E.revealGridOpts[g]}</button>
+											{/each}
+										</div>
+									</div>
+									<button type="button" class="secondary" onclick={() => previewReveal(current.key, d.imageRevealGrid)}><Icon name="play" weight={2} />{E.imageRevealPreview}</button>
 									<p class="muted">{E.imageRevealHint}</p>
 								{/if}
 							</div>
@@ -1399,6 +1412,7 @@
 	.image img { max-height: 120px; max-width: 100%; border-radius: 0.5rem; border: 1px solid var(--line); }
 	.reveal-opt { flex-basis: 100%; display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; }
 	.reveal-opt p { flex-basis: 100%; margin: 0; }
+	.reveal-opt .reveal-grid { flex-basis: 100%; }
 	/* Przełącznik odsłaniania: pole i tekst w jednej linii (reguła „.props label { display: block }” zrzucała tekst niżej). */
 	.props .reveal-opt label.check { display: flex; align-items: center; gap: 0.5rem; }
 	.props .reveal-opt label.check > input { margin-top: 0; flex: none; }
