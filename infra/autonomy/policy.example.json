@@ -13,7 +13,7 @@
 	"allowedLabelers": ["swider8814"],
 	"requiredChecks": ["check", "image-smoke"],
 	"mergeMethod": "squash",
-	"autoMergePaths": ["docs/rehearsal-16-12.md"],
+	"autoMergePaths": ["**"],
 	"budgets": { "monthlyProviderCap": 200, "pauseAt": 160, "perRun": 4 },
 	"maxAutoAttempts": 2
 }

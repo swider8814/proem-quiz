@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Opiekun PR: deterministycznie ocenia otwarte PR-y automatu na AKTUALNYM head SHA
 // (wymagane checki, review Codexa dla tego SHA, polityka ścieżek, konflikty) i scala gotowe.
+// Konflikt z main i uwagi Codexa nie trafiają od razu do człowieka: Opiekun zleca poprawkę (state.fixQueue),
+// a wykonuje ją Supervisor (koder w piaskownicy + pełne testy). Po wyczerpaniu limitu rund – człowiek (#142).
 //
 //   node infra/autonomy/keeper/run-once.mjs           # tylko odczyt: decyzja dla każdego PR-a
 //   node infra/autonomy/keeper/run-once.mjs --apply   # prośby o review, etykiety, merge
@@ -48,6 +50,43 @@ export function codexRetryPlan(retry, requestedAt, codex, now = Date.now()) {
 	const delay = delays[Math.min(count, delays.length - 1)] * 60_000;
 	const nextAt = Date.parse(requestedAt) + delay;
 	return now >= nextAt ? { action: 'retry' } : { action: 'wait', nextAt };
+}
+
+/**
+ * Uwagi Codexa przypięte do `sha` (komentarze w kodzie). Treść to dane od modelu – trafia do kodera
+ * jako materiał wejściowy w wydzielonym bloku, nigdy jako polecenie systemowe.
+ */
+export function codexFindings(reviewComments, codex, sha) {
+	return reviewComments
+		.filter((c) => c.user?.login === codex.login && (c.commit_id === sha || c.original_commit_id === sha))
+		.map((c) => ({
+			path: String(c.path ?? ''),
+			line: c.line ?? c.original_line ?? null,
+			p1: String(c.body ?? '').includes(codex.p1Pattern),
+			body: String(c.body ?? '')
+				.replace(/<!--[\s\S]*?-->/g, '')
+				.replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+				.replace(/Useful\? React with[^\n]*/g, '')
+				.trim()
+				.slice(0, 2000)
+		}));
+}
+
+/**
+ * Czy wolno zlecić kolejną poprawkę danego rodzaju (refresh | codex)? Liczniki w state.fixes[pr].
+ * Zwraca { ok, used, max }.
+ */
+export function fixAllowance(fixesState, pr, kind, limits) {
+	const used = fixesState?.[pr]?.[kind] ?? 0;
+	const max = kind === 'refresh' ? limits.maxRefresh : limits.maxCodexRounds;
+	return { ok: used < max, used, max };
+}
+
+/** Sekcja „Jak to sprawdzić” z opisu PR-a (podsumowanie kodera) – do listy kontrolnej po deployu. */
+export function howToCheck(body) {
+	const m = String(body ?? '').match(/Jak (?:to )?sprawdzi[ćc][^\n]*\n([\s\S]*?)(?=\n\s*(?:\d+\.\s|#{1,3}\s)|$)/i);
+	const text = m?.[1]?.trim() ?? '';
+	return text ? text.slice(0, 600) : null;
 }
 
 /** Ustrukturyzowany stan z komentarza-podsumowania Codexa: <!-- codex-review-state:v1 {...} --> */
@@ -121,7 +160,7 @@ async function once(cfg, state) {
 	const prs = (await gh.all(gh.r('/pulls?state=open&sort=created&direction=asc'))).filter(
 		(p) => p.head.ref.startsWith(cfg.branchPrefix) && p.user.login === bot && p.head.repo?.full_name === cfg.repo
 	);
-	if (!prs.length) return log('Brak otwartych PR-ów automatu.');
+	if (!prs.length) log('Brak otwartych PR-ów automatu.');
 	for (const p of prs) {
 		try {
 			await handle(cfg, state, gh, p, mergePaused);
@@ -129,6 +168,26 @@ async function once(cfg, state) {
 			log(`#${p.number}: błąd – ${e.message}`);
 			process.exitCode = 1;
 		}
+	}
+	try {
+		await maybeReport(cfg, state, gh);
+	} catch (e) {
+		log(`Raport dzienny: błąd – ${e.message}`);
+	}
+}
+
+/** Zlecenie poprawki dla Supervisora albo – po wyczerpaniu rund – człowiek. */
+async function queueFix(cfg, state, gh, N, sha, kind, why, extra = {}) {
+	const a = fixAllowance(state.data.fixes, N, kind, cfg.fixes);
+	if (!a.ok) return toHuman(cfg, state, gh, N, sha, `${kind}-exhausted`, `${why} Wyczerpany limit automatycznych poprawek (${a.max}). Przejmij PR.`);
+	log(`#${N}: ${why} → zlecam poprawkę „${kind}” (runda ${a.used + 1}/${a.max}).`);
+	if (!APPLY) return;
+	state.update((d) => {
+		d.fixQueue[N] = { kind, sha, at: new Date().toISOString(), round: a.used + 1, ...extra };
+		d.fixes[N] = { ...(d.fixes[N] ?? {}), [kind]: a.used + 1 };
+	});
+	if (state.once(`pr:${N}:${sha}:fix-${kind}`)) {
+		await gh.comment(N, `🔧 Opiekun PR (\`${sha.slice(0, 7)}\`): ${why} Zlecam automatyczną poprawkę (runda ${a.used + 1}/${a.max}) – po niej pełne testy i nowe review Codexa.`);
 	}
 }
 
@@ -144,6 +203,8 @@ async function handle(cfg, state, gh, p, mergePaused) {
 	const labels = p.labels.map((l) => l.name);
 	if (labels.includes(cfg.labels.hold)) return log(`#${N}: ${cfg.labels.hold} – pomijam.`);
 	if (labels.includes(cfg.labels.needsHuman)) return log(`#${N}: czeka na człowieka – pomijam.`);
+	const queued = state.data.fixQueue[N];
+	if (queued) return log(`#${N}: czeka na poprawkę „${queued.kind}” (zlecona ${queued.at.slice(11, 16)} UTC) – pomijam.`);
 
 	// Zawsze świeży odczyt: SHA, mergeable, pliki.
 	const pr = await gh.api('GET', gh.r(`/pulls/${N}`));
@@ -160,6 +221,9 @@ async function handle(cfg, state, gh, p, mergePaused) {
 	const policy = classifyChanges(changes, cfg, { modeChanges: modeChangesFromTrees(changes, baseTree.tree, headTree.tree) });
 	if (!policy.autoMerge) return toHuman(cfg, state, gh, N, sha, 'policy', `polityka nie pozwala scalić automatycznie – ${policy.reasons.join('; ')}.`);
 
+	// Konflikt z main sprawdzamy przed review – po odświeżeniu i tak potrzebne nowe review dla nowego SHA.
+	if (pr.mergeable === false) return queueFix(cfg, state, gh, N, sha, 'refresh', `Konflikt z \`${cfg.baseBranch}\` (${pr.mergeable_state}).`);
+
 	const checks = checksVerdict(await gh.all(gh.r(`/commits/${sha}/check-runs`)), cfg.requiredChecks);
 	if (checks.verdict === 'red') return toHuman(cfg, state, gh, N, sha, 'red-ci', `czerwone CI: ${JSON.stringify(checks.detail)}.`);
 
@@ -172,11 +236,12 @@ async function handle(cfg, state, gh, p, mergePaused) {
 		req = state.data.reviewRequests[key];
 		return log(`#${N}: poproszono Codexa o review ${sha.slice(0, 7)}.`);
 	}
+	const reviewComments = await gh.all(gh.r(`/pulls/${N}/comments`));
 	const codex = codexVerdict(
 		{
 			issueComments: await gh.all(gh.r(`/issues/${N}/comments`)),
 			reviews: await gh.all(gh.r(`/pulls/${N}/reviews`)),
-			reviewComments: await gh.all(gh.r(`/pulls/${N}/comments`))
+			reviewComments
 		},
 		cfg.codex,
 		req.at,
@@ -210,14 +275,22 @@ async function handle(cfg, state, gh, p, mergePaused) {
 	if (codex === 'not-connected') {
 		return toHuman(cfg, state, gh, N, sha, 'codex-account', 'Codex nie przyjął prośby: autor komentarza nie ma konta połączonego z Codexem. Sprawdź token w `codexRequesterEnvPath` (doctor) albo wyślij `@codex review` ręcznie.');
 	}
-	if (codex === 'findings') return toHuman(cfg, state, gh, N, sha, 'codex-findings', 'Codex zgłosił uwagi. Na tym etapie poprawki prowadzi człowiek.');
+	if (codex === 'findings') {
+		const findings = codexFindings(reviewComments, cfg.codex, sha);
+		if (!findings.length) return toHuman(cfg, state, gh, N, sha, 'codex-findings', 'Codex zgłosił uwagi, ale bez komentarzy w kodzie do tego commita – sprawdź podsumowanie review.');
+		const p1 = findings.some((f) => f.p1);
+		if (p1 && APPLY) state.update((d) => (d.humanReview[N] = { sha, at: new Date().toISOString() }));
+		return queueFix(cfg, state, gh, N, sha, 'codex', `Codex zgłosił ${findings.length} uwag(i)${p1 ? ' (w tym P1 – scalenie po przeglądzie człowieka)' : ''}.`, { findings });
+	}
 	if (codex === 'pending') {
 		return log(`#${N}: czekam na Codexa (${Math.round(waited)}/${cfg.codex.waitMinutes} min), CI: ${checks.verdict}.`);
 	}
 
 	if (checks.verdict !== 'ok') return log(`#${N}: Codex OK, CI ${checks.verdict} ${JSON.stringify(checks.detail)}.`);
 	if (pr.mergeable === null) return log(`#${N}: GitHub jeszcze liczy możliwość scalenia.`);
-	if (!pr.mergeable) return toHuman(cfg, state, gh, N, sha, 'conflict', `konflikt z \`${cfg.baseBranch}\` (${pr.mergeable_state}).`);
+	if (state.data.humanReview[N]) {
+		return toHuman(cfg, state, gh, N, sha, 'p1-review', 'Gotowy technicznie (CI zielone, Codex bez uwag), ale wcześniej Codex zgłosił uwagę P1 – przejrzyj poprawkę i scal ręcznie.');
+	}
 
 	log(`#${N}: GOTOWY – CI ok, Codex bez uwag dla ${sha.slice(0, 7)}, polityka ok.`);
 	if (!APPLY) return;
@@ -225,8 +298,59 @@ async function handle(cfg, state, gh, p, mergePaused) {
 	const m = await gh.api('PUT', gh.r(`/pulls/${N}/merge`), { merge_method: cfg.mergeMethod, sha });
 	state.update((d) => {
 		d.notices[`merged:${N}`] = { sha, mergeSha: m.sha, at: new Date().toISOString() };
+		delete d.fixes[N];
 	});
 	log(`#${N}: scalono (${cfg.mergeMethod}) → ${m.sha.slice(0, 7)}.`);
+}
+
+/** Treść raportu dziennego (czysta funkcja – testy). */
+export function reportBody({ day, merged, fixes, waiting }) {
+	const lines = [`## Raport automatu – ${day}`, ''];
+	lines.push(`### Scalone (${merged.length})`);
+	if (!merged.length) lines.push('_brak_');
+	for (const m of merged) lines.push(`- #${m.number} ${m.title}`);
+	lines.push('', '### Co sprawdzić po deployu');
+	if (!merged.length) lines.push('_nic nowego_');
+	for (const m of merged) lines.push(`- **#${m.number} ${m.title}**: ${m.check ? m.check.replace(/\n+/g, ' ') : 'zob. opis PR-a'}`);
+	lines.push('', `### Automatyczne poprawki (${fixes.length})`);
+	if (!fixes.length) lines.push('_brak_');
+	for (const f of fixes) lines.push(`- #${f.pr}: ${f.kind === 'refresh' ? 'odświeżenie po konflikcie' : f.kind === 'codex' ? 'poprawki do uwag Codexa' : f.kind} – ${f.ok ? 'gotowe' : `nieudane (${f.note ?? 'zob. PR'})`}`);
+	lines.push('', `### Czeka na człowieka (${waiting.length})`);
+	if (!waiting.length) lines.push('_nic_ 🎉');
+	for (const w of waiting) lines.push(`- #${w.number} ${w.title}`);
+	return lines.join('\n');
+}
+
+/** Raz dziennie (po report.hourUtc) komentarz w issue raportu: scalone, co sprawdzić, poprawki, co czeka. */
+async function maybeReport(cfg, state, gh) {
+	const now = new Date();
+	if (now.getUTCHours() < cfg.report.hourUtc) return;
+	const day = now.toISOString().slice(0, 10);
+	const d = state.data;
+	if (d.notices[`report:${day}`]) return;
+	const since = now.getTime() - 24 * 3_600_000;
+	const merged = [];
+	for (const [k, v] of Object.entries(d.notices)) {
+		if (!k.startsWith('merged:') || Date.parse(v.at) < since) continue;
+		const pr = await gh.api('GET', gh.r(`/pulls/${k.slice(7)}`));
+		merged.push({ number: pr.number, title: pr.title, check: howToCheck(pr.body) });
+	}
+	const fixes = d.fixLog.filter((f) => Date.parse(f.at) >= since);
+	const waiting = (await gh.all(gh.r(`/issues?state=open&labels=${encodeURIComponent(cfg.labels.needsHuman)}`))).map((i) => ({ number: i.number, title: i.title }));
+	if (!merged.length && !fixes.length && !waiting.length) return;
+	const body = reportBody({ day, merged, fixes, waiting });
+	if (!APPLY) return log(`Raport dzienny (podgląd):\n${body}`);
+	let issue = cfg.report.issue ?? d.reportIssue;
+	if (!issue) {
+		const it = await gh.api('POST', gh.r('/issues'), { title: 'Raport automatu', body: 'Codzienny raport Opiekuna PR: scalone zmiany, lista do sprawdzenia po deployu, poprawki i to, co czeka na człowieka.', labels: [cfg.labels.report] });
+		issue = it.number;
+		state.update((x) => (x.reportIssue = issue));
+	}
+	if (state.once(`report:${day}`)) await gh.comment(issue, body);
+	state.update((x) => {
+		x.fixLog = x.fixLog.filter((f) => Date.parse(f.at) >= since - 7 * 24 * 3_600_000);
+	});
+	log(`Raport dzienny: #${issue}.`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

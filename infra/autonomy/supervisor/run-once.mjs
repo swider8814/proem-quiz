@@ -62,6 +62,21 @@ async function once(cfg, state) {
 		if (APPLY) await toHuman(gh, state, cfg, it.number, 'Poprzedni bieg został przerwany (restart lub awaria). Sprawdź stan i nadaj ponownie `automation:ready`.');
 	}
 
+	// Najpierw poprawki istniejących PR-ów (zlecone przez Opiekuna) – najstarsza pierwsza.
+	const jobs = Object.entries(state.data.fixQueue).sort((a, b) => Date.parse(a[1].at) - Date.parse(b[1].at));
+	if (jobs.length && !ONLY) {
+		const [pr, job] = jobs[0];
+		log(`Poprawka PR #${pr}: „${job.kind}” dla ${job.sha.slice(0, 7)} (runda ${job.round ?? 1}).`);
+		if (!APPLY) return log('Tryb tylko do odczytu – nic nie zmieniam.');
+		return fixPr(cfg, state, gh, Number(pr), job);
+	}
+
+	// Mniej konfliktów: nowe zgłoszenie dopiero, gdy otwartych PR-ów automatu jest mniej niż maxOpenPrs.
+	const openPrs = (await gh.all(gh.r('/pulls?state=open'))).filter((p) => p.head.ref.startsWith(cfg.branchPrefix) && p.head.repo?.full_name === cfg.repo);
+	if (!ONLY && openPrs.length >= cfg.maxOpenPrs) {
+		return log(`Otwartych PR-ów automatu: ${openPrs.length} (limit ${cfg.maxOpenPrs}) – czekam z nowym zgłoszeniem.`);
+	}
+
 	const role = cfg.roles.code;
 	const q = `/issues?state=open&sort=created&direction=asc&labels=${encodeURIComponent(`${L.ready},${role.label}`)}`;
 	let issues = (await gh.all(gh.r(q))).filter((i) => !i.pull_request);
@@ -125,27 +140,184 @@ function fill(tpl, vars) {
 	return tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '');
 }
 
-async function work(cfg, state, gh, it) {
-	const N = it.number;
+/** Błąd testów z fragmentem logu (dla kodera przy ponownej próbie i dla człowieka w komentarzu). */
+class TestFailure extends Error {
+	constructor(cmd, code, tail) {
+		super(`Testy nie przeszły: \`${cmd}\` (kod ${code}).\n\n\`\`\`\n${tail}\n\`\`\``);
+		this.tail = tail;
+	}
+}
+
+/**
+ * Najważniejsze linie z wyjścia testów: błędy, „waiting for …” z Playwrighta i miejsce w pliku testu
+ * (żeby z komentarza było widać, na jaki element czekał test – bez logowania na workera).
+ */
+export function failureTail(out, max = 25) {
+	const lines = String(out).split('\n');
+	const keep = lines.filter((l) => /✘|Error|error|waiting for|^\s+at .*\.(?:e2e\.)?m?[jt]s:\d+|BŁĄD|NIEUDANE/.test(l));
+	return keep.slice(-max).join('\n').slice(0, 4000);
+}
+
+/** Piaskownica i katalog prywatny dla jednego biegu (zgłoszenie albo poprawka PR-a). */
+function prepareRun(cfg, label) {
 	const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-	// Prywatny katalog workera (raport, logi, publikacja) i osobny katalog piaskownicy (kod, Claude, testy).
-	const runDir = join(cfg.workRoot, `issue-${N}-${stamp}`);
-	const boxDir = join(cfg.sandboxRoot, `issue-${N}-${stamp}`);
+	const runDir = join(cfg.workRoot, `${label}-${stamp}`);
+	const boxDir = join(cfg.sandboxRoot, `${label}-${stamp}`);
 	const dirs = { work: join(boxDir, 'work'), home: join(boxDir, 'home'), testHome: join(boxDir, 'test-home'), tmp: join(boxDir, 'tmp'), pub: join(runDir, 'publish'), privHome: join(runDir, 'home') };
 	mkdirSync(dirs.privHome, { recursive: true, mode: 0o700 });
 	const box = cfg.sandboxUser;
 	if (!box && !cfg.allowNoSandbox) throw new Error('Brak sandboxUser w konfiguracji – odmawiam uruchomienia kodu kodera jako worker.');
 	const logFile = join(runDir, 'run.log');
-	const report = { issue: N, title: it.title, startedAt: new Date().toISOString(), runDir, steps: [] };
+	const report = { label, startedAt: new Date().toISOString(), runDir, steps: [] };
 	const step = (name, data) => {
 		report.steps.push({ name, at: new Date().toISOString(), ...data });
 		writeFileSync(join(runDir, 'report.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
 		log(`• ${name}`, data ? JSON.stringify(data) : '');
 	};
+	const gitEnv = cleanEnv(dirs.home, { TMPDIR: dirs.tmp });
+	return { runDir, boxDir, dirs, box, logFile, report, step, sb: { env: gitEnv, asUser: box } };
+}
+
+/** Koder Claude w piaskownicy: tylko narzędzia plikowe, klucz API jako jedyny sekret. Zwraca podsumowanie. */
+async function runCoder(cfg, state, R, task, name) {
+	const { dirs, runDir, box, step } = R;
+	writeFileSync(join(runDir, `${name}.md`), task, { mode: 0o600 });
+	const apiKey = readEnvFile(cfg.anthropicEnvPath).ANTHROPIC_API_KEY;
+	if (!apiKey) throw new Error(`Brak ANTHROPIC_API_KEY w ${cfg.anthropicEnvPath}`);
+	const args = [...cfg.claude.args];
+	const help = await run(cfg.claude.bin, ['--help'], { env: cleanEnv(dirs.privHome) });
+	if (help.stdout.includes('--max-budget-usd')) args.push('--max-budget-usd', String(cfg.budgets.perRun));
+	const c = await run(cfg.claude.bin, args, {
+		cwd: dirs.work,
+		env: cleanEnv(dirs.home, { ANTHROPIC_API_KEY: apiKey, TMPDIR: dirs.tmp }),
+		asUser: box,
+		input: task,
+		timeoutMs: cfg.claude.timeoutMinutes * 60_000,
+		log: join(runDir, `${name}.log`),
+		secretValues: [apiKey]
+	});
+	let result = {};
+	try {
+		result = JSON.parse(c.stdout);
+	} catch {}
+	const cost = Number(result.total_cost_usd ?? result.cost_usd ?? 0);
+	state.addCost(cost);
+	R.report.costUsd = (R.report.costUsd ?? 0) + cost;
+	step(name, { code: c.code, costUsd: cost, turns: result.num_turns, isError: !!result.is_error, seconds: Math.round(c.ms / 1000) });
+	if (c.code !== 0 || result.is_error) throw new Error(`Claude zakończył się błędem (kod ${c.code}). Log: ${join(runDir, `${name}.log`)}`);
+	return String(result.result ?? '').slice(0, 6000);
+}
+
+/** Zestaw zmian względem `base` (z nowymi plikami, zmianą nazw i trybu) + łatka binarna. */
+async function stageDiff(cfg, R, base, { whitespace = true, conflictFiles = [] } = {}) {
+	const { dirs, sb, runDir, step } = R;
+	await must('git', ['-C', dirs.work, 'add', '-A'], sb);
+	const ns = (await must('git', ['-C', dirs.work, 'diff', '--cached', '--name-status', '-M', base], sb)).stdout;
+	const summary = (await must('git', ['-C', dirs.work, 'diff', '--cached', '--summary', base], sb)).stdout;
+	const changes = parseNameStatus(ns);
+	const verdict = classifyChanges(changes, cfg, { modeChanges: parseModeChanges(summary) });
+	step('diff', { files: changes.length, autoMerge: verdict.autoMerge, reasons: verdict.reasons.map((r) => r.slice(0, 300)) });
+	if (changes.length && whitespace) {
+		const ws = await run('git', ['-C', dirs.work, 'diff', '--cached', '--check', base], sb);
+		if (ws.code !== 0) throw new Error(`git diff --check zgłasza błędy białych znaków lub znaczniki konfliktu:\n${ws.stdout.slice(0, 1500)}`);
+	}
+	// Po merge'u main różnica obejmuje też cudze zmiany z main (ich białe znaki nie są nasze) – sprawdzamy
+	// tylko, czy w plikach z konfliktem nie zostały znaczniki <<<<<<< / >>>>>>>.
+	if (conflictFiles.length) {
+		const g = await run('git', ['-C', dirs.work, 'grep', '-n', '-I', '-E', '^(<{7}|>{7})( |$)', '--', ...conflictFiles], sb);
+		if (g.code === 0) throw new Error(`W plikach zostały znaczniki konfliktu:\n${g.stdout.slice(0, 1500)}`);
+	}
+	const patch = changes.length ? (await must('git', ['-C', dirs.work, 'diff', '--cached', '--binary', base], sb)).stdout : '';
+	writeFileSync(join(runDir, 'change.patch'), patch, { mode: 0o600 });
+	return { ns, changes, verdict, patch };
+}
+
+/** Pełny zestaw testów na tym samym drzewie – bez tokenów i bez klucza API. Rzuca TestFailure. */
+async function runTests(cfg, R) {
+	const { dirs, runDir, box, step } = R;
+	const testEnv = cleanEnv(dirs.testHome, {
+		TMPDIR: dirs.tmp,
+		npm_config_cache: cfg.npmCache,
+		...(cfg.chromePath ? { CHROME_PATH: cfg.chromePath } : {})
+	});
+	const results = [];
+	for (const t of cfg.tests) {
+		const opts = { cwd: dirs.work, env: testEnv, asUser: box, log: join(runDir, 'tests.log'), timeoutMs: 40 * 60_000 };
+		let r = await run(t[0], t.slice(1), opts);
+		const entry = { cmd: t.join(' '), code: r.code, seconds: Math.round(r.ms / 1000) };
+		// Testy UI bywają niestabilne pod obciążeniem VM: każdy nieudany plik powtarzamy RAZ, osobno.
+		// Przejście za drugim razem = „niestabilny” (jawnie w raporcie i opisie PR-a), nie ukryty sukces.
+		const failedUi = isUiRun(t) && r.code !== 0 ? failedUiFiles(r.stdout) : [];
+		if (failedUi.length) {
+			const retried = [];
+			for (const f of failedUi) {
+				const rr = await run('npm', ['run', 'test:ui', '--', f], opts);
+				retried.push({ file: f, code: rr.code });
+			}
+			entry.retried = retried;
+			if (retried.every((x) => x.code === 0)) {
+				entry.code = 0;
+				entry.flaky = failedUi;
+				r = { ...r, code: 0 };
+			}
+		}
+		results.push(entry);
+		if (r.code !== 0) {
+			step('tests', { results });
+			throw new TestFailure(t.join(' '), r.code, failureTail(r.stdout + '\n' + r.stderr));
+		}
+	}
+	step('tests', { results });
+	return results;
+}
+
+/** Testy, a po porażce – do maxTestFixes razy koder dostaje log błędu i poprawia; potem nowe testy. */
+async function testWithFixes(cfg, state, R, base, staged, context, diffOpts = {}) {
+	for (let attempt = 0; ; attempt++) {
+		try {
+			return { results: await runTests(cfg, R), staged };
+		} catch (e) {
+			if (!(e instanceof TestFailure) || attempt >= cfg.fixes.maxTestFixes) throw e;
+			const task = fill(readFileSync(join(here, '../prompts/fixer.md'), 'utf8'), {
+				BASE_SHA: base,
+				KIND: 'testy',
+				CONTEXT: context,
+				INPUT: `Testy nie przeszły. Fragment logu:\n\n${e.tail.replace(/===/g, '= = =')}`
+			});
+			await runCoder(cfg, state, R, task, `coder-tests-${attempt + 1}`);
+			staged = await stageDiff(cfg, R, base, diffOpts);
+			if (!staged.changes.length) throw new Error('Po poprawce testów nie ma żadnych zmian względem bazy.');
+		}
+	}
+}
+
+/** Token i tożsamość bota do publikacji (jedyne miejsce z tokenem; przez env, nie argumenty). */
+async function publishEnv(gh, R) {
+	const bot = await gh.botLogin();
+	const botUser = await gh.api('GET', `/users/${encodeURIComponent(bot)}`);
+	const email = `${botUser.id}+${bot}@users.noreply.github.com`;
+	const authEnv = cleanEnv(R.dirs.privHome, {
+		GIT_CONFIG_COUNT: '1',
+		GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
+		GIT_CONFIG_VALUE_0: await gh.gitAuthHeader(),
+		GIT_AUTHOR_NAME: bot,
+		GIT_AUTHOR_EMAIL: email,
+		GIT_COMMITTER_NAME: bot,
+		GIT_COMMITTER_EMAIL: email
+	});
+	return { authEnv, secret: [gh.token] };
+}
+
+async function work(cfg, state, gh, it) {
+	const N = it.number;
+	const R = prepareRun(cfg, `issue-${N}`);
+	const { runDir, boxDir, dirs, logFile, step, sb } = R;
+	R.report.issue = N;
+	R.report.title = it.title;
 
 	state.update((d) => {
 		d.attempts[N] = (d.attempts[N] ?? 0) + 1;
-		d.leases[N] = { runDir, pid: process.pid, at: report.startedAt };
+		d.leases[N] = { runDir, pid: process.pid, at: R.report.startedAt };
 	});
 	await gh.addLabels(N, [cfg.labels.running]);
 	await gh.removeLabel(N, cfg.labels.ready);
@@ -153,16 +325,14 @@ async function work(cfg, state, gh, it) {
 	try {
 		// 1. Bazowe SHA i świeży checkout (repo publiczne – bez tokenu).
 		const base = (await gh.api('GET', gh.r(`/commits/${cfg.baseBranch}`))).sha;
-		report.baseSha = base;
+		R.report.baseSha = base;
 		const url = `https://github.com/${cfg.repo}.git`;
-		const gitEnv = cleanEnv(dirs.home, { TMPDIR: dirs.tmp });
-		const sb = { env: gitEnv, asUser: box };
 		await must('mkdir', ['-p', '-m', '0750', dirs.work, dirs.home, dirs.testHome, dirs.tmp], sb);
 		await must('git', ['clone', '--quiet', '--no-tags', '--depth', '50', url, dirs.work], { ...sb, log: logFile });
 		await must('git', ['-C', dirs.work, 'checkout', '--quiet', '--detach', base], { ...sb, log: logFile });
 		step('checkout', { base });
 
-		// 2. Koder Claude: tylko narzędzia plikowe, klucz API jako jedyny sekret w środowisku.
+		// 2. Koder Claude.
 		const tpl = readFileSync(join(here, '../prompts/coder.md'), 'utf8');
 		const task = fill(tpl, {
 			BASE_SHA: base,
@@ -170,95 +340,20 @@ async function work(cfg, state, gh, it) {
 			TITLE: it.title.replace(/===/g, '= = ='),
 			BODY: (it.body ?? '').replace(/===/g, '= = =').slice(0, 20000)
 		});
-		writeFileSync(join(runDir, 'task.md'), task, { mode: 0o600 });
-		const apiKey = readEnvFile(cfg.anthropicEnvPath).ANTHROPIC_API_KEY;
-		if (!apiKey) throw new Error(`Brak ANTHROPIC_API_KEY w ${cfg.anthropicEnvPath}`);
-		const args = [...cfg.claude.args];
-		const help = await run(cfg.claude.bin, ['--help'], { env: cleanEnv(dirs.privHome) });
-		if (help.stdout.includes('--max-budget-usd')) args.push('--max-budget-usd', String(cfg.budgets.perRun));
-		const c = await run(cfg.claude.bin, args, {
-			cwd: dirs.work,
-			env: cleanEnv(dirs.home, { ANTHROPIC_API_KEY: apiKey, TMPDIR: dirs.tmp }),
-			asUser: box,
-			input: task,
-			timeoutMs: cfg.claude.timeoutMinutes * 60_000,
-			log: join(runDir, 'claude.log'),
-			secretValues: [apiKey]
-		});
-		let result = {};
-		try {
-			result = JSON.parse(c.stdout);
-		} catch {}
-		const cost = Number(result.total_cost_usd ?? result.cost_usd ?? 0);
-		state.addCost(cost);
-		report.costUsd = cost;
-		step('claude', { code: c.code, costUsd: cost, turns: result.num_turns, isError: !!result.is_error, seconds: Math.round(c.ms / 1000) });
-		if (c.code !== 0 || result.is_error) throw new Error(`Claude zakończył się błędem (kod ${c.code}). Log: ${join(runDir, 'claude.log')}`);
-		const handoff = String(result.result ?? '').slice(0, 6000);
+		const handoff = await runCoder(cfg, state, R, task, 'claude');
 		writeFileSync(join(runDir, 'handoff.md'), handoff, { mode: 0o600 });
 
-		// 3. Rzeczywisty diff (z nowymi plikami, zmianą nazw i trybu).
-		await must('git', ['-C', dirs.work, 'add', '-A'], sb);
-		const ns = (await must('git', ['-C', dirs.work, 'diff', '--cached', '--name-status', '-M', base], sb)).stdout;
-		const summary = (await must('git', ['-C', dirs.work, 'diff', '--cached', '--summary', base], sb)).stdout;
-		const changes = parseNameStatus(ns);
-		const verdict = classifyChanges(changes, cfg, { modeChanges: parseModeChanges(summary) });
-		step('diff', { files: changes.map((x) => x.path), autoMerge: verdict.autoMerge, reasons: verdict.reasons });
-		if (!changes.length) throw new Error(`Koder nie wprowadził zmian. Jego podsumowanie:\n\n${handoff}`);
-		const ws = await run('git', ['-C', dirs.work, 'diff', '--cached', '--check', base], sb);
-		if (ws.code !== 0) throw new Error(`git diff --check zgłasza błędy białych znaków:\n${ws.stdout.slice(0, 1500)}`);
-		const patch = (await must('git', ['-C', dirs.work, 'diff', '--cached', '--binary', base], sb)).stdout;
-		writeFileSync(join(runDir, 'change.patch'), patch, { mode: 0o600 });
+		// 3. Diff i testy (po porażce testów koder ma jeszcze maxTestFixes prób – #142).
+		let staged = await stageDiff(cfg, R, base);
+		if (!staged.changes.length) throw new Error(`Koder nie wprowadził zmian. Jego podsumowanie:\n\n${handoff}`);
+		const context = `Zgłoszenie #${N}: ${it.title}\n\n${(it.body ?? '').replace(/===/g, '= = =').slice(0, 8000)}`;
+		const tested = await testWithFixes(cfg, state, R, base, staged, context);
+		staged = tested.staged;
+		const results = tested.results;
+		const { ns, verdict, patch } = staged;
 
-		// 4. Testy na tym samym drzewie – bez tokenów i bez klucza API.
-		const testEnv = cleanEnv(dirs.testHome, {
-			TMPDIR: dirs.tmp,
-			npm_config_cache: cfg.npmCache,
-			...(cfg.chromePath ? { CHROME_PATH: cfg.chromePath } : {})
-		});
-		const results = [];
-		for (const t of cfg.tests) {
-			const opts = { cwd: dirs.work, env: testEnv, asUser: box, log: join(runDir, 'tests.log'), timeoutMs: 40 * 60_000 };
-			let r = await run(t[0], t.slice(1), opts);
-			const entry = { cmd: t.join(' '), code: r.code, seconds: Math.round(r.ms / 1000) };
-			// Testy UI bywają niestabilne pod obciążeniem VM: każdy nieudany plik powtarzamy RAZ, osobno.
-			// Przejście za drugim razem = „niestabilny” (jawnie w raporcie i opisie PR-a), nie ukryty sukces.
-			const failedUi = isUiRun(t) && r.code !== 0 ? failedUiFiles(r.stdout) : [];
-			if (failedUi.length) {
-				const retried = [];
-				for (const f of failedUi) {
-					const rr = await run('npm', ['run', 'test:ui', '--', f], opts);
-					retried.push({ file: f, code: rr.code });
-				}
-				entry.retried = retried;
-				if (retried.every((x) => x.code === 0)) {
-					entry.code = 0;
-					entry.flaky = failedUi;
-					r = { ...r, code: 0 };
-				}
-			}
-			results.push(entry);
-			if (r.code !== 0) {
-				step('tests', { results });
-				const tail = (r.stdout + r.stderr).split('\n').filter((l) => /✘|Error|error/.test(l)).slice(-15).join('\n');
-				throw new Error(`Testy nie przeszły: \`${t.join(' ')}\` (kod ${r.code}).\n\n\`\`\`\n${tail}\n\`\`\``);
-			}
-		}
-		step('tests', { results });
-
-		// 5. Publikacja z osobnego checkoutu – jedyne miejsce z tokenem (przez env, nie argumenty).
-		const bot = await gh.botLogin();
-		const botUser = await gh.api('GET', `/users/${encodeURIComponent(bot)}`);
-		const authEnv = cleanEnv(dirs.privHome, {
-			GIT_CONFIG_COUNT: '1',
-			GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
-			GIT_CONFIG_VALUE_0: await gh.gitAuthHeader(),
-			GIT_AUTHOR_NAME: bot,
-			GIT_AUTHOR_EMAIL: `${botUser.id}+${bot}@users.noreply.github.com`,
-			GIT_COMMITTER_NAME: bot,
-			GIT_COMMITTER_EMAIL: `${botUser.id}+${bot}@users.noreply.github.com`
-		});
-		const secret = [gh.token];
+		// 4. Publikacja z osobnego checkoutu.
+		const { authEnv, secret } = await publishEnv(gh, R);
 		const branch = `${cfg.branchPrefix}${N}`;
 		await must('git', ['clone', '--quiet', '--no-tags', '--depth', '50', url, dirs.pub], { env: authEnv, log: logFile, secretValues: secret });
 		await must('git', ['-C', dirs.pub, 'checkout', '--quiet', '-b', branch, base], { env: authEnv, log: logFile });
@@ -271,6 +366,7 @@ async function work(cfg, state, gh, it) {
 		if (push.code !== 0) throw new Error(`Push gałęzi ${branch} nie powiódł się (może już istnieje?). Log: ${logFile}`);
 		step('push', { branch, head });
 
+		const cost = R.report.costUsd ?? 0;
 		const body = [
 			`Closes #${N}`,
 			'',
@@ -281,13 +377,14 @@ async function work(cfg, state, gh, it) {
 			`- Baza: \`${base.slice(0, 7)}\`, commit: \`${head.slice(0, 7)}\``,
 			`- Testy lokalne: ${results.map((r) => `\`${r.cmd}\` ✓`).join(', ')}`,
 			...results.filter((r) => r.flaky).map((r) => `- ⚠️ Niestabilne (przeszły dopiero przy powtórce): ${r.flaky.map((f) => `\`${f}\``).join(', ')}`),
+			...(R.report.steps.some((x) => x.name.startsWith('coder-tests-')) ? ['- 🔁 Pierwsza wersja nie przeszła testów – koder poprawił ją na podstawie logu.'] : []),
 			`- Koszt Claude: ${cost.toFixed(2)} USD`,
 			`- Auto-merge: ${verdict.autoMerge ? 'dozwolony przez politykę' : `**wymaga człowieka** – ${verdict.reasons.join('; ')}`}`
 		].join('\n');
 		const pr = await gh.api('POST', gh.r('/pulls'), { title: `${it.title} (#${N})`, head: branch, base: cfg.baseBranch, body });
 		step('pr', { number: pr.number, url: pr.html_url });
 
-		// 6. Prośba o review Codexa – zaufana kopia skryptu, tylko numer PR jako argument.
+		// 5. Prośba o review Codexa – zaufana kopia skryptu, tylko numer PR jako argument.
 		const reviewUrl = await requestCodexReview(cfg, state, gh, pr.number, pr.head.sha, dirs.privHome);
 		step('codex-request', { url: reviewUrl });
 
@@ -297,7 +394,7 @@ async function work(cfg, state, gh, it) {
 		});
 		await gh.removeLabel(N, cfg.labels.running);
 		await gh.comment(N, `🤖 PR gotowy: #${pr.number}. Testy lokalne przeszły, poproszono Codexa o review. Dalej prowadzi go Opiekun PR.`);
-		report.finishedAt = new Date().toISOString();
+		R.report.finishedAt = new Date().toISOString();
 		step('done', { pr: pr.number });
 	} catch (e) {
 		step('error', { message: String(e.message ?? e).slice(0, 2000) });
@@ -308,6 +405,120 @@ async function work(cfg, state, gh, it) {
 		process.exitCode = 1;
 	} finally {
 		// Piaskownica (checkout, node_modules, build) zawsze do usunięcia; logi i raport zostają w runDir.
+		await removeSandboxDir(cfg, boxDir).catch(() => {});
+		trimPrivateRun(runDir);
+	}
+}
+
+/** Treść dla kodera przy uwagach Codexa (dane modelu w wydzielonym bloku). */
+export function findingsText(findings) {
+	return findings.map((f, i) => `### Uwaga ${i + 1}${f.p1 ? ' (P1)' : ''}: ${f.path}${f.line ? `:${f.line}` : ''}\n${f.body.replace(/===/g, '= = =')}`).join('\n\n');
+}
+
+/**
+ * Poprawka istniejącego PR-a automatu (zlecona przez Opiekuna w state.fixQueue):
+ * - refresh: merge `main` do gałęzi PR-a (zwykły merge, bez force-push); konflikty rozwiązuje koder,
+ * - codex: koder poprawia uwagi Codexa do tego SHA.
+ * Potem pełne testy, nowy commit na tej samej gałęzi (fast-forward) i nowa prośba o review.
+ */
+async function fixPr(cfg, state, gh, N, job) {
+	const R = prepareRun(cfg, `pr-${N}-${job.kind}`);
+	const { runDir, boxDir, dirs, logFile, step, sb } = R;
+	const done = (ok, note) =>
+		state.update((d) => {
+			delete d.fixQueue[N];
+			delete d.leases[`pr-${N}`];
+			d.fixLog.push({ pr: N, kind: job.kind, ok, note: note?.slice(0, 200), at: new Date().toISOString() });
+		});
+	state.update((d) => (d.leases[`pr-${N}`] = { runDir, pid: process.pid, at: R.report.startedAt }));
+	try {
+		const pr = await gh.api('GET', gh.r(`/pulls/${N}`));
+		if (pr.state !== 'open') return done(false, 'PR zamknięty');
+		if (pr.head.sha !== job.sha) return done(false, `head zmienił się (${pr.head.sha.slice(0, 7)}) – Opiekun oceni PR od nowa`);
+		const branch = pr.head.ref;
+		const prHead = job.sha;
+		const url = `https://github.com/${cfg.repo}.git`;
+		await must('mkdir', ['-p', '-m', '0750', dirs.work, dirs.home, dirs.testHome, dirs.tmp], sb);
+		await must('git', ['clone', '--quiet', '--no-tags', '--depth', '200', '--branch', branch, url, dirs.work], { ...sb, log: logFile });
+		await must('git', ['-C', dirs.work, 'fetch', '--quiet', '--no-tags', '--depth', '200', 'origin', `+refs/heads/${cfg.baseBranch}:refs/remotes/origin/${cfg.baseBranch}`], { ...sb, log: logFile });
+		const head = (await must('git', ['-C', dirs.work, 'rev-parse', 'HEAD'], sb)).stdout.trim();
+		if (head !== prHead) throw new Error(`Gałąź ${branch} ma inny head (${head.slice(0, 7)}) niż oceniany przez Opiekuna.`);
+		const mainSha = (await must('git', ['-C', dirs.work, 'rev-parse', `origin/${cfg.baseBranch}`], sb)).stdout.trim();
+		step('checkout', { branch, prHead, mainSha });
+
+		const issueNo = Number(branch.slice(cfg.branchPrefix.length)) || null;
+		const context = `PR #${N}: ${pr.title}${issueNo ? ` (zgłoszenie #${issueNo})` : ''}\n\n${String(pr.body ?? '').replace(/===/g, '= = =').slice(0, 6000)}`;
+		const fixer = readFileSync(join(here, '../prompts/fixer.md'), 'utf8');
+		let parents = [prHead];
+		let handoff = '';
+		if (job.kind === 'refresh') {
+			const m = await run('git', ['-C', dirs.work, '-c', 'user.name=proem-merge', '-c', 'user.email=merge@invalid', 'merge', '--no-commit', '--no-ff', `origin/${cfg.baseBranch}`], { ...sb, log: logFile });
+			const conflicted = (await must('git', ['-C', dirs.work, 'diff', '--name-only', '--diff-filter=U'], sb)).stdout.split('\n').filter(Boolean);
+			if (m.code !== 0 && !conflicted.length) throw new Error(`git merge ${cfg.baseBranch} nie powiódł się bez konfliktów do rozwiązania (np. brak wspólnej historii). Log: ${logFile}`);
+			step('merge', { conflicted });
+			R.conflicted = conflicted;
+			if (conflicted.length) {
+				handoff = await runCoder(cfg, state, R, fill(fixer, {
+					BASE_SHA: mainSha,
+					KIND: 'konflikt',
+					CONTEXT: context,
+					INPUT: `Do gałęzi PR-a scalono aktualny \`${cfg.baseBranch}\`. Konflikty (znaczniki <<<<<<< ======= >>>>>>>) są w plikach:\n${conflicted.map((f) => `- ${f}`).join('\n')}`
+				}), 'coder-refresh');
+			}
+			parents = [prHead, mainSha];
+		} else if (job.kind === 'codex') {
+			handoff = await runCoder(cfg, state, R, fill(fixer, {
+				BASE_SHA: prHead,
+				KIND: 'uwagi Codexa',
+				CONTEXT: context,
+				INPUT: findingsText(job.findings ?? [])
+			}), 'coder-codex');
+		} else throw new Error(`Nieznany rodzaj poprawki: ${job.kind}`);
+
+		const diffOpts = job.kind === 'refresh' ? { whitespace: false, conflictFiles: R.conflicted ?? [] } : {};
+		let staged = await stageDiff(cfg, R, prHead, diffOpts);
+		if (!staged.changes.length) {
+			throw new Error(job.kind === 'codex'
+				? `Koder nie wprowadził zmian – uznał uwagi za nietrafione albo niewykonalne. Jego uzasadnienie:\n\n${handoff}`
+				: 'Po scaleniu main nie ma żadnych zmian względem PR-a.');
+		}
+		const tested = await testWithFixes(cfg, state, R, prHead, staged, context, diffOpts);
+		staged = tested.staged;
+
+		// Publikacja: drzewo przetestowane w piaskownicy jako nowy commit na gałęzi PR-a (rodzice: head PR-a
+		// i – przy odświeżeniu – main). Push bez force: gdyby ktoś zmienił gałąź w międzyczasie, odrzuci go GitHub.
+		const { authEnv, secret } = await publishEnv(gh, R);
+		const env = { env: authEnv, log: logFile };
+		await must('git', ['clone', '--quiet', '--no-tags', '--depth', '200', '--branch', branch, url, dirs.pub], { ...env, secretValues: secret });
+		await must('git', ['-C', dirs.pub, 'fetch', '--quiet', '--no-tags', '--depth', '200', 'origin', `+refs/heads/${cfg.baseBranch}:refs/remotes/origin/${cfg.baseBranch}`], { ...env, secretValues: secret });
+		const pubHead = (await must('git', ['-C', dirs.pub, 'rev-parse', 'HEAD'], { env: authEnv })).stdout.trim();
+		if (pubHead !== prHead) throw new Error('Gałąź PR-a zmieniła się w trakcie poprawki – przerywam.');
+		await must('git', ['-C', dirs.pub, 'apply', '--index', '--whitespace=nowarn', '-'], { ...env, input: staged.patch });
+		const pubNs = (await must('git', ['-C', dirs.pub, 'diff', '--cached', '--name-status', '-M', prHead], { env: authEnv })).stdout;
+		if (pubNs !== staged.ns) throw new Error('Zestaw zmian w checkoutcie publikacji różni się od przetestowanego – przerywam.');
+		const tree = (await must('git', ['-C', dirs.pub, 'write-tree'], { env: authEnv })).stdout.trim();
+		const msg = job.kind === 'refresh' ? `Merge ${cfg.baseBranch} do ${branch} (automat, #${N})` : `Poprawki do uwag Codexa (automat, #${N})`;
+		const commit = (await must('git', ['-C', dirs.pub, 'commit-tree', tree, ...parents.flatMap((p) => ['-p', p]), '-m', msg], { env: authEnv })).stdout.trim();
+		const push = await run('git', ['-C', dirs.pub, 'push', '--quiet', 'origin', `${commit}:refs/heads/${branch}`], { ...env, secretValues: secret });
+		if (push.code !== 0) throw new Error(`Push poprawki na ${branch} odrzucony (gałąź zmieniona?). Log: ${logFile}`);
+		step('push', { branch, commit });
+
+		const reviewUrl = await requestCodexReview(cfg, state, gh, N, commit, dirs.privHome);
+		step('codex-request', { url: reviewUrl });
+		const what = job.kind === 'refresh' ? `Scalono aktualny \`${cfg.baseBranch}\`${handoff ? ' i rozwiązano konflikty' : ''}` : 'Poprawiono uwagi Codexa';
+		await gh.comment(N, `🔧 ${what} (\`${commit.slice(0, 7)}\`). Pełne testy przeszły, poproszono Codexa o nowe review.${handoff ? `\n\n<details><summary>Podsumowanie kodera</summary>\n\n${handoff}\n\n</details>` : ''}`);
+		done(true);
+		step('done', { commit });
+	} catch (e) {
+		const message = String(e.message ?? e).slice(0, 3000);
+		step('error', { message: message.slice(0, 2000) });
+		done(false, message.split('\n')[0]);
+		await gh.addLabels(N, [cfg.labels.needsHuman]);
+		if (state.once(`pr:${N}:${job.sha}:fix-failed-${job.kind}`)) {
+			await gh.comment(N, `🛑 Automatyczna poprawka „${job.kind}” nie powiodła się – przejmij PR.\n\n${message}\n\nLogi biegu na workerze: \`${runDir}\``);
+		}
+		process.exitCode = 1;
+	} finally {
 		await removeSandboxDir(cfg, boxDir).catch(() => {});
 		trimPrivateRun(runDir);
 	}
