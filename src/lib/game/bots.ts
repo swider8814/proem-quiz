@@ -140,6 +140,8 @@ type Bot = {
 	token: string | null;
 	offset: number;
 	plannedFor: number;
+	/** Indeks pytania, które bot widzi jako otwarte (-1 = żadne). */
+	openIdx: number;
 	answeredIdx: number;
 	last: { q: number; result: BotResult } | null;
 	dropper: boolean;
@@ -170,6 +172,7 @@ export function createSimulator(opts: SimOptions) {
 		token: null,
 		offset: 0,
 		plannedFor: -1,
+		openIdx: -1,
 		answeredIdx: -1,
 		last: null,
 		// Co dwudziesty bot (od 10 botów) rozłączy się raz w trakcie gry i wróci przez `rejoin`.
@@ -264,6 +267,7 @@ export function createSimulator(opts: SimOptions) {
 		const s = String(st.state ?? '');
 		const q = st.question as Q | undefined;
 		state = s;
+		bot.openIdx = s === 'question' && q && Number.isInteger(q.index) ? q.index : -1;
 		if (s !== 'lobby' && !leftLobby) {
 			leftLobby = true;
 			opts.onLeaveLobby?.();
@@ -297,6 +301,8 @@ export function createSimulator(opts: SimOptions) {
 		const s = bot.socket;
 		later(async () => {
 			if (!s || bot.socket !== s || !s.connected) return;
+			// Prowadzący mógł zamknąć pytanie wcześniej („dalej”) – wtedy bot już nie odpowiada.
+			if (bot.openIdx !== q.index) return;
 			const keys = opts.keys?.() ?? null;
 			const payload = pickAnswer(q, keys?.[q.index] ?? null, rnd() < bot.skill, rnd);
 			if (!payload) return;
@@ -305,7 +311,13 @@ export function createSimulator(opts: SimOptions) {
 			if (res.ok) {
 				bot.answeredIdx = q.index;
 				if (bot.status === 'playing') bot.status = 'answered';
-			} else fail(`answer:${errOf(res)}`);
+				return;
+			}
+			const err = errOf(res);
+			if (bot.last?.q === q.index && bot.last.result === 'pending') bot.last = { q: q.index, result: 'skipped' };
+			// Odpowiedź w drodze, gdy pytanie się zamknęło – to nie błąd serwera ani bota.
+			if ((err === 'closed' || err === 'stale') && bot.openIdx !== q.index) return;
+			fail(`answer:${err}`);
 		}, delay);
 	}
 

@@ -146,6 +146,34 @@ const cmd = (s: Socket, ev: string) => new Promise<Record<string, unknown>>((r) 
 	host.s.close();
 }
 
+// ── Prowadzący zamyka pytanie wcześniej („dalej”) ─────────────────────────
+// Zaplanowane odpowiedzi botów nie mogą już iść do serwera (błędy closed/stale) ani zostawiać „pending” w tabeli.
+{
+	const TL = 5;
+	const q = { ...quiz(false), questions: [{ id: 'e1', type: 'choice', prompt: 'Kolor śniegu?', timeLimit: TL, multiplier: 1, data: { answers: ['Biały', 'Zielony'], correct: [0] } }] };
+	const { pin, hostToken } = registry().create(q, 'admin-sim-3');
+	const game = registry().get(pin)!;
+	const host = await hostOf(pin, hostToken);
+	const N = 8;
+	const sim = createSimulator({ pin, count: N, connect, keys: () => answerKeys(game), joinSpreadMs: 300, skipChance: 0 });
+	sim.start();
+	ok(await waitFor(() => game.activePlayers().length === N, 8000), 'wczesne zamknięcie: boty dołączyły');
+	await cmd(host.s, 'host:next'); // → pytanie
+	await sleep(400);
+	await cmd(host.s, 'host:next'); // zamknięcie przed czasem
+	ok(game.state === 'reveal', 'wczesne zamknięcie: pytanie zamknięte przez prowadzącego');
+	const early = game.answeredCount();
+	ok(early < N, `wczesne zamknięcie: nie wszystkie boty zdążyły (${early}/${N})`);
+	await sleep(TL * 1000 + 500); // dłużej niż czas pytania – wszystkie zaplanowane odpowiedzi minęły
+	const snap = sim.snapshot();
+	const answerErrors = Object.keys(snap.errors).filter((k) => k.startsWith('answer:'));
+	ok(answerErrors.length === 0, `wczesne zamknięcie: boty nie wysyłają spóźnionych odpowiedzi: ${JSON.stringify(snap.errors)}`);
+	ok(snap.bots.every((b) => b.last?.q === 0 && b.last.result !== 'pending'), `wczesne zamknięcie: brak „pending” w tabeli: ${JSON.stringify(snap.bots.map((b) => b.last?.result))}`);
+	ok(snap.bots.filter((b) => b.last?.result === 'skipped').length === N - early, 'wczesne zamknięcie: boty bez odpowiedzi mają „skipped”');
+	sim.stop();
+	host.s.close();
+}
+
 ok(serverErrors.length === 0, `brak błędów serwera: ${serverErrors.slice(0, 3).join(' | ')}`);
 server.close();
 process.exit(finish() ? 1 : 0);
