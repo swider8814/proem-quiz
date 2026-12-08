@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { loadConfig, readEnvFile, State, acquireLock, isPaused, watchdog } from '../lib/config.mjs';
 import { GitHub } from '../lib/github.mjs';
 import { run, must, cleanEnv } from '../lib/sh.mjs';
@@ -126,11 +127,19 @@ async function disqualify(gh, cfg, state, it) {
 	return null;
 }
 
+/**
+ * Klucz komentarza „oddaję człowiekowi”: jeden na próbę i powód. Wcześniej kluczem było 60 pierwszych znaków powodu,
+ * więc po ponownym nadaniu `automation:ready` ta sama porażka (np. „git apply … → kod 1”) nie dostawała już komentarza
+ * i zgłoszenie po cichu wracało do człowieka. W obrębie jednej próby powtórne wywołanie nadal nie duplikuje komentarza.
+ */
+export const humanNoticeKey = (issue, attempt, reason) =>
+	`issue:${issue}:try:${attempt ?? 0}:human:${createHash('sha256').update(String(reason)).digest('hex').slice(0, 16)}`;
+
 async function toHuman(gh, state, cfg, issue, reason) {
 	await gh.removeLabel(issue, cfg.labels.running);
 	await gh.removeLabel(issue, cfg.labels.ready);
 	await gh.addLabels(issue, [cfg.labels.needsHuman]);
-	if (state.once(`issue:${issue}:human:${reason.slice(0, 60)}`)) {
+	if (state.once(humanNoticeKey(issue, state.data.attempts[issue], reason))) {
 		await gh.comment(issue, `🛑 Automat zatrzymał się i oddaje zgłoszenie człowiekowi.\n\n${reason}`);
 	}
 }
