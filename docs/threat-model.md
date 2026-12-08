@@ -41,6 +41,7 @@ za reverse proxy Nginx (Cytrus). Stan gier w pamięci procesu.
 | Zatrzymanie procesu złośliwym pakietem | walidacja typów wszystkich danych Socket.IO, try/catch w handlerach |
 | Zgadywanie PIN-ów | limit nieudanych prób na IP (przyjazny dla NAT ~300 osób) |
 | Wyciek poprawnej odpowiedzi | `publicQuestion()` bez rozwiązań; wynik gracza ukryty do końca pytania |
+| Klucz odpowiedzi w symulatorze graczy | `/panel/simulator` tylko dla administratora (rola w `load()`, logowanie i 2FA po `event.route.id`); klucz trafia do strony przy ładowaniu, nigdy przez socket graczy |
 | Wulgarne nicki na rzutniku | filtr PL/EN/UK (NFKC, leet, cyrylica), moderacja przez prowadzącego |
 | Wyczerpanie zasobów przez uploady | limity rozmiaru, długości, kolejka ffmpeg, kwota dysku |
 | Dostęp do cudzych plików | `canUseMedia` (właściciel / admin / dostęp do quizu, który używa pliku) |

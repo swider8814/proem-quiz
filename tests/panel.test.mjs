@@ -63,6 +63,10 @@ try {
 	const author = await makeAuthor(srv, adm2, 'autor@proem.pl');
 	ok((await author.req('/panel/themes')).status === 403, 'autor nie ma dostępu do motywów');
 	ok((await author.req('/panel/settings')).status === 403, 'autor nie ma dostępu do ustawień');
+	// Symulator graczy (#162) pokazuje poprawne odpowiedzi trwających gier – tylko administrator.
+	ok((await author.req('/panel/simulator')).status === 403 && (await author.req('/panel/simulator?pin=123456')).status === 403, 'autor nie ma dostępu do symulatora graczy');
+	ok((await B().req('/panel/simulator')).status === 303, 'symulator bez logowania → logowanie');
+	ok((await adm2.req('/panel/simulator')).status === 200, 'admin otwiera symulator graczy');
 
 	const c = await adm2.req('/panel/themes?/create', { method: 'POST', form: { name: 'Proem Zako – obozy', style: 'poster' } });
 	ok(c.status === 303 && c.loc.startsWith('/panel/themes/theme_'), 'admin tworzy motyw');
