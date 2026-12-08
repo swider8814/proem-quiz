@@ -83,6 +83,11 @@ export function run(cmd, args, { cwd, env, timeoutMs = 30 * 60_000, input, log, 
 		const [bin, argv] = sb ? [sb.bin, sb.argv] : [cmd, args];
 		const child = spawn(bin, argv, { cwd, env: sb ? { PATH: env.PATH, LANG: env.LANG } : env, stdio: ['pipe', 'pipe', 'pipe'] });
 		activeChildren.add(child);
+		// Dekodowanie UTF-8 na całym strumieniu: znak wielobajtowy (ł, ą, ukraińskie litery) przecięty na granicy
+		// porcji danych nie może zamienić się w „�”. Tak psuła się łatka do publikacji (#155: `git apply` odrzucał
+		// pliki Pomocy i tłumaczeń, bo w środku łatki pojawiały się znaki zastępcze).
+		child.stdout.setEncoding('utf8');
+		child.stderr.setEncoding('utf8');
 		let stdout = '';
 		let stderr = '';
 		child.stdout.on('data', (d) => {

@@ -10,7 +10,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checksVerdict, codexVerdict, parseCodexState, codexRetryPlan, codexFindings, fixAllowance, howToCheck, reportBody } from '../infra/autonomy/keeper/run-once.mjs';
-import { failedUiFiles, failureTail, findingsText, fixBlockedBy } from '../infra/autonomy/supervisor/run-once.mjs';
+import { failedUiFiles, failureTail, findingsText, fixBlockedBy, humanNoticeKey } from '../infra/autonomy/supervisor/run-once.mjs';
 import { runDirsIn, olderThan, removeSandboxDir, trimPrivateRun, freeBytes } from '../infra/autonomy/lib/disk.mjs';
 import { mkdirSync, writeFileSync, utimesSync, existsSync } from 'node:fs';
 
@@ -372,6 +372,35 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 	await assert.rejects(removeSandboxDir({ sandboxRoot: root, sandboxUser: 'proem-test' }, join(root, 'prx-1')), /spoza piaskownicy/);
 	n++;
 	console.log('✔ sprzątanie: katalogi poprawek PR-ów pr-<N>-… też, nic innego');
+}
+
+// #155: znak wielobajtowy przecięty między porcjami wyjścia nie może zamienić się w „�” (psuło łatkę do `git apply`).
+{
+	const script = "const b=Buffer.from('zażółć ґ'); process.stdout.write(b.subarray(0,3)); setTimeout(()=>process.stdout.write(b.subarray(3)),60); process.stderr.write(b.subarray(0,4)); setTimeout(()=>process.stderr.write(b.subarray(4)),60);";
+	const r = await run(process.execPath, ['-e', script], { env: { PATH: process.env.PATH } });
+	assert.equal(r.code, 0);
+	assert.equal(r.stdout, 'zażółć ґ');
+	assert.equal(r.stderr, 'zażółć ґ');
+	assert.ok(!r.stdout.includes('\uFFFD'));
+	n++;
+	console.log('✔ run(): UTF-8 przecięty między porcjami danych dekodowany poprawnie (łatka do publikacji)');
+}
+
+// Komentarz „oddaję człowiekowi”: nowa próba = nowy komentarz, ta sama próba = bez duplikatu.
+{
+	const reason = 'git -C /home/worker/runs/x apply --index --whitespace=nowarn - → kod 1: error: patch failed';
+	const k1 = humanNoticeKey(155, 1, reason);
+	assert.equal(k1, humanNoticeKey(155, 1, reason), 'ta sama próba i powód – ten sam klucz');
+	assert.notEqual(k1, humanNoticeKey(155, 2, reason), 'po ponownym nadaniu etykiety (kolejna próba) – nowy komentarz');
+	assert.notEqual(k1, humanNoticeKey(155, 1, reason.replace('patch failed', 'patch failed: content.ts:155')), 'inny powód o tym samym początku – osobny komentarz');
+	assert.notEqual(k1, humanNoticeKey(156, 1, reason));
+	assert.ok(humanNoticeKey(7, undefined, 'x').startsWith('issue:7:try:0:human:'));
+	const st = new State(join(mkdtempSync(join(tmpdir(), 'state-')), 'state.json'));
+	assert.equal(st.once(k1), true);
+	assert.equal(st.once(k1), false);
+	assert.equal(st.once(humanNoticeKey(155, 2, reason)), true);
+	n++;
+	console.log('✔ komentarz „oddaję człowiekowi”: jeden na próbę i powód');
 }
 
 console.log(`\nautonomy: ${n} testów OK`);
