@@ -18,7 +18,8 @@
 			? [
 					{ href: '/panel/themes', label: t.nav.themes, icon: 'palette' as const },
 					{ href: '/panel/users', label: t.nav.users, icon: 'users' as const },
-					{ href: '/panel/settings', label: t.nav.settings, icon: 'settings' as const }
+					{ href: '/panel/settings', label: t.nav.settings, icon: 'settings' as const },
+					{ href: '/panel/simulator', label: t.nav.simulator, icon: 'play' as const }
 				]
 			: []),
 		{ href: '/panel/security', label: t.nav.security, icon: 'user' as const },

@@ -55,7 +55,7 @@ try {
 			await snap(p, 'ux-01-edytor');
 			await p.goto(`${srv.base}/panel`);
 			const icons = await p.$$eval('.sidebar nav a', (as) => as.map((a) => !!a.querySelector('svg.icon') && a.textContent.trim().length > 0));
-			ok(icons.length === 6 && icons.every(Boolean), `menu panelu: ${icons.length} pozycji, każda z ikoną i napisem`);
+			ok(icons.length === 7 &&icons.every(Boolean), `menu panelu: ${icons.length} pozycji, każda z ikoną i napisem`);
 			await snap(p, 'ux-02-menu');
 		}
 		await ctx.close();
