@@ -30,6 +30,7 @@
 		const game = data.selected;
 		if (!game || sim) return;
 		timers = workerTimers();
+		simPin = data.pin;
 		sim = createSimulator({
 			pin: game.pin,
 			count: Math.max(1, Math.min(MAX_BOTS, Math.floor(count) || DEFAULT_BOTS)),
@@ -54,6 +55,17 @@
 	}
 
 	onDestroy(stop);
+
+	// Wybór innej gry („Wybierz” albo PIN) zmienia tylko ?pin=, a strona zostaje zamontowana (onDestroy nie działa).
+	// Boty poprzedniej gry trzeba wtedy zatrzymać, inaczej „Zatrzymaj” dotyczy starej gry, a nowej nie da się uruchomić.
+	let simPin: string | null = null;
+	$effect(() => {
+		const pin = data.pin;
+		if (sim && simPin !== pin) {
+			stop();
+			snap = null;
+		}
+	});
 </script>
 
 <svelte:window onpagehide={stop} />
