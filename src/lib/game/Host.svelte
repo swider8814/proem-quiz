@@ -1413,6 +1413,10 @@
 	.rank.many { gap: 0.7vh; }
 	.rank.many li { font-size: 1em; padding: 0.35em 0.9em; }
 	.lb.many li.top .nm-main, .lb.many li.top .sc { font-size: 1.12em; }
+	/* Do 10 drużyn z członkami: każdy wiersz ma miejsce na dwie linie, więc wiersze są mniejsze (czcionka zależna też od
+	   wysokości ekranu, mniejsze odstępy) – cała dziesiątka mieści się na ekranie 1920×1080 razem z nagłówkiem. */
+	.lb.many.teams { gap: 0.5vh; }
+	.lb.many.teams li { font-size: min(1em, 2.2vh); padding: 0.2em 0.9em; }
 	/* Podium: miejsca 4–10 w dwóch kolumnach (4–7 i 8–10) pod stopniami. */
 	.podium { flex: none; }
 	.rank.rest { flex: none; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; column-gap: 1.5vw; row-gap: 0.8vh; width: min(84vw, 1300px); }

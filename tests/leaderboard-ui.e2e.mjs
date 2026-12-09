@@ -104,14 +104,21 @@ try {
 					bars,
 					noMembers: rows.filter((li) => !li.querySelector('.members')).length,
 					badges: [...document.querySelectorAll('.lb .moved')].map((m) => ({ svg: !!m.querySelector('svg'), text: m.textContent.trim() })),
-					radiusVar: cs(document.querySelector('.game')).getPropertyValue('--radius').trim()
+					radiusVar: cs(document.querySelector('.game')).getPropertyValue('--radius').trim(),
+					// Ostatni wiersz nie może być ucięty przez `.board { overflow: hidden }` ani przez dolną krawędź okna.
+					lastBottom: rect(rows[rows.length - 1]).bottom,
+					boardBottom: rect(document.querySelector('.board')).bottom,
+					winH: window.innerHeight
 				};
 			});
 			const tag = `${styleName}, ${vpName} ${w}×${h}:`;
 			const spread = (a) => Math.max(...a) - Math.min(...a);
 			ok(r.n === 10, `${tag} 10 drużyn na tablicy`);
 			ok(r.noMembers === 1, `${tag} jedna drużyna bez członków`);
-			ok(spread(r.heights) <= 1, `${tag} wszystkie karty tej samej wysokości (${r.heights.map(Math.round)})`);
+			ok(r.lastBottom <= r.boardBottom + 0.5, `${tag} 10. miejsce mieści się w tablicy (dół wiersza ${Math.round(r.lastBottom)}, dół tablicy ${Math.round(r.boardBottom)})`);
+			// Telefon: strona się przewija, więc okno nie ogranicza tablicy. TV i iPad: cała dziesiątka bez przewijania.
+			if (vpName !== 'telefon') ok(r.lastBottom <= r.winH + 0.5, `${tag} 10. miejsce widoczne bez przewijania (${Math.round(r.lastBottom)} ≤ ${r.winH})`);
+			ok(spread(r.heights) <= 1,`${tag} wszystkie karty tej samej wysokości (${r.heights.map(Math.round)})`);
 			ok(spread(r.gaps) <= 1, `${tag} równe odstępy między kartami (${r.gaps.map((g) => g.toFixed(1))})`);
 			ok(spread(r.nameLeft) <= 1, `${tag} nazwy w 1–3 i 4–10 zaczynają się w jednej linii (${r.nameLeft.map(Math.round)})`);
 			ok(spread(r.scoreRight) <= 1, `${tag} punkty kończą się w jednej linii (${r.scoreRight.map(Math.round)})`);
