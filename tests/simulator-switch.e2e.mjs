@@ -27,11 +27,39 @@ try {
 	const a = await hostGame('Gra A');
 	const b = await hostGame('Gra B');
 
+	// #165: przycisk stoi w jednej linii z polem (ta sama góra i wysokość), podpis „Od 1 do 300.” go nie przesuwa.
+	const inLine = async (page, field, button, label) => {
+		const f = await page.locator(field).boundingBox();
+		const b = await page.locator(button).boundingBox();
+		ok(!!f && !!b && Math.abs(f.y - b.y) < 1 && Math.abs(f.height - b.height) < 1, `${label}: przycisk w linii z polem (pole ${f?.y}/${f?.height}, przycisk ${b?.y}/${b?.height})`);
+		return b;
+	};
+	// Telefon: przycisk może zejść do nowej linii – wtedy ta sama wysokość i odstęp od pola, a podpis zostaje pod przyciskiem.
+	const inLineOrWrapped = async (page, field, button, label, hint) => {
+		const f = await page.locator(field).boundingBox();
+		const b = await page.locator(button).boundingBox();
+		if (f && b && b.y > f.y + f.height - 1) {
+			ok(Math.abs(f.height - b.height) < 1 && b.y - (f.y + f.height) >= 8, `${label}: przycisk w nowej linii, z odstępem i wysokością pola`);
+			if (hint) {
+				const h = await page.locator(hint).boundingBox();
+				ok(!!h && h.y >= b.y + b.height + 4, `${label}: podpis pod przyciskiem, z odstępem`);
+			}
+		} else await inLine(page, field, button, label);
+	};
+
 	const sim = waitForHydration(await ctx.newPage());
 	await sim.goto(`${srv.base}/panel/simulator?pin=${a.pin}`);
+	await inLine(sim, '#pin', 'form.pin button', 'PIN, szeroki ekran');
+	const startBox = await inLine(sim, '#count', '.run button', 'Start, szeroki ekran');
 	await sim.fill('#count', '2');
 	await sim.click('button:has-text("Start")');
 	await sim.waitForSelector('button.danger:has-text("Zatrzymaj")');
+	const stopBox = await inLine(sim, '#count', '.run button', 'Zatrzymaj, szeroki ekran');
+	ok(!!startBox && !!stopBox && Math.abs(startBox.x - stopBox.x) < 1 && Math.abs(startBox.width - stopBox.width) < 1, 'zmiana Start → Zatrzymaj nie przesuwa układu');
+	await sim.setViewportSize({ width: 375, height: 800 });
+	await inLineOrWrapped(sim, '#pin', 'form.pin button', 'PIN, telefon');
+	await inLineOrWrapped(sim, '#count', '.run button', 'Zatrzymaj, telefon', '#count-hint');
+	await sim.setViewportSize({ width: 1280, height: 900 });
 	await a.host.waitForSelector('.players li', { timeout: 30000 });
 	ok(true, 'gra A: boty dołączyły');
 

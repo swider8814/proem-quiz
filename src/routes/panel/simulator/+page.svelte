@@ -90,11 +90,11 @@
 		<p class="muted">{S.noGames}</p>
 	{/if}
 	<form method="GET" class="pin" data-sveltekit-keepfocus>
-		<div>
-			<label for="pin">{S.pin}</label>
+		<label for="pin">{S.pin}</label>
+		<div class="field-action-row">
 			<input id="pin" name="pin" type="text" inputmode="numeric" pattern={'[0-9]{6}'} maxlength="6" autocomplete="off" bind:value={pinInput} required />
+			<button class="secondary">{S.choosePin}</button>
 		</div>
-		<button class="secondary">{S.choosePin}</button>
 	</form>
 	{#if data.pin && !data.selected}<p class="error">{S.notFound}</p>{/if}
 </div>
@@ -104,16 +104,16 @@
 		<h2>{S.selected(data.selected.title, data.selected.pin)}</h2>
 		{#if data.selected.teamMode}<p class="notice">{S.teamMode}</p>{/if}
 		<div class="run">
-			<div>
-				<label for="count">{S.count}</label>
-				<input id="count" type="number" min="1" max={MAX_BOTS} step="1" bind:value={count} disabled={!!snap?.running} />
-				<small class="muted">{S.countHint(MAX_BOTS)}</small>
+			<label for="count">{S.count}</label>
+			<div class="field-action-row">
+				<input id="count" type="number" min="1" max={MAX_BOTS} step="1" bind:value={count} disabled={!!snap?.running} aria-describedby="count-hint" />
+				{#if snap?.running}
+					<button type="button" class="danger" onclick={stop}><Icon name="close" weight={2} />{S.stop}</button>
+				{:else}
+					<button type="button" onclick={start}><Icon name="play" weight={2} />{S.start}</button>
+				{/if}
 			</div>
-			{#if snap?.running}
-				<button type="button" class="danger" onclick={stop}><Icon name="close" weight={2} />{S.stop}</button>
-			{:else}
-				<button type="button" onclick={start}><Icon name="play" weight={2} />{S.start}</button>
-			{/if}
+			<small class="muted field-action-hint" id="count-hint">{S.countHint(MAX_BOTS)}</small>
 		</div>
 		<p class="muted">{S.reportNote}</p>
 	</div>
@@ -158,10 +158,10 @@
 	.games { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.5rem; }
 	.games li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 	.games a[aria-current] { border-color: var(--accent, currentColor); }
-	.pin, .run { display: flex; gap: 1rem; align-items: end; flex-wrap: wrap; }
 	.pin input { width: 9rem; }
 	.run input { width: 8rem; }
-	.run small { display: block; }
+	/* Przycisk ma szerokość dłuższego napisu – zmiana Start ↔ Zatrzymaj nie przesuwa układu. */
+	.run button { min-width: 9.5rem; }
 	.stats { display: flex; gap: 2rem; flex-wrap: wrap; margin: 0 0 1rem; }
 	.stats dt { font-size: 0.9rem; }
 	.stats dd { margin: 0; font-size: 1.6rem; font-weight: 700; }
