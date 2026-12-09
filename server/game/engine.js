@@ -472,6 +472,7 @@ export class Game {
 				return this.startQuestion(0);
 			case 'reveal':
 				this.state = 'leaderboard';
+				this.boardShown = true;
 				this.broadcastAll();
 				return null;
 			case 'leaderboard':
@@ -489,6 +490,8 @@ export class Game {
 		this.index = i;
 		// Ranking sprzed pytania – tablica wyników animuje przesunięcia graczy (jak w Kahoot).
 		this.prevRanks = new Map(this.ranking().map((r) => [r.id, { rank: r.rank, score: r.score }]));
+		// Telefon gracza porównuje miejsce tylko z rankingiem, który gracze już widzieli (nie przy pierwszym pytaniu).
+		this.prevRanksShown = !!this.boardShown;
 		if (!this.startedAt) this.startedAt = Date.now();
 		// Slajd: bez odliczania i bez czasu – wisi, aż prowadzący przejdzie dalej.
 		if (this.question.type === 'slide') {
@@ -906,6 +909,11 @@ export class Game {
 			v.players = ranking.length;
 			const ahead = mine && mine.rank > 1 ? ranking[mine.rank - 2] : null;
 			v.behindBy = ahead ? ahead.score - p.score : 0;
+			if (this.state === 'leaderboard' && this.prevRanksShown && mine) {
+				// Tylko własne poprzednie miejsce (zmiana miejsca na telefonie); gracz spoza poprzedniego rankingu – nic.
+				const pr = this.prevRanks?.get(p.id);
+				if (pr) v.prevRank = pr.rank;
+			}
 			if (this.state === 'ended') {
 				// Telefon na koniec: pierwsza trójka + „Twoje okolice” (2 osoby nad i 2 pod graczem).
 				v.top = ranking.slice(0, 3).map((r) => this.publicRow(r, p));

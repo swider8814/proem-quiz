@@ -38,7 +38,7 @@
 		title: string; locale: string; theme: GameTheme; teamMode: boolean; playerLanguage?: boolean;
 		me: { id: string; nick: string; avatar?: number; score: number; streak: number };
 		now: number; question?: Q; deadline?: number | null; introEnds?: number | null; talkFrom?: number | null; answered?: boolean;
-		rank?: number | null; players?: number; behindBy?: number;
+		rank?: number | null; players?: number; behindBy?: number; prevRank?: number;
 		top?: Row[]; around?: Row[];
 		result?: { correct: boolean | null; points: number; bonus: number; missed?: boolean; poll?: boolean; voted?: boolean; value?: number };
 		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; unit?: string; unitPosition?: string; labels?: string[]; explanation?: string; explanationTranslation?: string | null };
@@ -682,6 +682,14 @@
 					{#if gs.rank}
 						{#if gs.state === 'ended' && gs.rank <= 3}<div class="medal-wrap" in:scale={{ start: 0.3, duration: 700, delay: 300, easing: backOut }}><Medal place={gs.rank} size="5rem" /></div>{/if}
 						<p class="place">{gs.rank}.</p><p>{L.place}{#if gs.players}{' · '}{L.inGame(gs.players)}{/if}</p>
+						<!-- Zmiana miejsca tylko na własnym telefonie: awans na zielono, spadek spokojnie (bez czerwieni i strzałki w dół). -->
+						{#if gs.state === 'leaderboard' && gs.prevRank != null && gs.prevRank !== gs.rank}
+							{#if gs.prevRank > gs.rank}
+								<p class="moved up"><Icon name="up" weight={3} />{L.movedUp(gs.prevRank - gs.rank)}</p>
+							{:else}
+								<p class="moved was">{L.wasPlace(gs.prevRank)}</p>
+							{/if}
+						{/if}
 					{/if}
 					<p class="g-chip">{pts(gs.me.score)} {L.points}</p>
 					{#if gs.state !== 'ended'}
@@ -830,6 +838,11 @@
 	.medal-wrap { display: flex; justify-content: center; }
 	.toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(92vw, 420px); background: #111; color: #fff; padding: 12px 16px; border-radius: 12px; font-weight: 700; text-align: center; z-index: 20; }
 	.place { font-size: 4rem; font-weight: 900; line-height: 1; }
+	/* Zmiana miejsca: jeden wiersz także na 320 px. Awans – zielony jak na ekranie prowadzącego, poprzednie miejsce – szary tekst. */
+	.msg .moved { align-self: center; display: inline-flex; align-items: center; gap: 0.35em; white-space: nowrap; font-size: 0.95rem; font-weight: 800; }
+	.msg .moved.up { color: #1f8f3a; background: #e6f7ea; border-radius: 999px; padding: 0.15em 0.7em; }
+	/* currentColor = kolor tekstu karty (w stylu kolorowym --text bywa biały, a karta jest jasna). */
+	.msg .moved.was { font-weight: 700; color: #5c5c66; color: color-mix(in srgb, currentColor 65%, transparent); }
 	/* Koniec gry: pierwsza trójka i okolice gracza, pełna lista na żądanie. */
 	.ranks { gap: 10px; }
 	.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
