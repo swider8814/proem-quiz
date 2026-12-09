@@ -155,6 +155,19 @@
 
 .g-muted { opacity: 0.8; font-weight: 600; }
 
+/* Przewijane listy w grze (#164): cienki pasek w kolorze tekstu zamiast systemowego paska ze strzałkami.
+   Suwak = połowa koloru tekstu (widoczny na jasnym i ciemnym tle, ale nie krzyczy na TV), tor przezroczysty,
+   zaokrąglenie jak --radius stylu. Firefox i nowy Chrome: scrollbar-*, Safari i starsze Chromium: ::-webkit-scrollbar. */
+.g-scroll {
+	--sb-thumb: color-mix(in srgb, currentColor 50%, transparent);
+	scrollbar-width: thin;
+	scrollbar-color: var(--sb-thumb) transparent;
+}
+.g-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.g-scroll::-webkit-scrollbar-track { background: transparent; }
+.g-scroll::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: var(--radius); }
+.g-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+
 @media (prefers-reduced-motion: reduce) {
 	.game * { animation: none !important; transition: none !important; }
 }

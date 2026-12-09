@@ -180,6 +180,7 @@ export const HELP: HelpSection[] = [
 			],
 			tips: [
 				'W jednej grze może być do 300 graczy.',
+				'Lista w poczekalni sama przewija się do tego, kto właśnie dołączył. Gdy przewiniesz ją w górę, np. żeby poprawić czyjąś nazwę, lista stoi w miejscu. Wróć na sam dół, a znów będzie pokazywać nowych.',
 				'Przy pytaniu audio słupki na ekranie ruszają się razem z muzyką: bas po lewej, wysokie tony po prawej. Jeśli przeglądarka na to nie pozwala (np. iPad przed pierwszym dotknięciem), piosenka gra normalnie, a słupki poruszają się równo, jak zwykła animacja.'
 			]
 		},
@@ -201,6 +202,7 @@ export const HELP: HelpSection[] = [
 			],
 			tips: [
 				'Up to 300 players can join one game.',
+				'The lobby list scrolls by itself to whoever has just joined. If you scroll it up, e.g. to fix someone’s name, it stays put. Scroll back to the very bottom and it follows new players again.',
 				'During an audio question the bars on screen move with the music: bass on the left, high notes on the right. If the browser does not allow it (e.g. an iPad before the first tap), the song plays normally and the bars move evenly, like a simple animation.'
 			]
 		},
@@ -222,6 +224,7 @@ export const HELP: HelpSection[] = [
 			],
 			tips: [
 				'В одній грі може бути до 300 гравців.',
+				'Список у лобі сам прокручується до того, хто щойно приєднався. Якщо ви прокрутите його вгору, напр. щоб виправити чиєсь ім’я, він залишиться на місці. Прокрутіть у самий низ – і він знову показуватиме нових гравців.',
 				'Під час аудіопитання стовпчики на екрані рухаються разом із музикою: баси ліворуч, високі тони праворуч. Якщо браузер цього не дозволяє (напр. iPad до першого дотику), пісня грає звичайно, а стовпчики рухаються рівномірно, як проста анімація.'
 			]
 		}
