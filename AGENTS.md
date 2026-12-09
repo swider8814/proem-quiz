@@ -27,6 +27,10 @@ Model zagrożeń: `docs/threat-model.md`.
 - Każda zmiana, którą widzi autor quizu, prowadzący albo gracz (nowa opcja, zmieniony przycisk, inne zachowanie),
   wymaga aktualizacji Pomocy w tym samym PR-ze: `src/lib/help/content.ts`, wersje **PL, EN i UK** (tyle samo kroków
   i wskazówek – pilnuje tego `tests/help.test.ts`). Nazwy przycisków i pól pisz dokładnie jak w panelu, pogrubione `**…**`.
+- Pomocy **nie** zmieniaj przy poprawkach czysto wizualnych, które nie zmieniają tego, co użytkownik ma wiedzieć albo zrobić:
+  wyrównanie, odstępy, kolory, pasek przewijania, wygląd po najechaniu lub dotknięciu, animacje, poprawki układu na telefonie.
+  Warunek: te same opcje, te same nazwy przycisków i pól, te same kroki. W opisie PR-a napisz wtedy jednym zdaniem,
+  dlaczego Pomoc zostaje bez zmian.
 - Polskie teksty widoczne dla ludzi (Pomoc, napisy w panelu i grze, komunikaty) pisz i sprawdzaj według skilla
   **Miodkuj**: `.claude/skills/miodkuj/SKILL.md`. Jeśli masz narzędzie Skill, użyj go; jeśli nie – przeczytaj
   `SKILL.md` oraz `references/plain-polish.md`, `references/polish-patterns.md` i `references/eval.md` i zastosuj je
@@ -57,3 +61,6 @@ Model zagrożeń: `docs/threat-model.md`.
 - Limity prób muszą być rezerwowane synchronicznie, przed operacjami asynchronicznymi.
 - Każda nowa luka powinna mieć test regresji w `tests/`.
 - Nie zgłaszaj stylu kodu, nazewnictwa ani braku funkcji opisanych jako przyszłe etapy w README.
+- Nie zgłaszaj braku aktualizacji Pomocy, jeśli zmiana jest czysto wizualna (patrz „Pomoc i polskie teksty”): nie dodaje
+  opcji, nie zmienia nazw przycisków ani pól, kroków ani działania. Brak Pomocy zgłaszaj tylko wtedy, gdy potrafisz wskazać
+  konkretne zdanie w Pomocy, które po zmianie jest nieprawdziwe, albo nową rzecz, której użytkownik bez Pomocy nie znajdzie.
