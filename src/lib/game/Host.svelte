@@ -341,6 +341,8 @@
 		if (!boardBefore) return rows;
 		return [...rows].sort((a, b) => (a.prevRank ?? 1e9) - (b.prevRank ?? 1e9) || a.rank - b.rank);
 	});
+	/** Kolumna awatara w tablicy: stała szerokość we wszystkich wierszach, jeśli ktokolwiek ma awatar. */
+	const anyAvatar = $derived(boardRows.some((r) => r.avatar != null));
 
 	// Muzyka w tle (tylko okno prowadzącego): poczekalnia oraz odliczanie i pytania bez własnego audio.
 	const music = new Music();
@@ -1007,15 +1009,15 @@
 				{/if}
 				{#if hs.state === 'leaderboard'}
 				<div class="board-row">
-					<ol class="rank" class:many={boardRows.length > 5}>
+					<ol class="rank lb" class:many={boardRows.length > 5} class:teams={boardRows.some((r) => r.members?.length)}>
 						{#each boardRows as r, i (r.id)}
 							{@const place = boardBefore ? (r.prevRank ?? null) : r.rank}
 							{@const up = !boardBefore && r.prevRank != null && r.prevRank > r.rank}
 							<li class="g-box" class:top={!boardBefore && r.rank <= 3} class:up animate:flip={{ duration: BOARD_MOVE }} in:fly|global={{ y: 40, delay: 100 + i * 90, duration: 400 }}>
-								{#if place != null && place <= 3 && !boardBefore}<Medal place={place} />{:else}<span class="pos">{place != null ? `${place}.` : '–'}</span>{/if}
-								{#if r.avatar != null}<Avatar id={r.avatar} size="1.6em" />{/if}
+								<span class="slot">{#if place != null && place <= 3 && !boardBefore}<Medal place={place} />{:else}<span class="pos">{place != null ? `${place}.` : '–'}</span>{/if}</span>
+								{#if anyAvatar}<span class="av">{#if r.avatar != null}<Avatar id={r.avatar} size="1.6em" />{/if}</span>{/if}
 								{@render teamName(r.nick, r.members)}
-								{#if up}<span class="moved" in:scale|global={{ duration: 300 }}>▲ {(r.prevRank ?? 0) - r.rank}</span>{/if}
+								{#if up}<span class="moved" in:scale|global={{ duration: 300 }}><Icon name="up" size="1em" weight={3} />{(r.prevRank ?? 0) - r.rank}</span>{/if}
 								<span class="sc">{#if boardBefore}{r.prevScore ?? 0}{:else}<CountUp from={r.prevScore ?? 0} to={r.score} />{/if}</span>
 							</li>
 						{/each}
@@ -1315,7 +1317,6 @@
 		.gs-switch { width: 28px; height: 28px; }
 		.gsettings select { min-height: 44px; }
 	}
-	.rank li.top { font-size: 1.3em; }
 	.board-row { display: flex; gap: 2.5vw; align-items: flex-start; justify-content: center; width: 100%; min-height: 0; }
 	.board-row .rank { flex: 0 1 auto; }
 	.rejoin { width: 15em; flex-shrink: 0; padding: 1em; display: flex; flex-direction: column; align-items: center; gap: 0.5em; text-align: center; font-size: 0.85em; }
@@ -1385,13 +1386,33 @@
 	.rank li > :first-child { flex: none; width: 2.6em; display: inline-flex; justify-content: center; }
 	.rank .pos { text-align: right; justify-content: flex-end; font-variant-numeric: tabular-nums; }
 	.rank .sc { font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
-	.moved { font-size: 0.75em; color: #1f8f3a; background: #e6f7ea; border-radius: 999px; padding: 0.1em 0.6em; white-space: nowrap; }
-	.rank li { transition: font-size 0.4s, box-shadow 0.4s; }
-	.rank li.up { box-shadow: 0 0 0 3px #3ccf65; }
+	.moved { display: inline-flex; align-items: center; gap: 0.2em; font-size: 0.75em; color: #1f8f3a; background: #e6f7ea; border-radius: 999px; padding: 0.1em 0.6em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+	/* Tablica między pytaniami (#171): jeden rozmiar czcionki wiersza, więc kolumny miejsca (medal / „10.”) i awatara
+	   oraz odstęp mają tę samą szerokość we wszystkich wierszach – nazwy zaczynają się w jednej linii. W miejscach 1–3
+	   większa jest tylko nazwa i punkty. */
+	.lb li { position: relative; }
+	.lb li > .slot { height: 1.6em; align-items: center; justify-content: flex-end; }
+	.lb .av { flex: none; width: 1.6em; height: 1.6em; display: inline-flex; align-items: center; justify-content: center; }
+	.lb .nm { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; }
+	.lb .nm-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	/* Ta sama wysokość wiersza z członkami drużyny i bez nich (miejsce na dwie linie). */
+	.lb.teams .nm { min-height: 2.3em; }
+	.lb .nm-main, .lb .sc { transition: font-size 0.4s; }
+	.lb li.top .nm-main, .lb li.top .sc { font-size: 1.08em; }
+	/* Awans: cienki zielony pasek przy lewej krawędzi, wewnątrz karty (nie zmienia jej rozmiaru ani cienia).
+	   Kolor zmieszany z kolorem tekstu karty – kontrast min. 3:1 z tłem karty. Bez zaokrąglenia przy --radius: 0. */
+	.lb li.up::before {
+		content: ''; position: absolute; left: 0.3em; top: 22%; bottom: 22%; width: 0.25em;
+		border-radius: min(var(--radius), 0.125em);
+		background: color-mix(in srgb, #2fb457 70%, currentColor);
+		transform-origin: center; animation: bar-in 0.3s cubic-bezier(0.215, 0.61, 0.355, 1) both;
+	}
+	@keyframes bar-in { from { transform: scaleY(0); opacity: 0; } }
+	@media (prefers-reduced-motion: reduce) { .lb li.up::before { animation: none; } }
 	/* Ranking między pytaniami: do 10 osób – niższe wiersze, żeby cała dziesiątka zmieściła się na ekranie. */
 	.rank.many { gap: 0.7vh; }
 	.rank.many li { font-size: 1em; padding: 0.35em 0.9em; }
-	.rank.many li.top { font-size: 1.12em; }
+	.lb.many li.top .nm-main, .lb.many li.top .sc { font-size: 1.12em; }
 	/* Podium: miejsca 4–10 w dwóch kolumnach (4–7 i 8–10) pod stopniami. */
 	.podium { flex: none; }
 	.rank.rest { flex: none; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; column-gap: 1.5vw; row-gap: 0.8vh; width: min(84vw, 1300px); }
