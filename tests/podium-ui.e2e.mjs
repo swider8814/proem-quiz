@@ -43,7 +43,8 @@ try {
 			const s = connect(srv.base + '/game', { transports: ['websocket'], forceNew: true, reconnection: false, extraHeaders: { 'x-forwarded-for': `10.${(ip >> 8) & 255}.${ip & 255}.9` } });
 			await new Promise((r) => s.on('connect', r));
 			await emit(s, 'check', { pin });
-			const res = await emit(s, 'join', { pin, random: true, deviceId: `podium-${N}-${i}`, avatar: i % 20 });
+			// Długie nicki ze spacją (Codex, #176): nie mogą nachodzić na punkty w miejscach 4–10.
+			const res = await emit(s, 'join', { pin, ...(i % 2 ? { nick: `Aleksandra Kowal ${i}` } : { random: true }), deviceId: `podium-${N}-${i}`, avatar: i % 20 });
 			if (res?.error) throw new Error(`join ${res.error}`);
 			bots.push(s);
 		}
@@ -74,7 +75,9 @@ try {
 				});
 				const medals = document.querySelectorAll('.podium .block .medal').length;
 				const textFits = [cell, document.querySelector('.board .summary:not(.gone)')].filter(Boolean).every((el) => el.scrollWidth <= el.clientWidth + 1);
+				const namesFit = [...document.querySelectorAll('.rank.rest li')].every((li) => { const n = li.querySelector('.nm')?.getBoundingClientRect(), sc = li.querySelector('.sc')?.getBoundingClientRect(); return !n || !sc || n.right <= sc.left + 1; });
 				return {
+					namesFit,
 					fits: (!list || p.bottom <= list.top + 1) && (!sum || !list || list.bottom <= sum.top + 1) && (!sum || p.bottom <= sum.top + 1) && Math.max(p.bottom, list?.bottom ?? 0, sum?.bottom ?? 0) <= b.bottom + 1,
 					rows: document.querySelectorAll('.rank.rest li:not(.sum-cell)').length,
 					cell: !!cell, bar: !!sum, blocks, medals, textFits
@@ -84,6 +87,7 @@ try {
 			ok(r.fits, `${tag} podium, lista i podsumowanie nie nachodzą na siebie i mieszczą się na ekranie`);
 			ok(r.rows === rest, `${tag} lista miejsc 4–${3 + rest} (${r.rows})`);
 			ok(!r.cell && r.bar, `${tag} podsumowanie jako pasek pod listą, bez kafelka w liście`);
+			ok(r.namesFit, `${tag} długie nicki nie nachodzą na punkty`);
 			ok(r.textFits, `${tag} tekst podsumowania się mieści`);
 			ok(r.medals === 3 && r.blocks.length === 3 && r.blocks.every(Boolean), `${tag} medale i punkty mieszczą się w stopniach podium`);
 		}

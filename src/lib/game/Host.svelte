@@ -1449,8 +1449,9 @@
 	.rank.rest li { font-size: 1em; padding: 0.35em 0.9em; }
 	/* Drużyny: każdy wiersz ma miejsce na dwie linie (nazwa + członkowie), także bez członków – obie kolumny trzymają
 	   jedną siatkę, a członkowie nie nachodzą na dolną krawędź karty. Za długa lista członków kończy się wielokropkiem. */
-	.rank.rest.teams .nm { display: flex; flex-direction: column; justify-content: center; min-height: 2.3em; line-height: 1.15; }
-	.rank.rest .nm-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.rank.rest .nm { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.15; }
+	.rank.rest.teams .nm { min-height: 2.3em; }
+	.rank.rest .nm-main { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.summary { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4em 0; width: max-content; max-width: min(84vw, 1300px, 100%); box-sizing: border-box; padding: 0.55em 1.2em; font-weight: 800; font-size: 0.95em; }
 	.summary span { white-space: nowrap; }
 	.summary.gone { display: none; }
