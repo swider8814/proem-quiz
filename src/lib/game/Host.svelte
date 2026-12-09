@@ -427,6 +427,51 @@
 		const still = hs.state !== 'ended' && ((hs.players ?? hs.standings ?? []) as { id: string }[]).some((x) => x.id === id);
 		if (!still) renaming = null;
 	});
+	// Poczekalnia (#164): lista graczy sama przewija się do ostatnio dołączonego – tylko przy nowym wpisie
+	// (nowe p.id) i tylko gdy lista stoi na dole (±40 px). Gdy prowadzący przewinie ją w górę, lista stoi,
+	// dopóki znów nie zjedzie na dół. Na wąskim ekranie lista się nie przewija (overflow: visible), więc
+	// scrollTo na liście nic nie robi i strona nie skacze.
+	const PLAYERS_NEAR_END = 40;
+	let playersEl: HTMLUListElement | undefined = $state();
+	let playersFollow = true;
+	let playersTop = 0;
+	let playersSeen: Set<string> | null = null;
+	let playersSeenEl: HTMLElement | undefined;
+	function onPlayersScroll() {
+		const el = playersEl;
+		if (!el) return;
+		const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight <= PLAYERS_NEAR_END;
+		// Płynne przewijanie w dół (nasze lub prowadzącego) nie wyłącza śledzenia – wyłącza je tylko ruch w górę.
+		if (atEnd) playersFollow = true;
+		else if (el.scrollTop < playersTop - 1) playersFollow = false;
+		playersTop = el.scrollTop;
+	}
+	$effect(() => {
+		const el = playersEl;
+		const ids = (hs?.state === 'lobby' ? (hs.players ?? []) : []).map((p) => p.id);
+		if (!el) {
+			playersSeen = null;
+			return;
+		}
+		// Pierwsze wypełnienie listy (nowa poczekalnia, odświeżone okno) to punkt wyjścia – bez przewijania.
+		if (!playersSeen || playersSeenEl !== el) {
+			playersSeen = new Set(ids);
+			playersSeenEl = el;
+			playersFollow = true;
+			playersTop = el.scrollTop;
+			return;
+		}
+		const seen = playersSeen;
+		const added = ids.some((id) => !seen.has(id));
+		playersSeen = new Set(ids);
+		if (!added || !playersFollow) return;
+		// Po wyrenderowaniu nowego elementu. Animacja wejścia (scale) to transform – nie zmienia wysokości
+		// listy, więc scrollHeight jest już ostateczny.
+		void tick().then(() => {
+			if (playersEl !== el || !playersFollow) return;
+			el.scrollTo({ top: el.scrollHeight, behavior: reduceMotion() ? 'auto' : 'smooth' });
+		});
+	});
 	const renameErr = (code?: string) => (code && L.err[code] && code !== 'default' ? L.err[code] : PH.renameFailed);
 
 	async function saveRename(e: Event) {
@@ -790,7 +835,7 @@
 					<span>{hs.settings.teamMode ? L.teams(hs.playerCount) : L.players(hs.playerCount)}</span>
 				</div>
 			</section>
-			<ul class="players">
+			<ul class="players g-scroll" bind:this={playersEl} onscroll={onPlayersScroll}>
 				{#each hs.players ?? [] as p (p.id)}
 					<li class="g-chip player" class:off={!p.connected} in:scale={{ start: 0.6, duration: 300, easing: backOut }}>
 						{#if p.avatar != null}<Avatar id={p.avatar} size="1.7em" animated />{/if}
@@ -1024,7 +1069,7 @@
 		{#if !isScreen && hs.state !== 'lobby' && hs.standings && (screenOn || showPlayers)}
 			<aside class="side g-box" aria-label={PH.liveRanking} transition:fly={{ x: 60, duration: 300 }}>
 				<h2>{PH.liveRanking}</h2>
-				<ol>
+				<ol class="g-scroll">
 					{#each hs.standings as r (r.id)}
 						<li class:off={!r.connected}>
 							<span class="pos">{r.rank}.</span>{#if r.avatar != null}<Avatar id={r.avatar} size="1.3em" />{/if}<span class="nm">{r.nick}</span><span class="sc">{r.score}</span>
