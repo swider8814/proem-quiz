@@ -119,7 +119,7 @@
 	/* Ikony szare, przy aktywnej pozycji w kolorze tekstu – nie konkurują z kolorowymi odpowiedziami. */
 	nav a :global(.icon) { color: #8a8fa3; }
 	nav a[aria-current='page'] :global(.icon) { color: var(--text); }
-	nav a:hover { background: var(--bg); }
+	@media (hover: hover) { nav a:hover { background: var(--bg); } }
 	nav a[aria-current='page'] { background: var(--soft); color: var(--text); font-weight: 600; }
 	.who { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.75rem; font-size: 0.9rem; }
 	/* Cel dotyku ≥ 44 px; hover tylko przy prawdziwym kursorze – na iOS nie „przykleja się” po dotknięciu. */

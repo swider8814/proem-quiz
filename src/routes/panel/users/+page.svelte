@@ -318,7 +318,7 @@
 	.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.chip { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.9rem; border-radius: 999px; background: #fff; color: var(--text); font-size: 0.93rem; font-weight: 500; border: 1px solid var(--line-strong); white-space: nowrap; }
 	.chip span { background: var(--soft); border-radius: 999px; padding: 0 0.45rem; font-size: 0.8rem; color: var(--text); font-variant-numeric: tabular-nums; }
-	.chip:hover { background: var(--soft); filter: none; }
+	@media (hover: hover) { .chip:hover { background: var(--soft); filter: none; } }
 	.chip.warn { border-color: #e7b84a; }
 	.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 	.count { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0.75rem 0 0; }
@@ -330,7 +330,7 @@
 	td.person { overflow-wrap: anywhere; }
 	td.person .muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.seen { display: block; margin: 0.1rem 0 0; padding: 0; min-height: 0; background: none; border: 0; box-shadow: none; color: var(--muted); font: inherit; font-size: 0.8rem; font-weight: 400; text-align: left; cursor: help; }
-	.seen:hover { background: none; filter: none; text-decoration: underline dotted; }
+	@media (hover: hover) { .seen:hover { background: none; filter: none; text-decoration: underline dotted; } }
 	.seen-detail { display: block; margin-top: 0.2rem; font-size: 0.8rem; color: var(--muted); white-space: pre-line; }
 	/* Dotyk: daty pokazuje dotknięcie (dymek title nie działa) – cel dotyku 44 px jak reszta panelu. */
 	@media (max-width: 720px), (pointer: coarse) {

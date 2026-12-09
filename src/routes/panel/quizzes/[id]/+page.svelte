@@ -1230,10 +1230,11 @@
 	.ed { min-height: 100vh; display: flex; flex-direction: column; }
 	.bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.6rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--line); }
 	.back { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding: 0 0.6rem; border-radius: var(--radius-s); color: #4b5064; font-weight: 600; text-decoration: none; }
-	.back:hover { background: var(--soft); }
+	@media (hover: hover) { .back:hover { background: var(--soft); } }
 	/* Nazwa quizu: wyraźnie edytowalna (ołówek), cała szerokość na telefonie. */
 	.title-wrap { flex: 1 1 14rem; min-width: 0; display: flex; align-items: center; gap: 0.4rem; margin: 0; padding: 0 0.6rem; border-radius: var(--radius-s); background: var(--bg); border: 1px solid transparent; }
-	.title-wrap:hover, .title-wrap:focus-within { border-color: var(--link); }
+	@media (hover: hover) { .title-wrap:hover { border-color: var(--link); } }
+	.title-wrap:focus-within { border-color: var(--link); }
 	.title { flex: 1; min-width: 0; width: 100%; min-height: 2.75rem; font-family: var(--display); font-size: 1.3rem; font-weight: 700; border: 0; border-radius: 0; background: transparent; padding: 0; box-shadow: none; outline: none; }
 	.title:focus { box-shadow: none; }
 	.pen { color: #767b8c; display: inline-flex; }
@@ -1298,7 +1299,7 @@
 	li.dragging { opacity: 0.4; }
 	li.drag-over { box-shadow: 0 -3px 0 var(--link); }
 	.item { width: 100%; min-height: 3.25rem; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem; background: #fff; color: var(--text); border: 1px solid var(--line); border-radius: 0.75rem; font-weight: 600; font-size: 0.93rem; text-align: left; min-width: 0; }
-	.item:hover:not(:disabled) { filter: none; background: var(--bg); }
+	@media (hover: hover) { .item:hover:not(:disabled) { filter: none; background: var(--bg); } }
 	.item.todo { border-color: var(--warn-line); background: var(--warn-bg); }
 	.item.active { border: 2px solid var(--accent); background: var(--soft); padding: calc(0.5rem - 1px) calc(0.6rem - 1px); }
 	/* Wiersz listy: pytanie + menu ⋯ (duplikuj, przesuń, usuń) – na telefonie lista to jedyne miejsce
@@ -1307,7 +1308,7 @@
 	.list li .item { flex: 1; }
 	.item-menu { flex: none; display: flex; }
 	.item-menu :global(.trigger:not(.on)) { background: transparent; border-color: transparent; color: var(--muted); }
-	.item-menu :global(.trigger:not(.on):hover:not(:disabled)) { background: var(--bg); color: var(--text); }
+	@media (hover: hover) { .item-menu :global(.trigger:not(.on):hover:not(:disabled)) { background: var(--bg); color: var(--text); } }
 	.n { width: 1.4rem; flex: none; font-weight: 700; }
 	.t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 	.type { flex: none; font-size: 0.68rem; font-weight: 700; color: #4b5064; background: #fff; border: 1px solid var(--line-strong); padding: 0.1rem 0.35rem; border-radius: 0.3rem; }
@@ -1349,7 +1350,7 @@
 	.img-alt-hint { flex-basis: 100%; font-size: 0.78rem; font-weight: 600; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
 	.ans-img img { height: 64px; max-width: 120px; object-fit: contain; border-radius: 0.4rem; background: #fff; border: 2px solid var(--accent); }
 	.ans-img :global(button.link), .file-link { position: relative; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2rem; padding: 0 0.65rem; border-radius: 0.5rem; background: #fff; color: var(--text); text-decoration: none; font-size: 0.85rem; font-weight: 600; margin: 0; }
-	.ans-img :global(button.link:hover:not(:disabled)), .file-link:hover { background: var(--soft); }
+	@media (hover: hover) { .ans-img :global(button.link:hover:not(:disabled)), .file-link:hover { background: var(--soft); } }
 	.file-link:focus-within { box-shadow: 0 0 0 2px #0b0d1a; }
 	.file-link input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 	/* Prawda/Fałsz: dwa kafelki jak w grze. Ciemny tekst (biały na różowym ma za mały kontrast). */
