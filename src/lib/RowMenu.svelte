@@ -133,9 +133,9 @@
 	.pop :global(form) { display: block; margin: 0; }
 	/* box-sizing: link (<a>) ma domyślnie content-box i z paddingiem był wyższy od przycisków. */
 	.pop :global(a), .pop :global(button) { box-sizing: border-box; display: flex; width: 100%; align-items: center; justify-content: flex-start; gap: 0.65rem; line-height: 1.25; min-height: 2.5rem; padding: 0.4rem 0.7rem; border: 0; border-radius: 0.5rem; background: none; color: var(--text); font-size: 0.95rem; font-weight: 500; text-align: left; text-decoration: none; white-space: nowrap; }
-	.pop :global(a:hover), .pop :global(button:hover:not(:disabled)) { background: var(--soft); filter: none; }
+	@media (hover: hover) { .pop :global(a:hover), .pop :global(button:hover:not(:disabled)) { background: var(--soft); filter: none; } }
 	.pop :global(button.danger) { color: var(--danger); }
-	.pop :global(button.danger:hover:not(:disabled)) { background: #fdf1f3; }
+	@media (hover: hover) { .pop :global(button.danger:hover:not(:disabled)) { background: #fdf1f3; } }
 	.pop :global(hr) { width: 100%; margin: 0.3rem 0; border: 0; border-top: 1px solid var(--line); }
 	.pop :global(label) { margin: 0.2rem 0.7rem 0.4rem; font-size: 0.85rem; }
 	.pop :global(select) { margin-top: 0.3rem; }

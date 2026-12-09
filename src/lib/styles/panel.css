@@ -100,14 +100,16 @@ button, .btn {
 	text-decoration: none;
 	transition: filter 0.15s, transform 0.05s, background-color 0.15s, border-color 0.15s;
 }
-button:hover:not(:disabled), .btn:hover { filter: brightness(1.25); }
+/* Wygląd „po najechaniu” tylko przy prawdziwym kursorze: iOS po dotknięciu zostawia :hover, aż dotknie się
+   czegoś innego, i przycisk wyglądał na wciśnięty. Ta sama zasada w komponentach panelu: @media (hover: hover). */
+@media (hover: hover) { button:hover:not(:disabled), .btn:hover { filter: brightness(1.25); } }
 button:active:not(:disabled), .btn:active { transform: translateY(1px); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.block { width: 100%; margin-top: 1.2rem; }
 button.secondary, .btn.secondary { background: #fff; color: var(--text); border-color: var(--line-strong); }
-button.secondary:hover:not(:disabled), .btn.secondary:hover { filter: none; background: var(--soft); }
+@media (hover: hover) { button.secondary:hover:not(:disabled), .btn.secondary:hover { filter: none; background: var(--soft); } }
 button.danger { background: #fff; color: var(--danger); border-color: #e7b3bd; }
-button.danger:hover:not(:disabled) { filter: none; background: #fdf1f3; }
+@media (hover: hover) { button.danger:hover:not(:disabled) { filter: none; background: #fdf1f3; } }
 /* Akcja tekstowa („+ dodaj wariant”, „Usuń obrazek”, „Wyczyść filtry”): przycisk bez ramki w kolorze linku,
    z tłem przy najechaniu – nie wygląda jak surowy link przeglądarki. */
 button.link {
@@ -115,9 +117,9 @@ button.link {
 	background: none; color: var(--link); border: 0; border-radius: var(--radius-s);
 	font-size: 0.93rem; font-weight: 600; text-decoration: none;
 }
-button.link:hover:not(:disabled) { filter: none; background: #e8effc; }
+@media (hover: hover) { button.link:hover:not(:disabled) { filter: none; background: #e8effc; } }
 button.link.danger-link { color: var(--danger); }
-button.link.danger-link:hover:not(:disabled) { background: #fdf1f3; }
+@media (hover: hover) { button.link.danger-link:hover:not(:disabled) { background: #fdf1f3; } }
 
 /* Pola wyboru i opcje w stylu panelu zamiast natywnych (przełączniki .switch mają własny wygląd). */
 input[type='checkbox']:not(.switch), input[type='radio'] {
@@ -127,7 +129,7 @@ input[type='checkbox']:not(.switch), input[type='radio'] {
 	transition: background-color var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
 }
 input[type='radio'] { border-radius: 50%; }
-input[type='checkbox']:not(.switch):hover:not(:disabled), input[type='radio']:hover:not(:disabled) { border-color: var(--accent); }
+@media (hover: hover) { input[type='checkbox']:not(.switch):hover:not(:disabled), input[type='radio']:hover:not(:disabled) { border-color: var(--accent); } }
 input[type='checkbox']:not(.switch):checked { background: var(--accent); border-color: var(--accent); }
 /* Ptaszek z obramowania (bez ikony): krótsze ramię + dłuższe, obrócone. */
 input[type='checkbox']:not(.switch):checked::after {

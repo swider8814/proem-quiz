@@ -92,14 +92,14 @@
 		padding: 0.55rem 1rem; border: 1px solid transparent; border-radius: 0.625rem; font: inherit; font-weight: 600; cursor: pointer;
 		transition: background-color 140ms, border-color 140ms;
 	}
-	.pq-dialog button:hover:not(:disabled) { filter: none; }
+	@media (hover: hover) { .pq-dialog button:hover:not(:disabled) { filter: none; } }
 	.pq-dialog button:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(27, 79, 184, 0.35); }
 	.pq-dialog .primary { background: #1b1f3b; border-color: #1b1f3b; color: #fff; }
-	.pq-dialog .primary:hover:not(:disabled) { background: #2b3160; }
+	@media (hover: hover) { .pq-dialog .primary:hover:not(:disabled) { background: #2b3160; } }
 	.pq-dialog .danger { background: #a3102a; border-color: #a3102a; color: #fff; }
-	.pq-dialog .danger:hover:not(:disabled) { background: #8a0d23; border-color: #8a0d23; }
+	@media (hover: hover) { .pq-dialog .danger:hover:not(:disabled) { background: #8a0d23; border-color: #8a0d23; } }
 	.pq-dialog .secondary { background: #fff; color: #1b1f3b; border-color: #d5d8e2; }
-	.pq-dialog .secondary:hover:not(:disabled) { background: #f4f5f8; }
+	@media (hover: hover) { .pq-dialog .secondary:hover:not(:disabled) { background: #f4f5f8; } }
 	/* Szerszy ekran i dwa przyciski: obok siebie, potwierdzenie po prawej (jak w systemowych oknach). */
 	@media (min-width: 560px) {
 		.actions:has(> :nth-child(2):last-child) { flex-direction: row-reverse; }

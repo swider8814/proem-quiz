@@ -206,7 +206,7 @@
 	.folders { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; flex: 1 1 20rem; min-width: 0; }
 	.chip { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.9rem; border-radius: 999px; background: #fff; color: var(--text); text-decoration: none; font-size: 0.93rem; font-weight: 500; border: 1px solid var(--line-strong); }
 	.chip span { background: var(--soft); border-radius: 999px; padding: 0 0.45rem; font-size: 0.8rem; color: var(--text); }
-	.chip:hover { background: var(--soft); filter: none; }
+	@media (hover: hover) { .chip:hover { background: var(--soft); filter: none; } }
 	.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 	.chip.add { background: none; border: 1px dashed #9ea3b5; }
 	.chip.folder { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -220,7 +220,7 @@
 	.count { margin: 0 0 0.5rem; }
 	.list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18.5rem, 100%), 1fr)); gap: 1.25rem; }
 	.list li { display: flex; flex-direction: column; padding: 0; min-width: 0; transition: box-shadow 0.15s, transform 0.15s; }
-	.list li:hover { box-shadow: 0 2px 4px rgba(27, 31, 59, 0.06), 0 10px 24px rgba(27, 31, 59, 0.08); transform: translateY(-1px); }
+	@media (hover: hover) { .list li:hover { box-shadow: 0 2px 4px rgba(27, 31, 59, 0.06), 0 10px 24px rgba(27, 31, 59, 0.08); transform: translateY(-1px); } }
 	.list li.draft { border-style: dashed; border-color: #b9bdcb; }
 	.cover { display: flex; flex-direction: column; justify-content: space-between; gap: 0.6rem; height: 6rem; box-sizing: border-box; padding: 0.75rem; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; text-decoration: none; }
 	.pills { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; min-width: 0; }
@@ -230,7 +230,7 @@
 	.tiles span { height: 0.9rem; border-radius: 0.25rem; border: 2px solid rgba(17, 17, 17, 0.85); }
 	.info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.35rem; padding: 1rem 1rem 0.75rem; }
 	.title { font-weight: 700; font-size: 1.1rem; line-height: 1.3; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
-	.title:hover { text-decoration: underline; }
+	@media (hover: hover) { .title:hover { text-decoration: underline; } }
 	.actions { display: flex; gap: 0.5rem; align-items: stretch; padding: 0 1rem 1rem; }
 	.actions > .btn, .actions > button.run { flex: 1; padding-inline: 0.5rem; }
 	.run-hint { margin: 0; padding: 0 1rem 0.5rem; font-size: 0.88rem; }

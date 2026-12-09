@@ -116,7 +116,7 @@
 	.prompts { grid-column: 1; margin: 0; color: #5b6072; font-size: 0.87rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.ttl { color: #1b1f3b; font-weight: 600; }
 	.restore { grid-column: 2; grid-row: 1 / span 2; background: #fff; color: #1b1f3b; border: 1px solid #d5d8e2; }
-	.restore:hover:not(:disabled) { background: #f4f5f8; filter: none; }
+	@media (hover: hover) { .restore:hover:not(:disabled) { background: #f4f5f8; filter: none; } }
 	.err { color: #a3102a; }
 	@media (max-width: 560px) {
 		li { grid-template-columns: minmax(0, 1fr); }

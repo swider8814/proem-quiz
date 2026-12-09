@@ -25,7 +25,7 @@
 		text-decoration: none;
 	}
 	.back-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.back-link:hover,
+	@media (hover: hover) { .back-link:hover { background: var(--soft); color: var(--text); } }
 	.back-link:active { background: var(--soft); color: var(--text); }
 	.back-link:focus-visible { outline: none; box-shadow: var(--focus); }
 </style>
