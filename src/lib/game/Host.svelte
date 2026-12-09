@@ -306,27 +306,58 @@
 	let boardEl: HTMLElement | undefined = $state();
 	let podiumEl: HTMLElement | undefined = $state();
 	let pk = $state(1);
+	// Za mało miejsca (niski ekran, pasek przycisków prowadzącego): podium maleje do PK_MIN, a jeśli i to nie wystarczy,
+	// podsumowanie gry znika – lista miejsc 4–10 nigdy nie jest ucinana ani ściskana.
+	const PK_MIN = 0.7;
+	let sumHidden = $state(false);
 	async function fitPodium() {
 		if (!boardEl || !podiumEl) return;
 		pk = 1;
+		sumHidden = false;
 		await tick();
 		if (!boardEl || !podiumEl) return;
 		// Wolne miejsce = wysokość sekcji − (wysokości elementów + odstępy); marginesy auto pomijamy.
-		const kids = [...boardEl.children].filter((el) => getComputedStyle(el).position !== 'fixed');
-		const gap = parseFloat(getComputedStyle(boardEl).rowGap) || 0;
-		const content = kids.reduce((sum, el) => sum + el.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1);
-		const free = boardEl.clientHeight - content - 12;
-		const ph = podiumEl.getBoundingClientRect().height;
-		pk = Math.max(1, Math.min(1.45, 1 + free / Math.max(ph, 1)));
+		const measure = () => {
+			const kids = [...boardEl!.children].filter((el) => getComputedStyle(el).position !== 'fixed');
+			const gap = parseFloat(getComputedStyle(boardEl!).rowGap) || 0;
+			const content = kids.reduce((sum, el) => sum + (el as HTMLElement).offsetHeight, 0) + gap * Math.max(0, kids.length - 1);
+			// offsetHeight, a nie getBoundingClientRect: animacje wejścia (transform) nie mogą fałszować pomiaru.
+			return { free: boardEl!.clientHeight - content - 12, ph: podiumEl!.offsetHeight };
+		};
+		// Stopnie i medale są w vh × pk, tekst w em × pk – wysokość podium zmienia się mniej więcej proporcjonalnie do pk,
+		// więc po zmianie mierzymy jeszcze raz. Jeśli przy PK_MIN nadal brakuje miejsca, chowamy podsumowanie.
+		const clampPk = (v: number) => Math.max(PK_MIN, Math.min(1.45, v));
+		for (let round = 0; round < 6; round++) {
+			const { free, ph } = measure();
+			if (free >= 0 && free < 8) break;
+			if (free < 0 && pk <= PK_MIN + 0.001) {
+				if (sumHidden || !hs?.summary) break;
+				sumHidden = true;
+			} else {
+				const next = clampPk(pk + free / Math.max(ph / pk, 1));
+				if (Math.abs(next - pk) < 0.005) break;
+				pk = next;
+			}
+			await tick();
+			if (!boardEl || !podiumEl) return;
+		}
+		// Na koniec nigdy nie zostawiamy przepełnienia (pomiar po zaokrągleniach bywa o kilka pikseli inny).
+		const last = measure();
+		if (last.free < 0 && pk > PK_MIN) pk = clampPk(pk + last.free / Math.max(last.ph / pk, 1) - 0.01);
 	}
 	$effect(() => {
 		if (hs?.state !== 'ended') return;
 		void hs.ranking?.length;
 		void hs.summary;
 		void fitPodium();
+		// Drugi pomiar po animacjach wejścia stopni, listy i podsumowania.
+		const settle = setTimeout(() => void fitPodium(), PODIUM_REST + 10 * 110 + 1200);
 		const onResize = () => void fitPodium();
 		window.addEventListener('resize', onResize);
-		return () => window.removeEventListener('resize', onResize);
+		return () => {
+			clearTimeout(settle);
+			window.removeEventListener('resize', onResize);
+		};
 	});
 	let boardTimer: ReturnType<typeof setTimeout> | undefined;
 	function animateBoard(s: HS) {
@@ -1033,10 +1064,9 @@
 				{:else}
 					{@const rest = hs.ranking?.slice(3) ?? []}
 					{@const sm = hs.summary}
-					<!-- Przy nieparzystej liczbie miejsc 4–10 w dwóch kolumnach zostaje pusta komórka – wtedy podsumowanie trafia w nią. -->
-					{@const inCell = !!sm && rest.length > 3 && rest.length % 2 === 1}
 					{@const sumDelay = PODIUM_REST + rest.length * 110 + 300}
-					<ol class="rank rest" class:fill-end={!sm || inCell} class:single={rest.length <= 3} style:grid-template-rows={`repeat(${rest.length <= 3 ? rest.length : Math.ceil(rest.length / 2)}, auto)`}>
+					<!-- Przy nieparzystej liczbie miejsc 4–10 ostatnia komórka drugiej kolumny zostaje pusta (bez karty). -->
+					<ol class="rank rest" class:teams={rest.some((r) => r.members?.length)} class:fill-end={!sm || sumHidden} class:single={rest.length <= 3} style:grid-template-rows={`repeat(${rest.length <= 3 ? rest.length : Math.ceil(rest.length / 2)}, auto)`}>
 						{#each rest as r, i (r.id)}
 							<li class="g-box" in:fly|global={{ x: -50, delay: PODIUM_REST + i * 110, duration: 400 }}>
 								<span class="pos">{r.rank}.</span>
@@ -1044,17 +1074,10 @@
 								{@render teamName(r.nick, r.members)}<span class="sc">{r.score}</span>
 							</li>
 						{/each}
-						{#if inCell && sm}
-							<li class="g-box sum-cell" in:fly|global={{ y: 20, delay: sumDelay, duration: 500 }}>
-								<span>{L.sumPlayers(sm.players)}</span>
-								{#if sm.correctPct != null}<span>{L.sumCorrectShort(sm.correctPct)}</span>{/if}
-								{#if sm.hardest}<span>{L.sumHardestShort(sm.hardest.n)}</span>{/if}
-							</li>
-						{/if}
 					</ol>
-					{#if sm && !inCell}
+					{#if sm}
 						<!-- Podsumowanie gry pod listą – wypełnia dół ekranu czymś ciekawym dla sali. -->
-						<div class="summary g-box fill-end" in:fly|global={{ y: 30, delay: sumDelay, duration: 500 }}>
+						<div class="summary g-box fill-end" class:gone={sumHidden} in:fly|global={{ y: 30, delay: sumDelay, duration: 500 }}>
 							<span>{L.sumPlayers(sm.players)}</span>
 							<span>{L.sumQuestions(sm.questions)}</span>
 							{#if sm.correctPct != null}<span>{L.sumCorrect(sm.correctPct)}</span>{/if}
@@ -1301,7 +1324,7 @@
 		.controls .g-btn.tool.lock .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	}
 	.side .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2vh; }
+	.stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 2vh; }
 	.intro { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; }
 	.intro .promptbox { max-width: 90%; }
 	.cd-wrap { height: 9em; display: grid; place-items: center; }
@@ -1366,7 +1389,9 @@
 	.board.ended > h1 { position: relative; z-index: 6; }
 	.podium { display: flex; align-items: flex-end; gap: 2vw; }
 	.step { display: flex; flex-direction: column; align-items: center; gap: 0.5em; }
-	.who { font-weight: 900; font-size: 1.3em; text-align: center; word-break: break-word; }
+	/* Nick na podium nie łamie się w środku słowa na wąskim ekranie (iPad pionowo): czcionka nie większa niż szerokość
+	   stopnia (14vw × pk) pozwala na ok. 10 liter; dłuższe słowo dopiero wtedy się zawija. */
+	.who { font-weight: 900; font-size: min(1.3em, calc(2.1vw * var(--pk, 1))); text-align: center; overflow-wrap: anywhere; }
 	.block { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; }
 	.s1 .block { height: calc(21vh * var(--pk, 1)); background: var(--accent); } .s2 .block { height: calc(15.5vh * var(--pk, 1)); } .s3 .block { height: calc(11.5vh * var(--pk, 1)); }
 	/* Delikatne kolory stopni: srebrny i brązowy (złoty = kolor akcentu motywu). */
@@ -1419,21 +1444,25 @@
 	.lb.many.teams li { font-size: min(1em, 2.2vh); padding: 0.2em 0.9em; }
 	/* Podium: miejsca 4–10 w dwóch kolumnach (4–7 i 8–10) pod stopniami. */
 	.podium { flex: none; }
-	.rank.rest { flex: none; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; column-gap: 1.5vw; row-gap: 0.8vh; width: min(84vw, 1300px); }
+	.rank.rest { flex: none; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; column-gap: 1.5vw; row-gap: 0.8vh; width: min(84vw, 1300px); max-width: 100%; }
 	.rank.rest.single { grid-template-columns: 1fr; width: min(42vw, 640px); }
 	.rank.rest li { font-size: 1em; padding: 0.35em 0.9em; }
-	.summary { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4em 0; width: max-content; max-width: min(84vw, 1300px); box-sizing: border-box; padding: 0.55em 1.2em; font-weight: 800; font-size: 0.95em; }
+	/* Drużyny: każdy wiersz ma miejsce na dwie linie (nazwa + członkowie), także bez członków – obie kolumny trzymają
+	   jedną siatkę, a członkowie nie nachodzą na dolną krawędź karty. Za długa lista członków kończy się wielokropkiem. */
+	.rank.rest.teams .nm { display: flex; flex-direction: column; justify-content: center; min-height: 2.3em; line-height: 1.15; }
+	.rank.rest .nm-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.summary { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4em 0; width: max-content; max-width: min(84vw, 1300px, 100%); box-sizing: border-box; padding: 0.55em 1.2em; font-weight: 800; font-size: 0.95em; }
 	.summary span { white-space: nowrap; }
+	.summary.gone { display: none; }
 	/* Niski ekran (np. projektor 1366×768): ciaśniej, żeby podium, dziesiątka i podsumowanie się zmieściły. */
 	@media (max-height: 820px) {
 		.rank.rest { row-gap: 0.5vh; }
 		.rank.rest li { padding: 0.22em 0.9em; }
+		/* Na niskim ekranie mniejsza czcionka listy zamiast ściskania wnętrza karty. */
+		.rank.rest.teams li { font-size: clamp(0.8em, 2.3vh, 1em); }
 		.summary { padding: 0.35em 1em; }
 		.board { gap: 1.6vh; }
 	}
-	.rank.rest li.sum-cell { justify-content: center; gap: 0; font-weight: 800; font-size: 0.9em; white-space: nowrap; overflow: hidden; color: color-mix(in srgb, currentColor 78%, transparent); }
-	.rank.rest li.sum-cell span { flex: none; width: auto; text-align: center; }
-	.rank.rest li.sum-cell span + span::before { content: '·'; margin: 0 0.6em; opacity: 0.5; }
 	.summary span + span::before { content: '·'; margin: 0 0.7em; opacity: 0.5; }
 	.controls { display: flex; align-items: center; gap: 0.8em; }
 	.controls .g-btn { font-size: 0.85em; white-space: nowrap; }
