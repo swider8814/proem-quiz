@@ -182,7 +182,8 @@ export const HELP: HelpSection[] = [
 				'W jednej grze może być do 300 graczy.',
 				'Między pytaniami gracz widzi na telefonie swoje miejsce i to, jak się zmieniło: awans na zielono („W górę o 2 miejsca”), a po spadku zwykły szary tekst („Wcześniej 5. miejsce”). Na wspólnym ekranie widać tylko awanse.',
 				'Lista w poczekalni sama przewija się do tego, kto właśnie dołączył. Gdy przewiniesz ją w górę, np. żeby poprawić czyjąś nazwę, lista stoi w miejscu. Wróć na sam dół, a znów będzie pokazywać nowych.',
-				'Przy pytaniu audio słupki na ekranie ruszają się razem z muzyką: bas po lewej, wysokie tony po prawej. Jeśli przeglądarka na to nie pozwala (np. iPad przed pierwszym dotknięciem), piosenka gra normalnie, a słupki poruszają się równo, jak zwykła animacja.'
+				'Przy pytaniu audio słupki na ekranie ruszają się razem z muzyką: bas po lewej, wysokie tony po prawej. Jeśli przeglądarka na to nie pozwala (np. iPad przed pierwszym dotknięciem), piosenka gra normalnie, a słupki poruszają się równo, jak zwykła animacja.',
+				'Napis „Okno prowadzącego nie odpowiada” w rogu ekranu widzów znaczy, że karta prowadzącego jest w tle albo przeglądarka ją uśpiła. Obraz gry zostaje, a gdy wrócisz do karty prowadzącego, ekran od razu się odświeży. W czasie gry nie zostawiaj tej karty długo w tle.'
 			]
 		},
 		en: {
@@ -205,7 +206,8 @@ export const HELP: HelpSection[] = [
 				'Up to 300 players can join one game.',
 				'Between questions each player sees their place on the phone and how it changed since the last leaderboard: moving up in green (“Up 2 places”), and after dropping a calm grey line (“Previously 5th place”). The shared screen shows only players moving up.',
 				'The lobby list scrolls by itself to whoever has just joined. If you scroll it up, e.g. to fix someone’s name, it stays put. Scroll back to the very bottom and it follows new players again.',
-				'During an audio question the bars on screen move with the music: bass on the left, high notes on the right. If the browser does not allow it (e.g. an iPad before the first tap), the song plays normally and the bars move evenly, like a simple animation.'
+				'During an audio question the bars on screen move with the music: bass on the left, high notes on the right. If the browser does not allow it (e.g. an iPad before the first tap), the song plays normally and the bars move evenly, like a simple animation.',
+				'“The host window is not responding” in the corner of the audience screen means the host tab is in the background or the browser has put it to sleep. The game picture stays, and as soon as you go back to the host tab the screen updates. During a game, do not leave that tab in the background for long.'
 			]
 		},
 		uk: {
@@ -228,7 +230,8 @@ export const HELP: HelpSection[] = [
 				'В одній грі може бути до 300 гравців.',
 				'Між питаннями гравець бачить на телефоні своє місце і зміну від попереднього рейтингу: підйом – зеленим («Вище на 2 місця»), а після падіння – спокійно, сірим текстом («Раніше на 5-му місці»). На спільному екрані видно лише підйоми.',
 				'Список у лобі сам прокручується до того, хто щойно приєднався. Якщо ви прокрутите його вгору, напр. щоб виправити чиєсь ім’я, він залишиться на місці. Прокрутіть у самий низ – і він знову показуватиме нових гравців.',
-				'Під час аудіопитання стовпчики на екрані рухаються разом із музикою: баси ліворуч, високі тони праворуч. Якщо браузер цього не дозволяє (напр. iPad до першого дотику), пісня грає звичайно, а стовпчики рухаються рівномірно, як проста анімація.'
+				'Під час аудіопитання стовпчики на екрані рухаються разом із музикою: баси ліворуч, високі тони праворуч. Якщо браузер цього не дозволяє (напр. iPad до першого дотику), пісня грає звичайно, а стовпчики рухаються рівномірно, як проста анімація.',
+				'Напис «Вікно ведучого не відповідає» в кутку екрана для глядачів означає, що вкладка ведучого у фоні або браузер її приспав. Зображення гри залишається, а щойно ви повернетеся до вкладки ведучого, екран одразу оновиться. Під час гри не залишайте цю вкладку надовго у фоні.'
 			]
 		}
 	},
