@@ -1435,6 +1435,12 @@
 	/* Nick na podium nie łamie się w środku słowa na wąskim ekranie (iPad pionowo): czcionka nie większa niż szerokość
 	   stopnia (14vw × pk) pozwala na ok. 10 liter; dłuższe słowo dopiero wtedy się zawija. */
 	.who { font-weight: 900; font-size: min(1.3em, calc(2.1vw * var(--pk, 1))); text-align: center; overflow-wrap: anywhere; }
+	/* Członkowie drużyny na podium (#190): maks. 2 linie z wielokropkiem, wyrównane długością. Długa lista nie podnosi
+	   kolumny, więc fitPodium() nie zmniejsza przez nią podium i nie chowa podsumowania. */
+	.step > .members {
+		max-width: 100%; text-align: center; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere;
+		display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+	}
 	.block { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; }
 	.s1 .block { height: calc(21vh * var(--pk, 1)); background: var(--accent); } .s2 .block { height: calc(15.5vh * var(--pk, 1)); } .s3 .block { height: calc(11.5vh * var(--pk, 1)); }
 	/* Delikatne kolory stopni: srebrny i brązowy (złoty = kolor akcentu motywu). */
