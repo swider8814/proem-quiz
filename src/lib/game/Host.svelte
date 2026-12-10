@@ -863,7 +863,7 @@
 		<header class="bar">
 			<span class="brand">{#if logoFor(theme)}<img src={logoFor(theme)} alt="" />{/if}</span>
 			{#if q && hs.state !== 'lobby' && q.type !== 'slide'}<span class="g-chip">{L.question} {q.index + 1} {L.of} {q.total}</span>{/if}
-			<span class="g-chip pinchip">PIN {pinFmt(hs.pin)}</span>
+			<span class="g-chip pinchip" class:dim={hs.state === 'lobby' && hs.joinOpen === false}>PIN {pinFmt(hs.pin)}</span>
 		</header>
 
 		<div class="main">
@@ -873,13 +873,13 @@
 
 		{#if hs.state === 'lobby'}
 			<section class="lobby">
-				<div class="g-box join">
+				<div class="g-box join" class:closed={hs.joinOpen === false}>
 					<div>
-						<p class="lead">{L.joinAt} <strong>{joinHost}</strong> {L.andEnterPin}:</p>
+						{#if hs.joinOpen === false}<p class="g-chip closed-badge" role="status"><Icon name="lock" /> {L.joinClosed}</p>
+						{:else}<p class="lead">{L.joinAt} <strong>{joinHost}</strong> {L.andEnterPin}:</p>{/if}
 						<p class="pin">{pinFmt(hs.pin)}</p>
 					</div>
 					<img class="qr" src={qr} alt={PH.qrAlt} />
-					{#if hs.joinOpen === false}<p class="g-chip closed-badge" role="status"><Icon name="lock" /> {L.joinClosed}</p>{/if}
 				</div>
 				<div class="count g-box">
 					<span class="n">{hs.playerCount}</span>
@@ -1347,8 +1347,15 @@
 	.rn-field legend { padding: 0; margin-bottom: 0.35em; }
 	.rn-field input { font: inherit; padding: 0.45em 0.6em; border-radius: 8px; border: 1px solid rgba(29, 18, 54, 0.3); background: #fff; color: inherit; min-height: 44px; box-sizing: border-box; width: 100%; }
 	.rn-err { margin: 0.3em 0 0; color: #b3261e; font-weight: 700; }
-	.join { position: relative; }
-	.closed-badge { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); margin: 0; display: inline-flex; align-items: center; gap: 0.4em; background: #b3261e; color: #fff; font-weight: 800; white-space: nowrap; }
+	/* Dołączanie zamknięte (#187): plakietka zamiast zdania „Wejdź na … i wpisz PIN”, nad cyframi PIN-u. „.game .g-chip”
+	   ma wyższą specyficzność niż reguły motywów z game.css (.game[data-style='vivid'] .g-chip itd.) – żaden styl
+	   nie nadpisze czerwonego tła ani białego tekstu (kontrast ok. 6,5:1). PIN, QR i chip „PIN” w nagłówku przygaszone. */
+	.game .g-chip.closed-badge { margin: 0 0 0.3em; max-width: 100%; box-sizing: border-box; background: #b3261e; color: #fff; border-color: #b3261e; font-size: 1.6em; font-weight: 800; line-height: 1.15; }
+	.closed-badge :global(.icon) { flex: none; }
+	.pin, .qr, .pinchip { transition: opacity 0.3s ease-out, filter 0.3s ease-out; }
+	.join.closed .pin, .pinchip.dim { opacity: 0.35; }
+	.join.closed .qr { opacity: 0.35; filter: blur(3px); }
+	@media (prefers-reduced-motion: reduce) { .pin, .qr, .pinchip { transition: none; } }
 	.g-btn.tool.join-closed { background: #b3261e; color: #fff; }
 	/* Pasek prowadzącego jest pełny – kłódka jako sama ikona (czerwona, gdy zamknięte); opis w title i dla czytnika
 	   ekranu, a w poczekalni napis „Dołączanie zamknięte” przy PIN-ie. Na telefonie (pasek się zawija) – z napisem. */
@@ -1548,6 +1555,7 @@
 		.join > div { flex: 1 1 10em; min-width: 0; }
 		.pin { font-size: clamp(2.6em, 15vw, 4em); letter-spacing: 0.04em; }
 		.qr { width: 8em; height: 8em; }
+		.game .g-chip.closed-badge { display: flex; width: 100%; font-size: 1.4em; }
 		.count { width: auto; flex-direction: row; gap: 0.5em; padding: 0.6em 1em; }
 		.count .n { font-size: 2em; }
 		.count.has-verdict { flex-wrap: wrap; justify-content: flex-start; }
