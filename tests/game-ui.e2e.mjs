@@ -190,6 +190,24 @@ try {
 	await host.waitForSelector('.side li');
 	ok((await host.$$('.side li')).length === 3, 'prowadzący ma ranking na żywo w panelu bocznym');
 	ok((await screen.$$('.side')).length === 0, 'ranking na żywo nie trafia na ekran widzów');
+	// Karta prowadzącego w tle albo zamrożona (#180): okno prowadzącego przestaje wysyłać sygnał „op”.
+	// Ekran widzów zostawia ostatni obraz i pokazuje tylko mały napis w rogu, bez komunikatu startowego.
+	await host.evaluate(() => {
+		const p = BroadcastChannel.prototype;
+		window.__realPost = p.postMessage;
+		p.postMessage = () => {};
+	});
+	await screen.waitForSelector('[data-op-lost]', { timeout: 10_000 });
+	ok(await screen.isVisible('.dist .barv'), 'bez sygnału od prowadzącego ekran widzów dalej pokazuje wyniki pytania');
+	ok(await screen.isVisible('[data-op-lost]:has-text("Okno prowadzącego nie odpowiada")'), 'bez sygnału od prowadzącego: mały napis na ekranie widzów');
+	ok((await screen.$('text=czekam na okno prowadzącego')) === null, 'bez sygnału od prowadzącego: bez komunikatu startowego');
+	// Powrót karty prowadzącego na wierzch: sygnał i stan od razu, bez czekania na kolejny takt (co 2 s).
+	await host.evaluate(() => {
+		BroadcastChannel.prototype.postMessage = window.__realPost;
+		document.dispatchEvent(new Event('visibilitychange'));
+	});
+	await screen.waitForSelector('[data-op-lost]', { state: 'detached', timeout: 1500 });
+	ok(true, 'po powrocie sygnału napis na ekranie widzów znika');
 	await snap(screen, '09b-ekran-widzow-wyniki');
 	// Spacja w oknie widzów (np. pilot do prezentacji) przełącza grę u prowadzącego.
 	await screen.keyboard.press('Space');
@@ -446,9 +464,10 @@ try {
 
 	ok(hostErrors.length === 0, `brak błędów JS u prowadzącego ${hostErrors.join(' | ')}`);
 	// Zamknięcie okna prowadzącego: ekran widzów nie może zostać zamrożony na ostatnim widoku.
-	await host.close();
-	// Zwykle od razu (sygnał „op-bye” przy zamknięciu karty), a gdy przeglądarka go nie wyśle – po braku
-	// sygnału życia przez 6 s (opLost w Host.svelte). Limit 5 s był krótszy od tej drugiej drogi (niestabilne CI).
+	// runBeforeUnload: zamknięcie jak przez użytkownika – strona przechodzi zwykłe wyładowanie z „pagehide”.
+	await host.close({ runBeforeUnload: true });
+	// Od razu po sygnale „op-bye” przy zamknięciu karty (opGone w Host.svelte). Sam brak sygnału życia
+	// (karta w tle, #180) zostawia ostatni obraz z małym napisem – sprawdzane przy pytaniu 1.
 	await screen.waitForSelector('text=czekam na okno prowadzącego', { timeout: 10_000 });
 	ok(true, 'po zamknięciu okna prowadzącego ekran widzów pokazuje komunikat');
 	ok(screen.errors.length === 0, `brak błędów JS na ekranie widzów ${screen.errors.join(' | ')}`);

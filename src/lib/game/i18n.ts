@@ -94,6 +94,8 @@ const pl = {
 	fixNameBtn: 'Popraw nazwę',
 	joinClosed: 'Dołączanie zamknięte',
 	replaced: 'Grasz teraz na innym urządzeniu.',
+	/** Ekran widzów: okno prowadzącego przestało wysyłać sygnał (np. karta w tle) – obraz gry zostaje. */
+	hostLost: 'Okno prowadzącego nie odpowiada. Wróć do jego karty.',
 	reconnecting: 'Łączenie…',
 	/** Wybór języka napisów na telefonie (etykieta dla czytnika ekranu). */
 	language: 'Język',
@@ -160,7 +162,7 @@ const en: Dict = {
 	noVote: 'You didn’t vote.', yourAnswer: 'Your answer', slideLook: 'Look at the screen',
 	stayInGame: 'Still playing! The ‘Back’ button doesn’t take you out of the game.', rejoinHint: 'Dropped out? Scan the code – you keep your points.',
 	disconnected: (n: number) => `Disconnected: ${n}`,
-	lookAtScreen: 'Answers are on the host’s screen', lookAtImage: 'Watch the screen – the picture is being revealed!', kicked: 'The host removed you from the game.', fixName: 'The host asked you to fix your name.', fixNameBtn: 'Fix name', joinClosed: 'Joining closed', replaced: 'You’re now playing on another device.',
+	lookAtScreen: 'Answers are on the host’s screen', lookAtImage: 'Watch the screen – the picture is being revealed!', kicked: 'The host removed you from the game.', fixName: 'The host asked you to fix your name.', fixNameBtn: 'Fix name', joinClosed: 'Joining closed', replaced: 'You’re now playing on another device.', hostLost: 'The host window is not responding. Go back to its tab.',
 	reconnecting: 'Connecting…',
 	language: 'Language',
 	shownAs: (n: string) => `On the screen: ${n}`,
@@ -191,7 +193,7 @@ const uk: Dict = {
 	noVote: 'Ви не проголосували.', yourAnswer: 'Ваша відповідь', slideLook: 'Дивіться на екран',
 	stayInGame: 'Ви все ще граєте! Кнопка «Назад» не виводить із гри.', rejoinHint: 'Випали з гри? Скануйте код – бали збережуться.',
 	disconnected: (n: number) => `Від’єднані: ${n}`,
-	lookAtScreen: 'Відповіді на екрані ведучого', lookAtImage: 'Дивіться на екран – зображення відкривається!', kicked: 'Ведучий видалив вас із гри.', fixName: 'Ведучий просить виправити назву.', fixNameBtn: 'Виправити назву', joinClosed: 'Приєднання закрито', replaced: 'Ви тепер граєте на іншому пристрої.',
+	lookAtScreen: 'Відповіді на екрані ведучого', lookAtImage: 'Дивіться на екран – зображення відкривається!', kicked: 'Ведучий видалив вас із гри.', fixName: 'Ведучий просить виправити назву.', fixNameBtn: 'Виправити назву', joinClosed: 'Приєднання закрито', replaced: 'Ви тепер граєте на іншому пристрої.', hostLost: 'Вікно ведучого не відповідає. Поверніться до його вкладки.',
 	reconnecting: 'З’єднання…',
 	language: 'Мова',
 	shownAs: (n: string) => `На екрані: ${n}`,

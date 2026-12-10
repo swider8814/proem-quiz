@@ -24,6 +24,7 @@
 	import { logoFor, shapeColor, themeVars, type GameTheme } from './theme.js';
 	import { ClipAnalyser, EQ_BARS, packLevels, unpackLevels } from './visualizer.js';
 	import { reduceMotion } from '#lib/motion.js';
+	import { workerTimers } from './worker-timers.js';
 
 	/**
 	 * mode="operator": okno prowadzącego – połączenie z serwerem, sterowanie, dźwięk.
@@ -574,7 +575,10 @@
 	let screenHidden = $state(false);
 	/** Ekran widzów: kiedy ostatnio odezwało się okno prowadzącego (0 = pożegnało się). */
 	let opSeen = $state(0);
-	const opLost = $derived(isScreen && hs !== null && now - opSeen > 6000);
+	/** Okno prowadzącego zamknięte („op-bye”): komunikat startowy, a nie zamrożony ostatni widok. */
+	const opGone = $derived(isScreen && hs !== null && opSeen === 0);
+	/** Brak sygnału przez 6 s (karta prowadzącego w tle albo zamrożona): obraz zostaje, w rogu mały napis (#180). */
+	const opLost = $derived(isScreen && hs !== null && opSeen !== 0 && now - opSeen > 6000);
 	const screenOn = $derived(!isScreen && now - screenSeen < 5000);
 
 	function post(m: ScreenMsg) {
@@ -693,13 +697,27 @@
 				channel?.close();
 			};
 		}
-		// Sygnał życia dla ekranu widzów: bez niego ekran po kilku sekundach przestaje udawać trwającą grę.
-		const op = setInterval(() => post({ t: 'op' }), 2000);
+		// Sygnał życia dla ekranu widzów: bez niego ekran po kilku sekundach pokazuje napis „Okno prowadzącego
+		// nie odpowiada”. Takt z Web Workera – Chrome spowalnia zwykłe setInterval w karcie w tle (#180).
+		const opTimers = workerTimers();
+		const sendOp = () => {
+			post({ t: 'op' });
+			opTimers.set(sendOp, 2000);
+		};
+		sendOp();
+		// Karta prowadzącego wraca na wierzch (mogła być zamrożona) – ekran widzów od razu dostaje sygnał i stan.
+		const opVis = () => {
+			if (document.hidden) return;
+			post({ t: 'op' });
+			broadcast();
+		};
+		document.addEventListener('visibilitychange', opVis);
 		const opBye = () => post({ t: 'op-bye' });
 		addEventListener('pagehide', opBye);
 		const stopOperator = startOperator(tick);
 		return () => {
-			clearInterval(op);
+			opTimers.dispose();
+			document.removeEventListener('visibilitychange', opVis);
 			removeEventListener('pagehide', opBye);
 			opBye();
 			stopOperator();
@@ -832,7 +850,7 @@
 	ondblclick={isScreen ? fullscreen : undefined}
 >
 	{#if theme?.decor === 'snow'}<Snow count={45} />{/if}
-	{#if !hs || opLost}
+	{#if !hs || opGone}
 		{#if isScreen}
 			<div class="center screen-wait">
 				<p class="big">{screenClosed ? PH.screenEnded : PH.screenWaiting}</p>
@@ -1107,6 +1125,10 @@
 		{/if}
 		</div>
 
+		<!-- Ekran widzów bez sygnału od prowadzącego (np. karta w tle): ostatni obraz gry zostaje, w rogu mały napis (#180). -->
+		{#if opLost}
+			<p class="screen-hint op-lost" role="status" data-op-lost><Icon name="alertCircle" /> {L.hostLost}</p>
+		{/if}
 		<!-- Ostrzeżenie trzyma się mimo braku sygnałów: schowane okno może przestać je wysyłać (review Codexa). -->
 		{#if !isScreen && (screenHidden || (screenOn && hs.state === 'lobby'))}
 			<p class="screen-hint" class:warn={screenHidden} role={screenHidden ? 'alert' : 'note'}><Icon name="screen" /> {screenHidden ? PH.screenHidden : PH.screenDragHint}</p>
@@ -1237,6 +1259,7 @@
 	.screen-wait { text-align: center; padding: 2em; }
 	.screen-hint { margin: 0; display: flex; align-items: center; gap: 0.5em; padding: 0.5em 0.8em; border-radius: 10px; background: rgba(255, 255, 255, 0.92); color: #1d1236; font-size: max(14px, 0.75em); font-weight: 600; line-height: 1.35; }
 	.screen-hint :global(.icon) { flex: none; }
+	.screen-hint.op-lost { position: fixed; right: max(1.5vw, env(safe-area-inset-right)); bottom: max(1.5vh, env(safe-area-inset-bottom)); z-index: 5; max-width: 40vw; font-size: max(14px, 0.6em); opacity: 0.85; }
 	.screen-hint.warn { background: #fff4d6; color: #5c3b00; border: 2px solid #e0a800; }
 	.screen-on { font-size: 0.8em; display: inline-flex; align-items: center; gap: 0.4em; }
 	.tick { display: inline-flex; }
