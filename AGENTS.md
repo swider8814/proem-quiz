@@ -36,6 +36,25 @@ Model zagrożeń: `docs/threat-model.md`.
   `SKILL.md` oraz `references/plain-polish.md`, `references/polish-patterns.md` i `references/eval.md` i zastosuj je
   do polskiej wersji przed oddaniem zmian. Prosty, bezpośredni polski, bez urzędniczych zwrotów i kalek z angielskiego.
 
+## Skille projektowe (wygląd i UX)
+W `.claude/skills/` są skille do pracy nad wyglądem (źródła i licencje: `.claude/skills/SOURCES.md`). Używaj ich przy
+każdej zmianie interfejsu: nowy widok, układ, poprawki wyglądu.
+- **impeccable** – krytyka, dopracowanie, typografia, układ (`reference/critique.md`, `polish.md`, `typeset.md`,
+  `layout.md`). Panel i ekran gry to tryb **Operate**: precyzja i spójność są ważniejsze niż efekty.
+- **ui-ux-pro-max** – dostępność, cele dotyku, typografia, formularze (`references/quick-reference.md`;
+  `scripts/search.py` przeszukuje lokalne dane).
+- **modern-web-guidance** – aktualne wzorce HTML/CSS/JS z obsługą przeglądarek i zamiennikami (`guides/`).
+- **taste-skill** – tylko do oceny, czy coś nie wygląda szablonowo. Jego reguły (zdjęcia, efekty, sekcje) są dla stron
+  sprzedażowych – w quizie ich nie stosuj.
+
+Zasady:
+- Nie pobieraj kodu z sieci: nie uruchamiaj launchera impeccable (`scripts/impeccable` – celowo go nie ma) ani
+  `npx modern-web-guidance`. Czytaj pliki lokalne: kontekst projektu z tego pliku i z kodu, przewodniki z
+  `modern-web-guidance/guides/` (szukaj przez `grep -ril`).
+- Zasady tego pliku wygrywają z podpowiedziami skilli: ikony tylko z Lucide (nie Phosphor ani Heroicons), bez nowych
+  czcionek z Google Fonts, Pomoc i polskie teksty jak wyżej.
+- Plików skilli nie zmieniaj; aktualizuje je człowiek.
+
 ## Okna z pytaniem
 - Nie używaj natywnych `confirm()`, `alert()` ani `prompt()`. Pytania i potwierdzenia: `ask()` / `choose()`
   z `#lib/dialog.svelte.js` (jedno okno w stylu aplikacji, `ConfirmDialog.svelte` w głównym layoucie).
