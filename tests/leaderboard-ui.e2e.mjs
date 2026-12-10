@@ -19,7 +19,7 @@ const emit = (s, ev, arg) => new Promise((r) => s.timeout(10000).emit(ev, arg, (
 // Fikcyjne drużyny. Indeks 5 bez członków – po drugim pytaniu wskakuje na 1. miejsce.
 const TEAMS = ['Szybkie Lisy', 'Wesołe Sowy', 'Zielone Żaby', 'Mądre Jeże', 'Dzielne Bobry', 'Skaczące Pingwiny', 'Rude Wiewiórki', 'Ciche Kuny', 'Złote Pszczoły', 'Leśne Borsuki'];
 const MEMBERS = [['Ala', 'Ola'], ['Kuba'], ['Ewa', 'Jan', 'Iga'], ['Tola'], ['Staś', 'Zosia'], [], ['Maja', 'Leon'], ['Hela'], ['Igor', 'Nina'], ['Bartek']];
-const VIEWPORTS = [['tv', 1920, 1080], ['ipad', 1180, 820], ['telefon', 390, 844]];
+const VIEWPORTS = [['tv', 1920, 1080], ['ipad', 1180, 820], ['ipad-pion', 820, 1180], ['telefon', 390, 844]];
 
 try {
 	const { browser: admin } = await makeAdmin(srv, 'tablica@proem.pl');
@@ -99,6 +99,9 @@ try {
 					gaps: rows.slice(1).map((li, i) => rect(li).top - rect(rows[i]).bottom),
 					nameLeft: rows.map((li) => rect(li.querySelector('.nm')).left),
 					scoreRight: rows.map((li) => rect(li.querySelector('.sc')).right),
+					// Wynik w karcie, karta w tablicy, nazwa nie ściśnięta (#181: czcionka ograniczona też szerokością listy).
+					overflow: rows.filter((li) => rect(li.querySelector('.sc')).right > rect(li).right + 0.5 || rect(li).right > rect(document.querySelector('.board')).right + 0.5).length,
+					nameEm: Math.min(...rows.map((li) => rect(li.querySelector('.nm')).width / parseFloat(cs(li).fontSize))),
 					shadows: rows.map((li) => cs(li).boxShadow),
 					up,
 					bars,
@@ -122,6 +125,11 @@ try {
 			ok(spread(r.gaps) <= 1, `${tag} równe odstępy między kartami (${r.gaps.map((g) => g.toFixed(1))})`);
 			ok(spread(r.nameLeft) <= 1, `${tag} nazwy w 1–3 i 4–10 zaczynają się w jednej linii (${r.nameLeft.map(Math.round)})`);
 			ok(spread(r.scoreRight) <= 1, `${tag} punkty kończą się w jednej linii (${r.scoreRight.map(Math.round)})`);
+			// Telefon ma osobny układ (bez dopasowania do wysokości) – sprawdzamy TV i iPad (poziomo i pionowo).
+			if (vpName !== 'telefon') {
+				ok(r.overflow === 0, `${tag} punkty nie wychodzą poza kartę ani karta poza tablicę (${r.overflow} wierszy)`);
+				ok(r.nameEm >= 5, `${tag} na nazwę zostaje min. 5em szerokości (${r.nameEm.toFixed(1)}em)`);
+			}
 			ok(new Set(r.shadows).size === 1, `${tag} ten sam cień na każdej karcie, z awansem i bez`);
 			const ups = r.up.map((u, i) => (u ? i : -1)).filter((i) => i >= 0);
 			ok(ups.length >= 5 && ups.slice(1).every((x, k) => x === ups[k] + 1), `${tag} kilka kart z awansem obok siebie (${ups})`);
