@@ -1039,8 +1039,8 @@
 					<Confetti delay={PODIUM_DELAY[0] + 150} />
 				{/if}
 				{#if hs.state === 'leaderboard'}
-				<div class="board-row">
-					<ol class="rank lb" class:many={boardRows.length > 5} class:teams={boardRows.some((r) => r.members?.length)}>
+				<div class="board-row" class:many={boardRows.length > 5}>
+					<ol class="rank lb" class:many={boardRows.length > 5} class:teams={boardRows.some((r) => r.members?.length)} style:--n={boardRows.length}>
 						{#each boardRows as r, i (r.id)}
 							{@const place = boardBefore ? (r.prevRank ?? null) : r.rank}
 							{@const up = !boardBefore && r.prevRank != null && r.prevRank > r.rank}
@@ -1255,6 +1255,16 @@
 	.nm.team .nm-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.nm .members { display: flex; align-items: center; gap: 0.35em; min-width: 0; font-size: 0.78em; font-weight: 700; margin-top: 0.1em; }
 	.mem-list { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.nm .members :global(.icon) { flex: none; }
+	/* Tablica i podium (#177): większa linia członków – z daleka czytelna. */
+	.lb .nm .members, .rank.rest .nm .members { font-size: 0.85em; }
+	/* Ikonka równo z tekstem (#177): pudełko tekstu przycięte do wielkich liter i linii pisma, więc środek ikonki
+	   trafia w środek liter, a nie w środek linii z miejscem na ogonki. Równy odstęp nad i pod literami (padding) –
+	   ogonki i kreski nad wielkimi literami nie są obcinane przez overflow. Bez obsługi (Firefox) – wygląd jak dawniej. */
+	@supports (text-box: trim-both cap alphabetic) {
+		.nm-main, .mem-list { text-box: trim-both cap alphabetic; padding-block: 0.24em; }
+		.nm .members { line-height: 1; margin-top: 0; }
+	}
 	.player .nm { max-width: 22em; }
 	.game[data-style='vivid'] .g-chip .members { color: inherit; }
 	.answers.talk { width: 100%; }
@@ -1420,8 +1430,10 @@
 	.lb .av { flex: none; width: 1.6em; height: 1.6em; display: inline-flex; align-items: center; justify-content: center; }
 	.lb .nm { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; }
 	.lb .nm-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	/* Ta sama wysokość wiersza z członkami drużyny i bez nich (miejsce na dwie linie). */
-	.lb.teams .nm { min-height: 2.3em; }
+	/* Ta sama wysokość wiersza z członkami drużyny i bez nich (miejsce na dwie linie). Stała wysokość, nie minimalna:
+	   w miejscach 1–3 nazwa jest większa i z odstępem nad i pod literami (text-box) potrafi przekroczyć 2,3em
+	   o ułamek piksela – wtedy karty 1–3 byłyby wyższe od pozostałych (np. 46 px zamiast 45 px na telefonie). */
+	.lb.teams .nm { min-height: 2.3em; height: 2.3em; }
 	.lb .nm-main, .lb .sc { transition: font-size 0.4s; }
 	.lb li.top .nm-main, .lb li.top .sc { font-size: 1.08em; }
 	/* Awans: cienki zielony pasek przy lewej krawędzi, wewnątrz karty (nie zmienia jej rozmiaru ani cienia).
@@ -1442,6 +1454,31 @@
 	   wysokości ekranu, mniejsze odstępy) – cała dziesiątka mieści się na ekranie 1920×1080 razem z nagłówkiem. */
 	.lb.many.teams { gap: 0.5vh; }
 	.lb.many.teams li { font-size: min(1em, 2.2vh); padding: 0.2em 0.9em; }
+	/* Plakietki „↑” w jednej kolumnie (#177): kolumna wyniku ma tę samą szerokość we wszystkich wierszach – w miejscach
+	   1–3 czcionka jest 1,12 raza większa, więc 5ch tam = 5,6ch w pozostałych. Plakietka ma minimalną szerokość. */
+	.lb.many .sc { min-width: 5.6ch; }
+	.lb.many li.top .sc { min-width: 5ch; }
+	.lb.many .moved { box-sizing: border-box; min-width: 3.6em; justify-content: center; }
+	/* Lista wypełnia wolną wysokość pod nagłówkiem (#177). Wysokość wiersza liczona z wysokości .board-row (cqh),
+	   zaokrąglona w dół do pełnego piksela i nie większa niż ok. 11vh; czcionka, padding i odstęp też w pełnych
+	   pikselach – każdy wiersz zaczyna się na pełnym pikselu, tekst i ikonki zaokrąglają się tak samo w każdym wierszu.
+	   Wewnątrz listy 100cqh = wysokość listy, więc --rowh daje tam dokładnie wysokość wiersza. Starsze przeglądarki
+	   (bez round()) i telefon (strona się przewija) – układ jak dawniej. */
+	@supports (width: round(1.5px, 1px)) and (container-type: size) {
+		@media (min-width: 761px) {
+			.board-row.many { flex: 1; container-type: size; }
+			.board-row.many .rank.lb {
+				--g: max(2px, round(0.5vh, 1px));
+				--rowh: calc((100cqh - (var(--n) - 1) * var(--g)) / var(--n));
+				container-type: size; display: grid; grid-template-rows: repeat(var(--n), minmax(0, 1fr)); gap: var(--g);
+				height: calc(var(--n) * min(round(down, 11vh, 1px), round(down, var(--rowh), 1px)) + (var(--n) - 1) * var(--g));
+			}
+			/* Bez drużyn: najwyższy element wiersza to medal / awatar (1,6em) + padding 2 × 0,35em = 2,3em. */
+			.board-row.many .lb.many li { font-size: round(down, calc((var(--rowh) - 2 * var(--bw)) / 2.3), 1px); padding: round(0.35em, 1px) round(0.9em, 1px); }
+			/* Drużyny: dwie linie (2,3em) + padding 2 × 0,18em ≈ 2,7em. */
+			.board-row.many .lb.many.teams li { font-size: round(down, calc((var(--rowh) - 2 * var(--bw)) / 2.7), 1px); padding: round(0.18em, 1px) round(0.9em, 1px); }
+		}
+	}
 	/* Podium: miejsca 4–10 w dwóch kolumnach (4–7 i 8–10) pod stopniami. */
 	.podium { flex: none; }
 	.rank.rest { flex: none; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; column-gap: 1.5vw; row-gap: 0.8vh; width: min(84vw, 1300px); max-width: 100%; }
