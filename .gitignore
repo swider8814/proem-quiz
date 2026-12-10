@@ -29,3 +29,6 @@ data/
 
 # Przypadkowe pliki bazy w katalogu głównym
 /*.db
+
+# Dane skilla UI UX Pro Max (reguła data/ wyżej dotyczy bazy gry)
+!.claude/skills/ui-ux-pro-max/data/
