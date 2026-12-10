@@ -103,6 +103,13 @@ try {
 					overflow: rows.filter((li) => rect(li.querySelector('.sc')).right > rect(li).right + 0.5 || rect(li).right > rect(document.querySelector('.board')).right + 0.5).length,
 					nameEm: Math.min(...rows.map((li) => rect(li.querySelector('.nm')).width / parseFloat(cs(li).fontSize))),
 					shadows: rows.map((li) => cs(li).boxShadow),
+					// #189: pasek 3D (styl kolorowy) to dolna ramka – medal / miejsce wyśrodkowane względem jasnej części karty.
+					depth: Math.max(...rows.map((li) => parseFloat(cs(li).borderBottomWidth) - parseFloat(cs(li).borderTopWidth))),
+					offCenter: Math.max(...rows.map((li) => {
+						const b = rect(li), s = rect(li.querySelector('.slot'));
+						const light = (b.top + parseFloat(cs(li).borderTopWidth) + b.bottom - parseFloat(cs(li).borderBottomWidth)) / 2;
+						return Math.abs((s.top + s.bottom) / 2 - light);
+					})),
 					up,
 					bars,
 					noMembers: rows.filter((li) => !li.querySelector('.members')).length,
@@ -121,6 +128,10 @@ try {
 			ok(r.lastBottom <= r.boardBottom + 0.5, `${tag} 10. miejsce mieści się w tablicy (dół wiersza ${Math.round(r.lastBottom)}, dół tablicy ${Math.round(r.boardBottom)})`);
 			// Telefon: strona się przewija, więc okno nie ogranicza tablicy. TV i iPad: cała dziesiątka bez przewijania.
 			if (vpName !== 'telefon') ok(r.lastBottom <= r.winH + 0.5, `${tag} 10. miejsce widoczne bez przewijania (${Math.round(r.lastBottom)} ≤ ${r.winH})`);
+			// #189: wyraźny dolny margines (ok. 4,5vh, na 1080p ok. 49 px), lista nie kończy się tuż przy krawędzi.
+			if (vpName !== 'telefon') ok(r.winH - r.lastBottom >= 0.04 * r.winH, `${tag} dolny margines tablicy min. 4vh (${Math.round(r.winH - r.lastBottom)} px)`);
+			ok(r.depth === (styleName === 'kolorowy' ? 6 : 0), `${tag} pasek 3D jako dolna ramka tylko w stylu kolorowym (${r.depth} px)`);
+			ok(r.offCenter <= 1, `${tag} treść karty wyśrodkowana względem jasnej części (odchylenie ${r.offCenter.toFixed(1)} px)`);
 			ok(spread(r.heights) <= 1,`${tag} wszystkie karty tej samej wysokości (${r.heights.map(Math.round)})`);
 			ok(spread(r.gaps) <= 1, `${tag} równe odstępy między kartami (${r.gaps.map((g) => g.toFixed(1))})`);
 			ok(spread(r.nameLeft) <= 1, `${tag} nazwy w 1–3 i 4–10 zaczynają się w jednej linii (${r.nameLeft.map(Math.round)})`);

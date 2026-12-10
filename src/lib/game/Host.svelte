@@ -1381,6 +1381,9 @@
 		.gsettings select { min-height: 44px; }
 	}
 	.board-row { display: flex; gap: 2.5vw; align-items: flex-start; justify-content: center; width: 100%; min-height: 0; }
+	/* Tablica wyników (#189): dół listy ok. 4,5vh od krawędzi ekranu (na 1080p ok. 49 px), nie mniej niż wcięcie
+	   systemowe (safe-area). Margines dopełnia dolny padding .host do tej wartości – inne ekrany bez zmian. */
+	.board-row { margin-bottom: calc(max(4.5vh, env(safe-area-inset-bottom, 0px)) - max(2vh, env(safe-area-inset-bottom, 0px))); }
 	.board-row .rank { flex: 0 1 auto; }
 	.rejoin { width: 15em; flex-shrink: 0; padding: 1em; display: flex; flex-direction: column; align-items: center; gap: 0.5em; text-align: center; font-size: 0.85em; }
 	.rejoin p { margin: 0; }
@@ -1507,10 +1510,11 @@
 			   i odstępy zajmują ok. 16em, na nazwę zostaje min. ok. 10em. Bez tego na wysokim, wąskim ekranie (iPad pionowo)
 			   czcionka z wysokości wiersza byłaby za duża i wynik wychodziłby poza kartę. */
 			.board-row.many .lb.many li { --wf: round(down, calc(100cqw / 26), 1px); }
-			/* Bez drużyn: najwyższy element wiersza to medal / awatar (1,6em) + padding 2 × 0,35em = 2,3em. */
-			.board-row.many .lb.many li { font-size: min(var(--wf), round(down, calc((var(--rowh) - 2 * var(--bw)) / 2.3), 1px)); padding: round(0.35em, 1px) round(0.9em, 1px); }
+			/* Bez drużyn: najwyższy element wiersza to medal / awatar (1,6em) + padding 2 × 0,35em = 2,3em.
+			   Od wysokości wiersza odejmujemy obramowanie i pasek 3D (--depth) – treść mieści się w jasnej części (#189). */
+			.board-row.many .lb.many li { font-size: min(var(--wf), round(down, calc((var(--rowh) - 2 * var(--bw) - var(--depth)) / 2.3), 1px)); padding: round(0.35em, 1px) round(0.9em, 1px); }
 			/* Drużyny: dwie linie (2,3em) + padding 2 × 0,18em ≈ 2,7em. */
-			.board-row.many .lb.many.teams li { font-size: min(var(--wf), round(down, calc((var(--rowh) - 2 * var(--bw)) / 2.7), 1px)); padding: round(0.18em, 1px) round(0.9em, 1px); }
+			.board-row.many .lb.many.teams li { font-size: min(var(--wf), round(down, calc((var(--rowh) - 2 * var(--bw) - var(--depth)) / 2.7), 1px)); padding: round(0.18em, 1px) round(0.9em, 1px); }
 		}
 	}
 	/* Podium: miejsca 4–10 w dwóch kolumnach (4–7 i 8–10) pod stopniami. */
