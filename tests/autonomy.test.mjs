@@ -13,6 +13,8 @@ import { checksVerdict, codexVerdict, parseCodexState, codexRetryPlan, codexFind
 import { failedUiFiles, failureTail, findingsText, fixBlockedBy, humanNoticeKey } from '../infra/autonomy/supervisor/run-once.mjs';
 import { runDirsIn, olderThan, removeSandboxDir, trimPrivateRun, freeBytes } from '../infra/autonomy/lib/disk.mjs';
 import { mkdirSync, writeFileSync, utimesSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { prepareBranch, pushFailureReason, conflictFilesFrom, PublishConflict } from '../infra/autonomy/lib/publish.mjs';
 
 let n = 0;
 const t = (name, fn) => {
@@ -401,6 +403,83 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 	assert.equal(st.once(humanNoticeKey(155, 2, reason)), true);
 	n++;
 	console.log('✔ komentarz „oddaję człowiekowi”: jeden na próbę i powód');
+}
+
+// #192: gałąź PR-a zakładana na aktualnym main, łatka przetestowana na starszej bazie.
+{
+	const env = { PATH: process.env.PATH, HOME: mkdtempSync(join(tmpdir(), 'gh-')), GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+	const git = (dir, ...a) => execFileSync('git', ['-C', dir, ...a], { env, encoding: 'utf8' }).trim();
+	const origin = mkdtempSync(join(tmpdir(), 'origin-'));
+	git(origin, 'init', '-q', '-b', 'main');
+	mkdirSync(join(origin, '.github/workflows'), { recursive: true });
+	writeFileSync(join(origin, 'a.txt'), 'jeden\ndwa\ntrzy\n');
+	writeFileSync(join(origin, 'b.txt'), 'b\n');
+	writeFileSync(join(origin, '.github/workflows/deploy.yml'), 'v1\n');
+	git(origin, 'add', '-A');
+	git(origin, 'commit', '-q', '-m', 'start');
+	const base = git(origin, 'rev-parse', 'HEAD');
+	// Łatka kodera (na base): zmiana a.txt + nowy plik.
+	const work = mkdtempSync(join(tmpdir(), 'work-'));
+	execFileSync('git', ['clone', '-q', origin, work], { env });
+	writeFileSync(join(work, 'a.txt'), 'jeden\nDWA\ntrzy\n');
+	writeFileSync(join(work, 'c.txt'), 'nowy\n');
+	git(work, 'add', '-A');
+	const testedNs = git(work, 'diff', '--cached', '--name-status', '-M', base) + '\n';
+	const patch = execFileSync('git', ['-C', work, 'diff', '--cached', '--binary', base], { env, encoding: 'utf8' });
+	const publish = async (name) => {
+		const dir = mkdtempSync(join(tmpdir(), `pub-${name}-`));
+		execFileSync('git', ['clone', '-q', '--branch', 'main', origin, dir], { env });
+		const mainSha = git(dir, 'rev-parse', 'HEAD');
+		const r = await prepareBranch({ dir, branch: `automation/issue-${name}`, base, mainSha, patch, testedNs, opts: { env } });
+		return { dir, mainSha, ...r };
+	};
+
+	// (1) main bez zmian – gałąź na base jak dotąd.
+	const r1 = await publish('same');
+	assert.equal(r1.moved, false);
+	assert.equal(r1.pubBase, base);
+
+	// (2) main zmienił inne pliki (w tym workflow) – gałąź na nowym main, ten sam zestaw zmian, workflow z main.
+	writeFileSync(join(origin, '.github/workflows/deploy.yml'), 'v2\n');
+	writeFileSync(join(origin, 'b.txt'), 'b2\n');
+	git(origin, 'commit', '-q', '-am', 'CI na main');
+	const r2 = await publish('moved');
+	assert.equal(r2.moved, true);
+	assert.equal(r2.pubBase, r2.mainSha);
+	assert.notEqual(r2.pubBase, base);
+	assert.equal(git(r2.dir, 'diff', '--cached', '--name-only', r2.mainSha), 'a.txt\nc.txt', 'względem main tylko zmiany kodera – workflow nietknięty');
+
+	// (2b) main zmienił ten sam plik w innym miejscu – scalenie trójstronne przechodzi.
+	writeFileSync(join(origin, 'a.txt'), 'jeden\ndwa\ntrzy\ncztery\npięć\nsześć\nsiedem\nosiem\n');
+	git(origin, 'commit', '-q', '-am', 'dalej w a.txt');
+	const r2b = await publish('3way');
+	assert.equal(r2b.moved, true);
+	assert.match(git(r2b.dir, 'show', ':a.txt'), /^jeden\nDWA\ntrzy\ncztery/);
+
+	// (3) konflikt z nowym main – PublishConflict z nazwą pliku i podpowiedzią.
+	writeFileSync(join(origin, 'a.txt'), 'jeden\nDWIE\ntrzy\ncztery\npięć\nsześć\nsiedem\nosiem\n');
+	git(origin, 'commit', '-q', '-am', 'konflikt');
+	await assert.rejects(publish('conflict'), (e) => e instanceof PublishConflict && /a\.txt/.test(e.message) && /automation:ready/.test(e.message));
+
+	n++;
+	console.log('✔ publikacja (#192): gałąź na aktualnym main, łatka przeniesiona; konflikt → czytelny komunikat');
+}
+
+// #192: powód odrzuconego pusha z wyjścia gita, zamiast zgadywania „może już istnieje?”.
+{
+	const wf = ' ! [remote rejected] HEAD -> automation/issue-188 (refusing to allow a GitHub App to create or update workflow `.github/workflows/deploy.yml` without `workflows` permission)\nerror: failed to push some refs to \'https://github.com/swider8814/proem-quiz.git\'';
+	const m = pushFailureReason(wf, 'automation/issue-188', '/runs/x/run.log');
+	assert.match(m, /plikiem workflow `\.github\/workflows\/deploy\.yml`/);
+	assert.match(m, /automation:ready/);
+	assert.match(m, /\/runs\/x\/run\.log/);
+	assert.ok(!/może już istnieje/.test(m));
+	const other = pushFailureReason('remote: Internal Server Error\nfatal: unable to access', 'automation/issue-1', 'L');
+	assert.match(other, /Internal Server Error/);
+	assert.ok(!/workflows/.test(other));
+	assert.match(pushFailureReason('', 'b', 'L'), /brak komunikatu gita/);
+	assert.deepEqual(conflictFilesFrom("error: patch failed: src/a.ts:12\nApplied patch to 'src/b.ts' with conflicts.\nerror: c.txt: already exists in index\nerror: patch failed: src/a.ts:30"), ['src/a.ts', 'src/b.ts', 'c.txt']);
+	n++;
+	console.log('✔ odrzucony push (#192): prawdziwy powód z gita, przy workflow – wyjaśnienie i ponowienie');
 }
 
 console.log(`\nautonomy: ${n} testów OK`);
