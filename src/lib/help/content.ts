@@ -357,7 +357,7 @@ export const HELP: HelpSection[] = [
 				'**Ustawienia**: logo w panelu, stan kopii zapasowych i sekcja **O aplikacji** (wersja, miejsce na serwerze).',
 				'Nowa wersja aplikacji trafia na serwer dopiero po ręcznym wdrożeniu w GitHub Actions – numer wersji widać w stopce panelu.',
 				'**Symulator graczy** to próba gry z botami przed wydarzeniem. Uruchom grę na tablecie, a symulator otwórz na drugim urządzeniu. Wybierz grę albo wpisz PIN, ustaw **Liczbę botów** (do 300) i kliknij **Start**.',
-				'Boty dołączają jak telefony graczy i odpowiadają na każdy typ pytania. Czasem się mylą albo nie odpowiadają, kilka rozłącza się na chwilę i wraca. **Zatrzymaj** rozłącza wszystkie boty. Boty rozłączą się też, gdy wybierzesz inną grę. Nie chowaj karty symulatora w trakcie gry. Po próbie usuń raport z tej gry: **Raporty** przy quizie, potem **Usuń raport**.'
+				'Boty dołączają jak telefony graczy i odpowiadają na każdy typ pytania. Czasem się mylą albo nie odpowiadają, kilka rozłącza się na chwilę i wraca. Gdy połączenie zerwie się samo, bot też wraca. W kolumnie **Stan** widać, kiedy i dlaczego bot się rozłączył. **Zatrzymaj** rozłącza wszystkie boty. Boty rozłączą się też, gdy wybierzesz inną grę. Nie chowaj karty symulatora w trakcie gry. Po próbie usuń raport z tej gry: **Raporty** przy quizie, potem **Usuń raport**.'
 			]
 		},
 		en: {
@@ -371,7 +371,7 @@ export const HELP: HelpSection[] = [
 				'**Settings**: panel logo, backup status and the **About** section (version, server space).',
 				'A new app version reaches the server only after a manual deploy in GitHub Actions – the version number is in the panel footer.',
 				'**Player simulator** is a rehearsal with bots before an event. Start the game on the tablet and open the simulator on a second device. Choose the game or enter the PIN, set the **Number of bots** (up to 300) and click **Start**.',
-				'Bots join like players’ phones and answer every question type. Sometimes they are wrong or do not answer, and a few disconnect for a moment and come back. **Stop** disconnects all bots. They also disconnect when you choose another game. Do not hide the simulator tab during the game. After the rehearsal delete the report of this game: **Reports** next to the quiz, then **Delete report**.'
+				'Bots join like players’ phones and answer every question type. Sometimes they are wrong or do not answer, and a few disconnect for a moment and come back. If the connection drops on its own, the bot comes back too. The **Status** column shows when and why a bot disconnected. **Stop** disconnects all bots. They also disconnect when you choose another game. Do not hide the simulator tab during the game. After the rehearsal delete the report of this game: **Reports** next to the quiz, then **Delete report**.'
 			]
 		},
 		uk: {
@@ -385,7 +385,7 @@ export const HELP: HelpSection[] = [
 				'**Налаштування**: логотип у панелі, стан резервних копій і розділ **Про застосунок** (версія, місце на сервері).',
 				'Нова версія застосунку потрапляє на сервер лише після ручного розгортання в GitHub Actions – номер версії видно в нижньому колонтитулі панелі.',
 				'**Симулятор гравців** – це репетиція гри з ботами перед заходом. Запустіть гру на планшеті, а симулятор відкрийте на другому пристрої. Виберіть гру або введіть PIN, вкажіть **Кількість ботів** (до 300) і натисніть **Старт**.',
-				'Боти приєднуються як телефони гравців і відповідають на всі типи питань. Іноді вони помиляються або не відповідають, кілька ботів на хвилинку від’єднуються й повертаються. **Зупинити** від’єднує всіх ботів. Боти від’єднуються також, коли ви вибираєте іншу гру. Не ховайте вкладку симулятора під час гри. Після репетиції видаліть звіт цієї гри: **Звіти** біля вікторини, потім **Видалити звіт**.'
+				'Боти приєднуються як телефони гравців і відповідають на всі типи питань. Іноді вони помиляються або не відповідають, кілька ботів на хвилинку від’єднуються й повертаються. Якщо з’єднання обірветься само, бот теж повернеться. У стовпці **Стан** видно, коли і чому бот від’єднався. **Зупинити** від’єднує всіх ботів. Боти від’єднуються також, коли ви вибираєте іншу гру. Не ховайте вкладку симулятора під час гри. Після репетиції видаліть звіт цієї гри: **Звіти** біля вікторини, потім **Видалити звіт**.'
 			]
 		}
 	}

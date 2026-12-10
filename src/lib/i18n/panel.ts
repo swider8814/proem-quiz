@@ -107,6 +107,7 @@ const pl = {
 		last: 'Ostatnia odpowiedź',
 		question: (n: number) => `pytanie ${n}`,
 		rejoined: 'wrócił po rozłączeniu',
+		lastDrop: (time: string) => `Rozłączył się o ${time}:`,
 		statuses: { waiting: 'czeka', connecting: 'łączy się', lobby: 'w poczekalni', playing: 'gra', answered: 'odpowiedział', offline: 'rozłączony', failed: 'błąd', done: 'koniec gry', stopped: 'zatrzymany' },
 		results: { pending: 'czeka na wynik', correct: 'dobrze', wrong: 'źle', poll: 'ankieta', skipped: 'bez odpowiedzi' }
 	},
@@ -882,6 +883,7 @@ const en: PanelDict = {
 		last: 'Last answer',
 		question: (n: number) => `question ${n}`,
 		rejoined: 'came back after disconnecting',
+		lastDrop: (time: string) => `Disconnected at ${time}:`,
 		statuses: { waiting: 'waiting', connecting: 'connecting', lobby: 'in the lobby', playing: 'playing', answered: 'answered', offline: 'disconnected', failed: 'error', done: 'game over', stopped: 'stopped' },
 		results: { pending: 'waiting for result', correct: 'correct', wrong: 'wrong', poll: 'poll', skipped: 'no answer' }
 	},
@@ -1658,6 +1660,7 @@ const uk: PanelDict = {
 		last: 'Остання відповідь',
 		question: (n: number) => `питання ${n}`,
 		rejoined: 'повернувся після роз’єднання',
+		lastDrop: (time: string) => `Від’єднався о ${time}:`,
 		statuses: { waiting: 'чекає', connecting: 'під’єднується', lobby: 'у залі очікування', playing: 'грає', answered: 'відповів', offline: 'від’єднаний', failed: 'помилка', done: 'кінець гри', stopped: 'зупинений' },
 		results: { pending: 'чекає на результат', correct: 'правильно', wrong: 'неправильно', poll: 'опитування', skipped: 'без відповіді' }
 	},
