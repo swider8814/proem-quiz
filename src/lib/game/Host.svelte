@@ -1473,10 +1473,14 @@
 				container-type: size; display: grid; grid-template-rows: repeat(var(--n), minmax(0, 1fr)); gap: var(--g);
 				height: calc(var(--n) * min(round(down, 11vh, 1px), round(down, var(--rowh), 1px)) + (var(--n) - 1) * var(--g));
 			}
+			/* Czcionka ograniczona też szerokością listy (100cqw = szerokość listy): miejsce, awatar, plakietka, wynik
+			   i odstępy zajmują ok. 16em, na nazwę zostaje min. ok. 10em. Bez tego na wysokim, wąskim ekranie (iPad pionowo)
+			   czcionka z wysokości wiersza byłaby za duża i wynik wychodziłby poza kartę. */
+			.board-row.many .lb.many li { --wf: round(down, calc(100cqw / 26), 1px); }
 			/* Bez drużyn: najwyższy element wiersza to medal / awatar (1,6em) + padding 2 × 0,35em = 2,3em. */
-			.board-row.many .lb.many li { font-size: round(down, calc((var(--rowh) - 2 * var(--bw)) / 2.3), 1px); padding: round(0.35em, 1px) round(0.9em, 1px); }
+			.board-row.many .lb.many li { font-size: min(var(--wf), round(down, calc((var(--rowh) - 2 * var(--bw)) / 2.3), 1px)); padding: round(0.35em, 1px) round(0.9em, 1px); }
 			/* Drużyny: dwie linie (2,3em) + padding 2 × 0,18em ≈ 2,7em. */
-			.board-row.many .lb.many.teams li { font-size: round(down, calc((var(--rowh) - 2 * var(--bw)) / 2.7), 1px); padding: round(0.18em, 1px) round(0.9em, 1px); }
+			.board-row.many .lb.many.teams li { font-size: min(var(--wf), round(down, calc((var(--rowh) - 2 * var(--bw)) / 2.7), 1px)); padding: round(0.18em, 1px) round(0.9em, 1px); }
 		}
 	}
 	/* Podium: miejsca 4–10 w dwóch kolumnach (4–7 i 8–10) pod stopniami. */
