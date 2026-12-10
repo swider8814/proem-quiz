@@ -142,7 +142,13 @@
 					{#each snap.bots as b (b.id)}
 						<tr>
 							<td>{b.nick}</td>
-							<td>{S.statuses[b.status]}{#if b.rejoined}<span class="muted"> ({S.rejoined})</span>{/if}</td>
+							<td>
+								{S.statuses[b.status]}{#if b.rejoined}<span class="muted"> ({S.rejoined})</span>{/if}
+								{#if b.disconnect}
+									<!-- Powód z Socket.IO i stan gry w chwili rozłączenia – widać, przy którym przejściu to się dzieje. -->
+									<small class="muted drop">{S.lastDrop(new Date(b.disconnect.at).toLocaleTimeString(data.lang))} <code>{b.disconnect.reason}@{b.disconnect.state}</code>{#if b.disconnect.details} ({b.disconnect.details}){/if}</small>
+								{/if}
+							</td>
 							<td>{#if b.last}{S.question(b.last.q + 1)}: {S.results[b.last.result]}{/if}</td>
 						</tr>
 					{/each}
@@ -166,6 +172,7 @@
 	.stats dt { font-size: 0.9rem; }
 	.stats dd { margin: 0; font-size: 1.6rem; font-weight: 700; }
 	.errs { margin: 0 0 0.5rem; }
+	.drop { display: block; }
 	.table-wrap { overflow-x: auto; margin-top: 1rem; }
 	table { width: 100%; border-collapse: collapse; }
 	th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line, #ddd); }

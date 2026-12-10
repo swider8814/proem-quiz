@@ -19,7 +19,16 @@ export type Timers = { set(fn: () => void, ms: number): unknown; clear(id: unkno
 
 export type BotStatus = 'waiting' | 'connecting' | 'lobby' | 'playing' | 'answered' | 'offline' | 'failed' | 'done' | 'stopped';
 export type BotResult = 'pending' | 'correct' | 'wrong' | 'poll' | 'skipped';
-export type BotRow = { id: number; nick: string; status: BotStatus; last: { q: number; result: BotResult } | null; rejoined: boolean };
+/** Ostatnie nieplanowane rozłączenie bota: powód z Socket.IO, szczegóły, stan gry i czas (ms). */
+export type BotDisconnect = { reason: string; details: string; state: string; at: number };
+export type BotRow = {
+	id: number;
+	nick: string;
+	status: BotStatus;
+	last: { q: number; result: BotResult } | null;
+	rejoined: boolean;
+	disconnect: BotDisconnect | null;
+};
 export type SimSnapshot = {
 	running: boolean;
 	total: number;
@@ -148,7 +157,27 @@ type Bot = {
 	dropAt: number;
 	dropped: boolean;
 	rejoined: boolean;
+	disconnect: BotDisconnect | null;
+	/** Trwa automatyczny powrót po nieplanowanym rozłączeniu. */
+	reconnecting: boolean;
 };
+
+/** Po tylu nieudanych próbach powrotu bot dostaje status „błąd”. */
+export const MAX_REJOIN_ATTEMPTS = 5;
+
+/** Szczegóły rozłączenia z Socket.IO (Error albo { description, context }) jako krótki tekst. */
+function describeDetails(d: unknown): string {
+	if (!d || typeof d !== 'object') return '';
+	if (d instanceof Error) return d.message.slice(0, 120);
+	const { description, context } = d as { description?: unknown; context?: unknown };
+	const parts: string[] = [];
+	if (typeof description === 'string' || typeof description === 'number') parts.push(String(description));
+	else if (description instanceof Error) parts.push(description.message);
+	// W przeglądarce `context` to CloseEvent z kodem zamknięcia WebSocketu (np. 1006).
+	const code = context && typeof context === 'object' ? (context as { code?: unknown }).code : undefined;
+	if (typeof code === 'number') parts.push(`code ${code}`);
+	return parts.join(', ').slice(0, 120);
+}
 
 export function createSimulator(opts: SimOptions) {
 	const count = Math.max(1, Math.min(MAX_BOTS, Math.floor(opts.count) || DEFAULT_BOTS));
@@ -179,7 +208,9 @@ export function createSimulator(opts: SimOptions) {
 		dropper: count >= 10 && i % 20 === 5,
 		dropAt: -1,
 		dropped: false,
-		rejoined: false
+		rejoined: false,
+		disconnect: null,
+		reconnecting: false
 	}));
 
 	const fail = (key: string) => (errors[key] = (errors[key] ?? 0) + 1);
@@ -209,8 +240,18 @@ export function createSimulator(opts: SimOptions) {
 				fail('client');
 			}
 		});
-		s.on('disconnect', () => {
-			if (bot.socket === s && running) bot.status = 'offline';
+		s.on('disconnect', (reason: unknown, details?: unknown) => {
+			// Celowe rozłączenia (drop(), stop(), nieudane dołączenie) najpierw odpinają gniazdo albo zatrzymują symulator.
+			if (bot.socket !== s || !running) return;
+			bot.status = 'offline';
+			const why = typeof reason === 'string' ? reason.slice(0, 40) : 'unknown';
+			if (why === 'io client disconnect') return;
+			const at = state ?? '-';
+			bot.disconnect = { reason: why, details: describeDetails(details), state: at, at: Date.now() };
+			fail(`disconnect:${why}@${at}`);
+			// Jak telefon: po zerwaniu połączenia bot wraca sam. Rozłączenie przez serwer (usunięcie gracza,
+			// zastąpienie połączenia, koniec gry) jest celowe – wtedy telefon też nie łączy się ponownie.
+			if (why !== 'io server disconnect' && bot.token && !bot.reconnecting) reconnect(bot, 0);
 		});
 		return new Promise((resolve) => {
 			s.once('connect', () => resolve(s));
@@ -286,7 +327,7 @@ export function createSimulator(opts: SimOptions) {
 			if (bot.last?.q === q.index && bot.last.result === 'pending') {
 				bot.last = { q: q.index, result: r?.poll ? 'poll' : r?.missed ? 'skipped' : r?.correct ? 'correct' : 'wrong' };
 			} else if (!bot.last || bot.last.q !== q.index) bot.last = { q: q.index, result: 'skipped' };
-			if (bot.dropper && !bot.dropped && bot.dropAt <= q.index) drop(bot);
+			if (bot.dropper && !bot.dropped && !bot.reconnecting && bot.dropAt <= q.index) drop(bot);
 		}
 	}
 
@@ -340,6 +381,64 @@ export function createSimulator(opts: SimOptions) {
 		}, 2000 + rnd() * 3000);
 	}
 
+	/**
+	 * Powrót po nieplanowanym rozłączeniu: nowe połączenie i `rejoin` tokenem. Pierwsza próba po 0,5–3 s
+	 * (żeby boty nie wracały naraz), kolejne z rosnącym odstępem, po MAX_REJOIN_ATTEMPTS – „błąd”.
+	 * Timery idą przez `later`, więc `stop()` przerywa powrót.
+	 */
+	function reconnect(bot: Bot, attempt: number) {
+		bot.reconnecting = true;
+		const delay = attempt === 0 ? 500 + rnd() * 2500 : Math.min(30_000, 1000 * 2 ** attempt) + rnd() * 1000;
+		const retry = (s: Socket | null) => {
+			if (s) {
+				if (bot.socket === s) bot.socket = null; // odpięte – zamknięcie nie uruchomi drugiego powrotu
+				s.close();
+			}
+			if (!running) return;
+			if (attempt + 1 >= MAX_REJOIN_ATTEMPTS) {
+				bot.reconnecting = false;
+				bot.status = 'failed';
+				return;
+			}
+			bot.status = 'offline';
+			reconnect(bot, attempt + 1);
+		};
+		later(async () => {
+			bot.status = 'connecting';
+			const s = await open(bot);
+			if (!running) return void s?.close();
+			if (!s) return retry(null);
+			// Odpowiedź na bieżące pytanie zaplanowana na starym gnieździe przepadła – po powrocie bot planuje ją od nowa
+			// (serwer w stanie mówi, czy odpowiedź już doszła).
+			bot.plannedFor = -1;
+			const res = await ask(s, 'rejoin', { pin: opts.pin, token: bot.token });
+			if (!running) return void s.close();
+			if (bot.socket !== s) {
+				// Gniazdo zastąpione w międzyczasie – ten powrót jest nieaktualny.
+				bot.reconnecting = false;
+				return void s.close();
+			}
+			if (res.ok) {
+				bot.reconnecting = false;
+				bot.rejoined = true;
+				fail('rejoin:ok');
+				if (bot.status === 'connecting') bot.status = 'playing';
+				return;
+			}
+			const err = errOf(res);
+			fail(`rejoin:${err}`);
+			// Serwer nie zna już tego gracza (usunięty, gra skończona) – kolejne próby nic nie dadzą,
+			// a nieudane powroty liczą się do limitu na adres IP wspólnego dla wszystkich botów.
+			if (err === 'no-session') {
+				bot.reconnecting = false;
+				bot.status = 'failed';
+				bot.socket = null;
+				return void s.close();
+			}
+			retry(s);
+		}, delay);
+	}
+
 	return {
 		count,
 		start() {
@@ -367,7 +466,7 @@ export function createSimulator(opts: SimOptions) {
 				question,
 				state,
 				errors: { ...errors },
-				bots: bots.map((b) => ({ id: b.id, nick: b.nick || '…', status: b.status, last: b.last, rejoined: b.rejoined }))
+				bots: bots.map((b) => ({ id: b.id, nick: b.nick || '…', status: b.status, last: b.last, rejoined: b.rejoined, disconnect: b.disconnect }))
 			};
 		}
 	};
