@@ -52,6 +52,7 @@ Kod: `infra/autonomy/`. Testy: `tests/autonomy.test.mjs` (część `npm test`).
 | testy nie przeszły przy nowym zgłoszeniu | koder dostaje fragment logu (błąd, oczekiwany element, linia testu) i poprawia; testy od nowa | `fixes.maxTestFixes` (1) |
 | konflikt PR-a z `main` | Opiekun zleca „refresh”: Supervisor scala `main` do gałęzi PR-a (zwykły merge, bez force-push), konflikty rozwiązuje koder, pełne testy, nowy commit, nowe review Codexa | `fixes.maxRefresh` (2) na PR |
 | Codex zgłosił uwagi do aktualnego SHA | Opiekun zleca „codex”: koder poprawia albo uzasadnia nietrafną uwagę (wtedy człowiek), pełne testy, nowy commit, nowe review | `fixes.maxCodexRounds` (2) na PR |
+| `main` przesunął się w trakcie biegu nowego zgłoszenia (#192) | gałąź PR-a powstaje na aktualnym `main`, a przetestowana łatka jest na niego przenoszona (`git apply`, potem `--3way`); opis PR-a podaje obie bazy, pełne CI sprawdza wersję po przeniesieniu. Bez tego zmiana CI na `main` blokowała push (bot nie ma uprawnienia `workflows`) | konflikt łatki z nowym `main` → człowiek (zwykle wystarczy ponownie nadać `automation:ready`) |
 | zbyt wiele PR-ów naraz | Supervisor nie bierze nowego zgłoszenia, gdy otwartych PR-ów automatu jest `maxOpenPrs` (3) lub więcej | – |
 
 Poprawki mają pierwszeństwo przed nowymi zgłoszeniami. Kolejka i liczniki są w `state.json` (`fixQueue`, `fixes`),

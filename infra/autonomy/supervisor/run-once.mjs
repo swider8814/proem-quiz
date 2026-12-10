@@ -15,6 +15,7 @@ import { GitHub } from '../lib/github.mjs';
 import { run, must, cleanEnv } from '../lib/sh.mjs';
 import { classifyChanges, parseNameStatus, parseModeChanges } from '../lib/policy.mjs';
 import { cleanup, freeBytes, removeSandboxDir, trimPrivateRun, GB } from '../lib/disk.mjs';
+import { prepareBranch, pushFailureReason } from '../lib/publish.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -377,18 +378,18 @@ async function work(cfg, state, gh, it) {
 		const results = tested.results;
 		const { ns, verdict, patch } = staged;
 
-		// 4. Publikacja z osobnego checkoutu.
+		// 4. Publikacja z osobnego checkoutu – gałąź na AKTUALNYM main, nie na bazie sprzed biegu (#192).
 		const { authEnv, secret } = await publishEnv(gh, R);
 		const branch = `${cfg.branchPrefix}${N}`;
-		await must('git', ['clone', '--quiet', '--no-tags', '--depth', '50', url, dirs.pub], { env: authEnv, log: logFile, secretValues: secret });
-		await must('git', ['-C', dirs.pub, 'checkout', '--quiet', '-b', branch, base], { env: authEnv, log: logFile });
-		await must('git', ['-C', dirs.pub, 'apply', '--index', '--whitespace=nowarn', '-'], { env: authEnv, input: patch, log: logFile });
-		const pubNs = (await must('git', ['-C', dirs.pub, 'diff', '--cached', '--name-status', '-M', base], { env: authEnv })).stdout;
-		if (pubNs !== ns) throw new Error('Zestaw zmian w checkoutcie publikacji różni się od przetestowanego – przerywam.');
-		await must('git', ['-C', dirs.pub, 'commit', '--quiet', '-m', `${it.title} (#${N})`, '-m', `Automatyzacja: zgłoszenie #${N}, baza ${base.slice(0, 7)}.`], { env: authEnv, log: logFile });
+		await must('git', ['clone', '--quiet', '--no-tags', '--depth', '50', '--branch', cfg.baseBranch, url, dirs.pub], { env: authEnv, log: logFile, secretValues: secret });
+		const mainSha = (await must('git', ['-C', dirs.pub, 'rev-parse', 'HEAD'], { env: authEnv })).stdout.trim();
+		const { pubBase, moved } = await prepareBranch({ dir: dirs.pub, branch, base, mainSha, patch, testedNs: ns, opts: { env: authEnv, log: logFile, secretValues: secret } });
+		step('publish-base', { base, pubBase, moved });
+		const baseNote = moved ? `testy na ${base.slice(0, 7)}, gałąź na ${pubBase.slice(0, 7)}` : `baza ${base.slice(0, 7)}`;
+		await must('git', ['-C', dirs.pub, 'commit', '--quiet', '-m', `${it.title} (#${N})`, '-m', `Automatyzacja: zgłoszenie #${N}, ${baseNote}.`], { env: authEnv, log: logFile });
 		const head = (await must('git', ['-C', dirs.pub, 'rev-parse', 'HEAD'], { env: authEnv })).stdout.trim();
 		const push = await run('git', ['-C', dirs.pub, 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], { env: authEnv, log: logFile, secretValues: secret });
-		if (push.code !== 0) throw new Error(`Push gałęzi ${branch} nie powiódł się (może już istnieje?). Log: ${logFile}`);
+		if (push.code !== 0) throw new Error(pushFailureReason(push.stderr, branch, logFile));
 		step('push', { branch, head });
 
 		const cost = R.report.costUsd ?? 0;
@@ -399,7 +400,9 @@ async function work(cfg, state, gh, it) {
 			handoff || '_(brak)_',
 			'',
 			'## Automatyzacja',
-			`- Baza: \`${base.slice(0, 7)}\`, commit: \`${head.slice(0, 7)}\``,
+			moved
+				? `- Testowane na \`${base.slice(0, 7)}\`, opublikowane na aktualnym \`${cfg.baseBranch}\` \`${pubBase.slice(0, 7)}\` (main przesunął się w trakcie biegu – pełne CI na PR-ze sprawdza wersję po przeniesieniu), commit: \`${head.slice(0, 7)}\``
+				: `- Baza: \`${base.slice(0, 7)}\`, commit: \`${head.slice(0, 7)}\``,
 			`- Testy lokalne: ${results.map((r) => `\`${r.cmd}\` ✓`).join(', ')}`,
 			...results.filter((r) => r.flaky).map((r) => `- ⚠️ Niestabilne (przeszły dopiero przy powtórce): ${r.flaky.map((f) => `\`${f}\``).join(', ')}`),
 			...(R.report.steps.some((x) => x.name.startsWith('coder-tests-')) ? ['- 🔁 Pierwsza wersja nie przeszła testów – koder poprawił ją na podstawie logu.'] : []),
@@ -414,7 +417,7 @@ async function work(cfg, state, gh, it) {
 		step('codex-request', { url: reviewUrl });
 
 		state.update((d) => {
-			d.published[N] = { pr: pr.number, branch, head, base, costUsd: cost, at: new Date().toISOString() };
+			d.published[N] = { pr: pr.number, branch, head, base, pubBase, costUsd: cost, at: new Date().toISOString() };
 			delete d.leases[N];
 		});
 		await gh.removeLabel(N, cfg.labels.running);
@@ -533,7 +536,7 @@ async function fixPr(cfg, state, gh, N, job) {
 		const msg = job.kind === 'refresh' ? `Merge ${cfg.baseBranch} do ${branch} (automat, #${N})` : `Poprawki do uwag Codexa (automat, #${N})`;
 		const commit = (await must('git', ['-C', dirs.pub, 'commit-tree', tree, ...parents.flatMap((p) => ['-p', p]), '-m', msg], { env: authEnv })).stdout.trim();
 		const push = await run('git', ['-C', dirs.pub, 'push', '--quiet', 'origin', `${commit}:refs/heads/${branch}`], { ...env, secretValues: secret });
-		if (push.code !== 0) throw new Error(`Push poprawki na ${branch} odrzucony (gałąź zmieniona?). Log: ${logFile}`);
+		if (push.code !== 0) throw new Error(pushFailureReason(push.stderr, branch, logFile));
 		step('push', { branch, commit });
 
 		const reviewUrl = await requestCodexReview(cfg, state, gh, N, commit, dirs.privHome);
