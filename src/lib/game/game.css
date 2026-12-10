@@ -19,6 +19,7 @@
 	--radius: 0px;
 	--shadow: 6px 6px 0 var(--line);
 	--shadow-sm: 3px 3px 0 var(--line);
+	--depth: 0px; /* grubość paska 3D pod kartą (styl kolorowy) */
 	--tile-text: #111111;
 
 	min-height: 100dvh;
@@ -39,7 +40,8 @@
 	--line: transparent;
 	--bw: 0px;
 	--radius: 14px;
-	--shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.2);
+	--depth: 6px;
+	--shadow: none; /* pasek 3D to dolna ramka – niżej, przy .g-box i .g-tile */
 	--shadow-sm: none;
 	--tile-text: #ffffff;
 	--font: 'Montserrat Variable', system-ui, sans-serif;
@@ -64,6 +66,9 @@
 }
 .game[data-style='calm'] .g-box { color: var(--text); }
 .game[data-style='vivid'] .g-box { color: #1d1236; }
+/* Pasek 3D (#189): dolna ramka zamiast cienia inset. Tło karty sięga pod ramkę, więc pasek to przyciemniony kolor
+   karty z motywu (jak dawniej), a treść wyśrodkowuje się tylko w jasnej części – pasek jest „spodem”, nie wnętrzem. */
+.game[data-style='vivid'] :is(.g-box, .g-tile) { border-bottom: var(--depth) solid rgba(0, 0, 0, 0.2); }
 
 .g-chip {
 	display: inline-flex;
