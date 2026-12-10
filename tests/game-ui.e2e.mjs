@@ -199,10 +199,43 @@ try {
 	// Tablica jak w Kahoot: najpierw punkty sprzed pytania, potem przesunięcia i nowe punkty
 	const scoresNow = () => host.$$eval('.rank li .sc', (els) => els.map((e) => Number(e.textContent)));
 	ok((await scoresNow()).every((x) => x === 0), `tablica startuje od punktów sprzed pytania (${await scoresNow()})`);
+	// #178: zapis punktów w każdej klatce (wiersz = ten sam <li>, bo lista jest kluczowana) – kłódka nie może
+	// restartować liczenia, więc punkty w każdym wierszu tylko rosną.
+	await host.evaluate(() => {
+		let n = 0;
+		window.__scoreLog = [];
+		const tick = () => {
+			if (!window.__scoreLog) return;
+			const row = {};
+			for (const li of document.querySelectorAll('.rank li')) {
+				li.dataset.k ??= String(n++);
+				row[li.dataset.k] = Number(li.querySelector('.sc')?.textContent);
+			}
+			window.__scoreLog.push(row);
+			requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	});
+	const toggleLock = async () => {
+		const pressed = await host.getAttribute('[data-join-lock]', 'aria-pressed');
+		await host.click('[data-join-lock]');
+		await host.waitForFunction((p) => document.querySelector('[data-join-lock]')?.getAttribute('aria-pressed') !== p, pressed);
+	};
+	await sleep(1500);
+	await toggleLock(); // w trakcie liczenia
 	await sleep(3000);
 	const after = await scoresNow();
 	const places = await host.$$eval('.rank li', (els) => els.map((e) => e.querySelector('.pos')?.textContent ?? 'medal'));
 	ok(after.some((x) => x > 0) && after.every((x, i) => i === 0 || after[i - 1] >= x), `potem punkty dobiegają i kolejność według wyników (${after}; ${places})`);
+	await toggleLock();
+	await toggleLock();
+	await toggleLock(); // dołączanie znów otwarte
+	await sleep(1200);
+	const scoreLog = await host.evaluate(() => { const l = window.__scoreLog; window.__scoreLog = null; return l; });
+	const drops = [];
+	for (let i = 1; i < scoreLog.length; i++) for (const k in scoreLog[i]) if (scoreLog[i - 1][k] > scoreLog[i][k]) drops.push(`${k}: ${scoreLog[i - 1][k]}→${scoreLog[i][k]}`);
+	ok(drops.length === 0, `kłódka w trakcie i po liczeniu nie restartuje punktów (#178) ${drops.slice(0, 5)}`);
+	ok(JSON.stringify(await scoresNow()) === JSON.stringify(after), `po kliknięciach kłódki te same punkty (${await scoresNow()})`);
 	await snap(host, '09a-prowadzacy-tablica');
 	await screen.waitForSelector('.rejoin .qr-sm');
 	ok(true, 'między pytaniami ekran widzów pokazuje kod QR do powrotu');
@@ -221,6 +254,8 @@ try {
 	ok((await phones[1].textContent('.g-chip.nick')) === nickBefore, `po powrocie przez kod QR ten sam gracz: ${nickBefore}`);
 	await host.waitForFunction(() => !document.querySelector('.side li.off'));
 	ok(true, 'gracz znów połączony');
+	await sleep(100);
+	ok(JSON.stringify(await scoresNow()) === JSON.stringify(after), `powrót gracza nie liczy punktów od nowa (#178): ${await scoresNow()}`);
 	await host.keyboard.press('Space');
 	// Odliczanie przed pytaniem (domyślnie 5 s) na ekranie i na telefonie
 	await host.waitForSelector('.intro .cd');
