@@ -1,6 +1,12 @@
+# Wersja Node przypięta na sztywno: obraz z tagu „22” mógł jeszcze nie mieć poprawek bezpieczeństwa.
+# Przy kolejnym wydaniu bezpieczeństwa Node 22 podbij tylko tę linię.
+ARG NODE_VERSION=22.24.0
+
 # ── build ────────────────────────────────────────────────────────────────
-FROM node:22-bookworm-slim AS build
+FROM node:${NODE_VERSION}-bookworm-slim AS build
+ARG NODE_VERSION
 WORKDIR /app
+RUN test "$(node --version)" = "v${NODE_VERSION}" || { echo "Oczekiwano Node v${NODE_VERSION}, jest $(node --version)" >&2; exit 1; }
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
 	&& rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
@@ -11,7 +17,9 @@ ENV DATA_DIR=/tmp/build-data
 RUN npm run build && npm prune --omit=dev
 
 # ── runtime ──────────────────────────────────────────────────────────────
-FROM node:22-bookworm-slim
+FROM node:${NODE_VERSION}-bookworm-slim
+ARG NODE_VERSION
+RUN test "$(node --version)" = "v${NODE_VERSION}" || { echo "Oczekiwano Node v${NODE_VERSION}, jest $(node --version)" >&2; exit 1; }
 LABEL org.opencontainers.image.source="https://github.com/swider8814/proem-quiz"
 WORKDIR /app
 # ffmpeg: wycinanie fragmentów audio
