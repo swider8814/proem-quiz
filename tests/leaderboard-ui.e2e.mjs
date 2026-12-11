@@ -79,6 +79,12 @@ try {
 		const first = await screen.evaluate(() => ({ up: document.querySelectorAll('.lb li.up').length, moved: document.querySelectorAll('.lb .moved').length, dash: [...document.querySelectorAll('.lb .pos')].filter((p) => p.textContent.trim() === '–').length }));
 		ok(first.up === 0 && first.moved === 0 && first.dash === 0, `${styleName}: po 1. pytaniu bez strzałek awansu i zielonych pasków (${JSON.stringify(first)})`);
 		await play(1, [5, 6, 7, 8, 9, 0, 1, 2, 3, 4], (i) => i >= 5);
+		// Ekran widzów: kafelek „Skaczące Pingwiny” najpierw stoi na starym miejscu (6.), potem przesuwa się na 1.
+		const rowTop = () => screen.evaluate(() => { const li = [...document.querySelectorAll('.lb li')].find((l) => l.textContent.includes('Skaczące Pingwiny')); const rows = [...document.querySelectorAll('.lb li')]; return li ? { top: li.getBoundingClientRect().top, idx: rows.indexOf(li) } : null; });
+		const startPos = await rowTop();
+		await sleep(2600);
+		const endPos = await rowTop();
+		ok(startPos && endPos && startPos.idx === 5 && endPos.idx === 0 && startPos.top - endPos.top > 100, `${styleName}: ekran widzów – kafelek przesuwa się ze starego miejsca na nowe (${JSON.stringify(startPos)} → ${JSON.stringify(endPos)})`);
 		await screen.waitForFunction(() => document.querySelectorAll('.lb li.up').length >= 5, null, { timeout: 15000 }).catch(() => {});
 		await sleep(2500); // przesunięcie kart, liczniki punktów, powiększenie nazw w 1–3
 
