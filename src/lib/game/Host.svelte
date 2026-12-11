@@ -640,6 +640,9 @@
 				joinHostRecv = m.joinHost;
 				screenClosed = false;
 				if (prevState !== hs.state) wakeCursor();
+				// Tablica wyników także na ekranie widzów: najpierw kolejność sprzed pytania, potem kafelki przesuwają się
+				// na nowe miejsca (wcześniej animacja działała tylko w oknie prowadzącego).
+				if (hs.state === 'leaderboard' && prevState !== 'leaderboard') animateBoard(hs);
 			} else if (m.t === 'eq') {
 				eqLevels = reduceMotion() ? null : unpackLevels(m.l, EQ_BARS);
 				eqSeen = Date.now();
