@@ -214,9 +214,11 @@ try {
 	await host.waitForSelector('.board');
 	await screen.waitForSelector('.board');
 	ok(true, 'spacja w oknie widzów → ranking u prowadzącego i na ekranie');
-	// Tablica wyników: najpierw punkty sprzed pytania, potem przesunięcia i nowe punkty
+	// Pierwsza tablica: bez poprzedniego rankingu, więc bez fazy „sprzed pytania” i bez strzałek awansu –
+	// od razu nowa kolejność, a punkty nabijają się od zera (jeszcze nie końcowe wartości).
 	const scoresNow = () => host.$$eval('.rank li .sc', (els) => els.map((e) => Number(e.textContent)));
-	ok((await scoresNow()).every((x) => x === 0), `tablica startuje od punktów sprzed pytania (${await scoresNow()})`);
+	const firstScores = await scoresNow();
+	ok((await host.locator('.rank li.up, .rank .moved').count()) === 0, 'pierwsza tablica: bez strzałek awansu i zielonych pasków');
 	// #178: zapis punktów w każdej klatce (wiersz = ten sam <li>, bo lista jest kluczowana) – kłódka nie może
 	// restartować liczenia, więc punkty w każdym wierszu tylko rosną.
 	await host.evaluate(() => {
@@ -244,6 +246,8 @@ try {
 	await sleep(3000);
 	const after = await scoresNow();
 	const places = await host.$$eval('.rank li', (els) => els.map((e) => e.querySelector('.pos')?.textContent ?? 'medal'));
+	const sum = (a) => a.reduce((x, y) => x + y, 0);
+	ok(sum(firstScores) < sum(after), `pierwsza tablica: punkty nabijają się od zera (na początku ${firstScores}, potem ${after})`);
 	ok(after.some((x) => x > 0) && after.every((x, i) => i === 0 || after[i - 1] >= x), `potem punkty dobiegają i kolejność według wyników (${after}; ${places})`);
 	await toggleLock();
 	await toggleLock();
