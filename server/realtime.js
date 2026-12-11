@@ -286,6 +286,8 @@ function playerConnection(socket, games) {
 		// Zamknięte dołączanie widać już po wpisaniu PIN-u, a nie dopiero po wypełnieniu formularza.
 		const block = game.joinBlock(str(arg.pass, 100));
 		if (block) return reply(ack, { error: block });
+		// Awatar z telefonu albo wylosowany tutaj – podpowiedź nicka ma jego zwierzę, telefon zaznacza ten awatar (#198).
+		const avatar = game.avatarFor(arg.avatar);
 		reply(ack, {
 			ok: true,
 			title: game.quiz.title,
@@ -295,14 +297,18 @@ function playerConnection(socket, games) {
 			teamMode: game.quiz.settings.teamMode,
 			avatars: game.quiz.settings.avatars !== false,
 			playerLanguage: game.quiz.settings.playerLanguage !== false,
-			suggestion: randomNick(game.quiz.locale, game.takenNicks())
+			avatar,
+			suggestion: randomNick(game.quiz.locale, game.takenNicks(), avatar)
 		});
 	});
 
+	// Nowa podpowiedź nicka: „Losuj ponownie” albo zmiana awatara (wtedy `prev` – ten sam przymiotnik, nowe zwierzę).
 	on(socket, 'suggest', (arg, ack) => {
 		const found = findGame(arg, { allowEnded: false });
 		if (!found.game) return reply(ack, found);
-		reply(ack, { nick: randomNick(found.game.quiz.locale, found.game.takenNicks()) });
+		const game = found.game;
+		const avatar = game.quiz.settings.avatars === false ? null : Number.isInteger(arg.avatar) ? arg.avatar : null;
+		reply(ack, { nick: randomNick(game.quiz.locale, game.takenNicks(), avatar, str(arg.prev, 40)) });
 	});
 
 	on(socket, 'join', (arg, ack) => {

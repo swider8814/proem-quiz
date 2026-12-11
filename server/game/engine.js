@@ -295,13 +295,13 @@ export class Game {
 	 * Sprawdzenie nicka i członków drużyny (dołączanie i zmiana nazwy przez prowadzącego).
 	 * @returns {{ error: string } | { nick: string, members: string[] }}
 	 */
-	checkNames({ nick, random, members, byHost = false }, exceptId = null) {
+	checkNames({ nick, random, members, avatar = null, byHost = false }, exceptId = null) {
 		let finalNick;
 		const mode = this.quiz.settings.nicknameMode;
 		// „Tylko własny”: gracz musi wpisać imię/nick – prośba o losowy jest ignorowana (sprawdzamy wpisany).
 		// Tryb „tylko losowe nicki” dotyczy graczy – prowadzący poprawiający nazwę może ją wpisać (byHost).
 		if (!byHost && (mode === 'random-only' || (random && mode !== 'custom-only'))) {
-			finalNick = randomNick(this.quiz.locale, this.takenNicks(exceptId));
+			finalNick = randomNick(this.quiz.locale, this.takenNicks(exceptId), avatar);
 		} else {
 			const typed = cleanNick(nick);
 			finalNick = this.readableNick(typed);
@@ -327,7 +327,9 @@ export class Game {
 		const active = [...this.players.values()].filter((p) => !p.kicked).length;
 		if (active >= MAX_PLAYERS) return { error: 'full' };
 
-		const names = this.checkNames({ nick, random, members });
+		// Najpierw awatar (wybrany albo wylosowany), potem losowy nick z jego zwierzęciem (#198).
+		const av = this.avatarFor(avatar);
+		const names = this.checkNames({ nick, random, members, avatar: av });
 		if ('error' in names) return names;
 		const finalNick = names.nick;
 		const team = names.members;
@@ -340,7 +342,7 @@ export class Game {
 			deviceId: typeof deviceId === 'string' ? deviceId.slice(0, 64) : null,
 			nick: finalNick,
 			members: team,
-			avatar: this.quiz.settings.avatars === false ? null : Number.isInteger(avatar) && avatar >= 0 && avatar < AVATARS ? avatar : randomInt(AVATARS),
+			avatar: av,
 			score: 0,
 			streak: 0,
 			totalTime: 0,
@@ -353,6 +355,16 @@ export class Game {
 		this.players.set(player.id, player);
 		this.touch();
 		return { player, token: t };
+	}
+
+	/**
+	 * Awatar gracza: wybrany (poprawny numer) albo wylosowany; null, gdy quiz ma wyłączone awatary.
+	 * @param {unknown} avatar
+	 * @returns {number|null}
+	 */
+	avatarFor(avatar) {
+		if (this.quiz.settings.avatars === false) return null;
+		return Number.isInteger(avatar) && avatar >= 0 && avatar < AVATARS ? avatar : randomInt(AVATARS);
 	}
 
 	/**
@@ -437,7 +449,7 @@ export class Game {
 	renameRandom(playerId) {
 		const p = this.players.get(playerId);
 		if (!p || p.kicked) return false;
-		p.nick = randomNick(this.quiz.locale, this.takenNicks(p.id));
+		p.nick = randomNick(this.quiz.locale, this.takenNicks(p.id), p.avatar);
 		this.sendPlayerState(p);
 		this.broadcastLobby();
 		return true;
