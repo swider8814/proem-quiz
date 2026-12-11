@@ -39,6 +39,13 @@ try {
 		await saveQuiz(places);
 		const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 		await ctx.addCookies([{ name: 'pq_session', value: admin.jar.pq_session, url: srv.base }]);
+		await ctx.addInitScript(() => {
+			const play = HTMLMediaElement.prototype.play;
+			HTMLMediaElement.prototype.play = function () {
+				if (this.src.includes('/sounds/music-')) window.__music = this;
+				return play.call(this).catch(() => {});
+			};
+		});
 		const host = waitForHydration(await ctx.newPage());
 		await host.goto(`${srv.base}/panel/quizzes/${id}/host`);
 		await host.click('form[action="?/start"] button');
@@ -78,6 +85,13 @@ try {
 			await sleep(2500);
 			const firstRow2 = await op('.rank.rest li:first-child'), first = await op('.step.s1');
 			ok(firstRow2 > 0.9 && first < 0.5, `${N} graczy: cała lista widoczna (${firstRow2.toFixed(2)}), zanim wjedzie 1. miejsce (${first.toFixed(2)})`);
+		}
+		// „Wycisz muzykę” przed wejściem 1. miejsca (czeka jeszcze zaplanowane wyciszenie) działa od razu.
+		if (places === 10 && N === 40) {
+			const playing = await host.evaluate(() => window.__music && !window.__music.paused);
+			await host.click('button:has-text("Wycisz muzykę")');
+			const muted = await host.waitForFunction(() => window.__music?.paused === true, null, { timeout: 2000 }).then(() => true).catch(() => false);
+			ok(playing && muted, `${N} graczy: „Wycisz muzykę” przed 1. miejscem wycisza od razu (grała: ${playing}, wyciszona: ${muted})`);
 		}
 		await sleep(12_000); // animacje wjazdu stopni, liczników, medali i listy
 

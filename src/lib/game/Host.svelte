@@ -404,6 +404,13 @@
 		if (st === 'ended') {
 			// Muzyka gra jeszcze podczas wjazdu miejsc 4–10 i cichnie tak, żeby skończyć przed dźwiękiem podium.
 			// Planowane raz na wejście w podium (kolejne stany „ended” nie przesuwają wyciszenia).
+			// „Wycisz muzykę” działa od razu także w czasie oczekiwania na zaplanowane wyciszenie (review Codexa).
+			if (musicOff) {
+				clearTimeout(musicFadeTimer);
+				musicFadePlanned = true;
+				music.pause(1000);
+				return;
+			}
 			if (musicFadePlanned) return;
 			musicFadePlanned = true;
 			const startIn = podiumStartIn(set?.podiumSound ?? 'fanfare', podiumAt(0));
