@@ -348,6 +348,7 @@ export const quizSaveSchema = z.object({
 		defaultTimeLimit: z.number().int().min(5).max(240),
 		countdown: z.number().int().min(0).max(10).default(5),
 		podiumSound: z.enum(PODIUM_SOUNDS).default('fanfare'),
+		podiumPlaces: z.union([z.literal(3), z.literal(10)]).default(10),
 		podiumAudio: customAudio,
 		music: z.preprocess((v) => (typeof v === 'string' && v in LEGACY_MUSIC ? LEGACY_MUSIC[v] : v), z.enum(MUSIC_KINDS)).default('background'),
 		musicAudio: customAudio,

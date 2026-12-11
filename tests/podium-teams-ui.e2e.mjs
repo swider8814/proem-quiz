@@ -89,13 +89,16 @@ try {
 						return [...li.querySelectorAll('.nm-main, .members')].every((t) => { const tr = g(t); return tr.top >= lr.top - 1 && tr.bottom <= lr.bottom + 1; });
 					});
 					const memFits = [...document.querySelectorAll('.rank.rest .mem-list')].every((m) => g(m).right <= g(m.closest('li')).right + 1);
-					const left = rows.map((li) => g(li.querySelector('.nm-main')).left);
+					// Ostatnie miejsce przy nieparzystej liczbie stoi na środku (#197) – sprawdzane osobno, nie w kolumnach.
+					const oddLast = rows.length % 2 === 1 && getComputedStyle(document.querySelector('.rank.rest')).gridTemplateColumns.split(' ').length === 4 ? rows[rows.length - 1] : null;
+					const odd = oddLast ? { off: Math.abs((g(oddLast).left + g(oddLast).right) / 2 - (list.left + list.right) / 2), dw: Math.abs(g(oddLast).width - g(rows[0]).width) } : null;
+					const left = rows.filter((li) => li !== oddLast).map((li) => g(li.querySelector('.nm-main')).left);
 					const col = (x) => left.filter((l) => Math.abs(l - x) < 200);
 					const cs = sumEl && getComputedStyle(sumEl);
 					const rgb = (v) => (v.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
 					return {
 						cell: !!document.querySelector('.rank.rest li.sum-cell'),
-						rows: rows.length, heights, inside, memFits,
+						rows: rows.length, heights, inside, memFits, odd,
 						leftSpread: Math.max(...[left[0], left[left.length - 1]].map((x) => Math.max(...col(x)) - Math.min(...col(x)))),
 						bottom: Math.max(podium.bottom, list.bottom, sumEl ? g(sumEl).bottom : 0),
 						boardBottom: board.bottom,
@@ -108,6 +111,7 @@ try {
 				ok(r.rows === 7, `${tag} 7 wierszy (miejsca 4–10)`);
 				ok(Math.max(...r.heights) - Math.min(...r.heights) <= 1, `${tag} wiersze tej samej wysokości (${Math.min(...r.heights).toFixed(1)}–${Math.max(...r.heights).toFixed(1)} px)`);
 				ok(r.inside && r.memFits, `${tag} nazwa i członkowie mieszczą się w karcie`);
+				if (r.odd) ok(r.odd.off <= 2 && r.odd.dw <= 2, `${tag} ostatnie miejsce wyśrodkowane, w szerokości kolumny (odchylenie ${r.odd.off.toFixed(1)} px, różnica szerokości ${r.odd.dw.toFixed(1)} px)`);
 				ok(r.leftSpread <= 1, `${tag} nazwy w kolumnie zaczynają się w jednej linii (${r.leftSpread.toFixed(1)} px)`);
 				ok(!r.overlap && r.bottom <= r.boardBottom + 1 && !r.scroll, `${tag} podium, lista i podsumowanie mieszczą się w ekranie (${r.bottom.toFixed(0)} ≤ ${r.boardBottom.toFixed(0)})`);
 				if (r.sum) ok(contrast(r.sum.fg, r.sum.bg) >= 4.5, `${tag} podsumowanie czytelne (kontrast ${contrast(r.sum.fg, r.sum.bg).toFixed(1)}:1)`);

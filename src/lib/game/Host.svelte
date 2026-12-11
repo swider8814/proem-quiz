@@ -52,7 +52,7 @@
 		imageReveal?: { cols: number; rows: number; order: number[]; durationMs: number };
 	};
 	type GameSettings = {
-		teamMode: boolean; podiumSound?: PodiumSound; podiumUrl?: string | null; music?: MusicKind; musicUrl?: string | null; musicLobby?: boolean; musicQuestions?: boolean;
+		teamMode: boolean; podiumSound?: PodiumSound; podiumPlaces?: 3 | 10; podiumUrl?: string | null; music?: MusicKind; musicUrl?: string | null; musicLobby?: boolean; musicQuestions?: boolean;
 		teamTalk?: number; streakBonus?: boolean; lateJoin?: boolean; shuffleQuestions?: boolean; shuffleAnswers?: boolean; phoneAnswerText?: boolean; playerLanguage?: boolean;
 	};
 	/** Przełączniki w panelu „Ustawienia” w poczekalni (serwer przyjmuje te same klucze – LOBBY_SETTINGS w engine.js). */
@@ -1027,25 +1027,28 @@
 					{/if}
 			</section>
 		{:else if hs.state === 'leaderboard' || hs.state === 'ended'}
-			<section class="board" class:ended={hs.state === 'ended'} bind:this={boardEl}>
+			<!-- „Tylko podium” (ustawienie quizu): bez listy 4–10, podium większe i wyśrodkowane w pionie. -->
+			<section class="board" class:ended={hs.state === 'ended'} class:only={hs.state === 'ended' && hs.settings?.podiumPlaces === 3} bind:this={boardEl}>
 				<h1>{hs.state === 'ended' ? L.podium : L.leaderboard}</h1>
 				{#if hs.state === 'ended' && hs.ranking?.length}
 					<div class="podium" bind:this={podiumEl} style:--pk={pk}>
 						{#each [1, 0, 2] as idx}
 							{#if hs.ranking[idx]}
 								<div class="step s{idx + 1}" in:fly|global={{ y: 260, delay: PODIUM_DELAY[idx], duration: 800, easing: backOut }}>
-									<div class="pod-top">
-										{#if hs.ranking[idx].avatar != null}<Avatar id={hs.ranking[idx].avatar ?? 0} size="4.2em" animated />{/if}
-									</div>
-									<span class="who">{hs.ranking[idx].nick}</span>
-									{#if hs.ranking[idx].members?.length}<span class="members">{hs.ranking[idx].members?.join(', ')}</span>{/if}
-									<!-- Punkty „nabijają się” od zera po wjeździe stopnia, a na koniec wskakuje medal. -->
-									<div class="g-box block">
-										<span class="medal-slot" style:--ms={`calc(${idx === 0 ? 10 : idx === 1 ? 7.5 : 5.6}vh * var(--pk, 1))`}>
+									<!-- Medal „zawieszony” pod awatarem, na tle gry – na stopniu w kolorze medalu ginął (#197).
+									     Zwycięzca podskakuje, gdy wskakuje jego medal, potem buja się mocniej niż pozostali. -->
+									<div class="pod-top" class:win={idx === 0} style:--medal-at={`${PODIUM_DELAY[idx] + 700 + PODIUM_COUNT}ms`}>
+										{#if hs.ranking[idx].avatar != null}<span class="pod-av"><Avatar id={hs.ranking[idx].avatar ?? 0} size="100%" animated /></span>{/if}
+										<span class="medal-slot" class:solo={hs.ranking[idx].avatar == null} style:--ms={`calc(${idx === 0 ? 8 : idx === 1 ? 6.2 : 5.4}vh * var(--pk, 1) * var(--big, 1))`}>
 											<span class="medal-in" in:scale|global={{ start: 0.2, delay: PODIUM_DELAY[idx] + 700 + PODIUM_COUNT, duration: 500, easing: backOut }}>
 												<Medal place={idx + 1} size="100%" />
 											</span>
 										</span>
+									</div>
+									<span class="who">{hs.ranking[idx].nick}</span>
+									{#if hs.ranking[idx].members?.length}<span class="members">{hs.ranking[idx].members?.join(', ')}</span>{/if}
+									<!-- Punkty „nabijają się” od zera po wjeździe stopnia. -->
+									<div class="g-box block">
 										<span class="pts"><CountUp to={hs.ranking[idx].score} delay={PODIUM_DELAY[idx] + 700} duration={PODIUM_COUNT} /></span>
 									</div>
 								</div>
@@ -1080,11 +1083,13 @@
 					</div>
 				</div>
 				{:else}
-					{@const rest = hs.ranking?.slice(3) ?? []}
+					{@const rest = hs.settings?.podiumPlaces === 3 ? [] : (hs.ranking?.slice(3) ?? [])}
 					{@const sm = hs.summary}
 					{@const sumDelay = PODIUM_REST + rest.length * 110 + 300}
-					<!-- Przy nieparzystej liczbie miejsc 4–10 ostatnia komórka drugiej kolumny zostaje pusta (bez karty). -->
-					<ol class="rank rest" class:teams={rest.some((r) => r.members?.length)} class:fill-end={!sm || sumHidden} class:single={rest.length <= 3} style:grid-template-rows={`repeat(${rest.length <= 3 ? rest.length : Math.ceil(rest.length / 2)}, auto)`}>
+					<!-- Miejsca 4–10 wierszami (4 | 5, 6 | 7…); przy nieparzystej liczbie ostatnie miejsce wyśrodkowane pod siatką,
+					     w szerokości kolumny – bez pustej komórki (#197). Do 3 miejsc jedna kolumna. -->
+					{#if rest.length}
+					<ol class="rank rest" class:teams={rest.some((r) => r.members?.length)} class:fill-end={!sm || sumHidden} class:single={rest.length <= 3}>
 						{#each rest as r, i (r.id)}
 							<li class="g-box" in:fly|global={{ x: -50, delay: PODIUM_REST + i * 110, duration: 400 }}>
 								<span class="pos">{r.rank}.</span>
@@ -1093,6 +1098,7 @@
 							</li>
 						{/each}
 					</ol>
+					{/if}
 					{#if sm}
 						<!-- Podsumowanie gry pod listą – wypełnia dół ekranu czymś ciekawym dla sali. -->
 						<div class="summary g-box fill-end" class:gone={sumHidden} in:fly|global={{ y: 30, delay: sumDelay, duration: 500 }}>
@@ -1265,7 +1271,15 @@
 	.tick { display: inline-flex; }
 	.answers.with-images .g-tile { min-height: 0; padding: 0.6vh 1.2vw; }
 	.ans-img { height: 13vh; max-width: 40%; object-fit: contain; background: #fff; border-radius: 0.3em; }
-	.pod-top { display: flex; align-items: flex-end; gap: 0.2em; }
+	.pod-top { display: flex; flex-direction: column; align-items: center; }
+	.pod-av { display: block; width: calc(4.2em * var(--big, 1)); height: calc(4.2em * var(--big, 1)); }
+	/* Medal zachodzi lekko na dół awatara („na szyi”), na tle gry – widoczny w każdym motywie. */
+	.pod-av + .medal-slot { margin-top: calc(var(--ms) * -0.32); position: relative; }
+	/* Zwycięzca: 3 podskoki, gdy wskakuje jego medal, potem mocniejsze bujanie. Bez ruchu przy „ogranicz ruch”. */
+	.pod-top.win .pod-av { animation: pod-hop 0.9s ease-out var(--medal-at, 0ms) 1 both, pod-sway 2s ease-in-out calc(var(--medal-at, 0ms) + 900ms) infinite; transform-origin: 50% 90%; }
+	@keyframes pod-hop { 0%, 100% { transform: translateY(0); } 15% { transform: translateY(-22%); } 33% { transform: translateY(0); } 48% { transform: translateY(-14%); } 64% { transform: translateY(0); } 78% { transform: translateY(-6%); } }
+	@keyframes pod-sway { 0%, 100% { transform: rotate(-6deg) translateY(0); } 50% { transform: rotate(6deg) translateY(-4%); } }
+	@media (prefers-reduced-motion: reduce) { .pod-top.win .pod-av { animation: none; } }
 	.player { display: inline-flex; align-items: center; gap: 0.4em; }
 	.members { font-weight: 600; font-size: 0.8em; }
 	/* Przygaszony, ale pełny kolor (nie opacity) – na białym boksie kontrast ok. 8:1. */
@@ -1442,16 +1456,21 @@
 		display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 	}
 	.block { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; }
-	.s1 .block { height: calc(21vh * var(--pk, 1)); background: var(--accent); } .s2 .block { height: calc(15.5vh * var(--pk, 1)); } .s3 .block { height: calc(11.5vh * var(--pk, 1)); }
+	.s1 .block { height: calc(21vh * var(--pk, 1) * var(--big, 1)); background: var(--accent); } .s2 .block { height: calc(15.5vh * var(--pk, 1) * var(--big, 1)); } .s3 .block { height: calc(11.5vh * var(--pk, 1) * var(--big, 1)); }
 	/* Delikatne kolory stopni: srebrny i brązowy (złoty = kolor akcentu motywu). */
 	.s2 .block { background: #e9edf2; } .s3 .block { background: #f3dcc6; }
-	.block { gap: 0.15em; color: #111; } .block .pts { font-size: 1.2em; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
-	.medal-slot { width: var(--ms); height: var(--ms); display: grid; place-items: center; } .medal-in { display: block; }
+	.block { gap: 0.15em; color: #111; } .block .pts { font-size: 1.6em; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+	.medal-slot { width: var(--ms); height: var(--ms); display: grid; place-items: center; flex: none; } .medal-in { display: block; width: 100%; height: 100%; }
 	.podium { font-size: calc(1em * var(--pk, 1)); }
-	.step { width: calc(14vw * var(--pk, 1)); }
+	.step { width: calc(14vw * var(--pk, 1) * var(--big-w, 1)); }
 	/* Podium: grupa (stopnie + lista + podsumowanie) wyśrodkowana w pionie pod tytułem. */
 	.board.ended > .podium { margin-top: auto; }
 	.board.ended > .fill-end { margin-bottom: auto; }
+	/* „Tylko podium”: większe stopnie, awatary i punkty; podium na środku między tytułem a paskiem podsumowania. */
+	.board.only { --big: 1.45; --big-w: 1.4; }
+	.board.only > .podium { margin-block: auto; font-size: calc(1.3em * var(--pk, 1)); }
+	.board.only .who { font-size: min(1.3em, calc(2.6vw * var(--pk, 1))); }
+	.board.only > .summary { margin-bottom: 0; }
 	.place { font-size: 3em; font-weight: 900; line-height: 1; }
 	.rank { list-style: none; padding: 0; margin: 0; width: min(60vw, 900px); display: flex; flex-direction: column; gap: 1vh; }
 	.rank li { display: flex; align-items: center; gap: 1em; padding: 0.6em 1em; font-weight: 800; font-size: 1.2em; }
@@ -1525,8 +1544,13 @@
 	}
 	/* Podium: miejsca 4–10 w dwóch kolumnach (4–7 i 8–10) pod stopniami. */
 	.podium { flex: none; }
-	.rank.rest { flex: none; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; column-gap: 1.5vw; row-gap: 0.8vh; width: min(84vw, 1300px); max-width: 100%; }
-	.rank.rest.single { grid-template-columns: 1fr; width: min(42vw, 640px); }
+	.rank.rest { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row; column-gap: 1.5vw; row-gap: 0.8vh; width: min(84vw, 1300px); max-width: 100%; }
+	/* Każde miejsce zajmuje 2 z 4 kolumn (= połowa siatki); ostatnie przy nieparzystej liczbie – kolumny 2–3,
+	   czyli dokładnie na środku i w szerokości zwykłego miejsca, niezależnie od paddingu i ramki karty. */
+	.rank.rest > li { grid-column: span 2; min-width: 0; }
+	.rank.rest:not(.single) > li:last-child:nth-child(odd) { grid-column: 2 / span 2; }
+	.rank.rest.single { grid-template-columns: minmax(0, 1fr); width: min(42vw, 640px); }
+	.rank.rest.single > li { grid-column: auto; }
 	.rank.rest li { font-size: 1em; padding: 0.35em 0.9em; }
 	/* Drużyny: każdy wiersz ma miejsce na dwie linie (nazwa + członkowie), także bez członków – obie kolumny trzymają
 	   jedną siatkę, a członkowie nie nachodzą na dolną krawędź karty. Za długa lista członków kończy się wielokropkiem. */
@@ -1574,7 +1598,8 @@
 		.controls { flex-wrap: wrap; gap: 0.5em; }
 		.controls .spacer { display: none; }
 		.rank, .rank.rest { width: 100%; }
-		.rank.rest { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; }
+		.rank.rest { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
+		.rank.rest > li, .rank.rest:not(.single) > li:last-child:nth-child(odd) { grid-column: auto; }
 		.controls .g-btn { flex: 1 1 calc(50% - 0.5em); justify-content: center; min-width: 0; white-space: normal; }
 		.controls .g-btn.primary { flex-basis: 100%; margin-left: 0; order: 1; }
 		.controls .err, .controls .screen-on { flex: 1 1 100%; }
