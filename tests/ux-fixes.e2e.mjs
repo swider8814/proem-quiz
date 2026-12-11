@@ -108,6 +108,18 @@ try {
 		await se.waitForSelector('input[aria-label="Twój nick"]');
 		ok(true, 'przycisk przełącza na pole własnego nicka');
 	}
+	// #201: iPhone SE 1. gen. (320×568) – „Wpisz własny nick” jako link, nie przykryty w połowie przez pasek „Dołącz do gry”.
+	{
+		const se1 = await (await browser.newContext({ ...devices['iPhone SE'], viewport: { width: 320, height: 568 } })).newPage();
+		await se1.goto(`${srv.base}/play?pin=${pin}`);
+		await se1.waitForSelector('button.own-nick');
+		await se1.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+		const m = await se1.evaluate(() => {
+			const own = document.querySelector('button.own-nick').getBoundingClientRect(), bar = document.querySelector('.join-bar').getBoundingClientRect();
+			return { h: Math.round(own.height), top: Math.round(own.top), bottom: Math.round(own.bottom), barTop: Math.round(bar.top) };
+		});
+		ok(m.h >= 44 && (m.bottom <= m.barTop || m.top >= m.barTop), `320×568: „Wpisz własny nick” ≥ 44 px i nie przykryty w połowie przez pasek ${JSON.stringify(m)}`);
+	}
 	await snap(host, 'ux-04-prowadzacy-lobby');
 	// Pasek prowadzącego: „Zaczynamy” jako jedyny przycisk główny, na końcu paska.
 	const bar = await host.$$eval('.controls .g-btn', (bs) => bs.map((b) => ({ t: b.textContent.trim(), primary: b.classList.contains('primary') })));
