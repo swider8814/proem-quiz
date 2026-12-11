@@ -129,7 +129,7 @@ q = await toQuestion();
 {
 	const [b1, b2] = boards;
 	const before = new Map(b1.ranking.map((r) => [r.id, r]));
-	ok(b1.ranking.every((r) => r.prevScore === 0 && r.prevRank >= 1), 'pierwsza tablica: punkty sprzed pytania = 0');
+	ok(b1.ranking.every((r) => !('prevRank' in r) && !('prevScore' in r)), 'pierwsza tablica: bez poprzednich miejsc (kolejność dołączenia to nie ranking – bez strzałek awansu)');
 	ok(b2.ranking.every((r) => r.prevScore === before.get(r.id)?.score && r.prevRank === before.get(r.id)?.rank), 'druga tablica: poprzednie miejsca i punkty z pierwszej tablicy');
 }
 const rvText = nextState(p1, (s) => s.state === 'reveal');

@@ -864,7 +864,9 @@ export class Game {
 			v.distribution = this.distribution();
 		}
 		if (this.state === 'leaderboard' || this.state === 'ended') {
-			const prev = this.prevRanks ?? new Map();
+			// Poprzednie miejsca tylko wtedy, gdy sala widziała już jakiś ranking – po pierwszym pytaniu „poprzednie
+			// miejsca” to kolejność dołączenia, więc strzałki awansu („↑ 54”) i zielone paski nie miałyby sensu.
+			const prev = this.prevRanksShown ? (this.prevRanks ?? new Map()) : new Map();
 			v.ranking = this.ranking()
 				.slice(0, 10) // między pytaniami i na podium: pierwsza dziesiątka
 				.map((r) => {

@@ -75,6 +75,9 @@ try {
 		await play(0, [...TEAMS.keys()], () => true);
 		ok((await screen.locator('.lb li').count()) === 10, `${styleName}: tablica po 1. pytaniu`);
 		await sleep(4000);
+		// Po 1. pytaniu nie ma poprzedniego rankingu (kolejność dołączenia to nie miejsca) – bez strzałek i zielonych pasków.
+		const first = await screen.evaluate(() => ({ up: document.querySelectorAll('.lb li.up').length, moved: document.querySelectorAll('.lb .moved').length, dash: [...document.querySelectorAll('.lb .pos')].filter((p) => p.textContent.trim() === '–').length }));
+		ok(first.up === 0 && first.moved === 0 && first.dash === 0, `${styleName}: po 1. pytaniu bez strzałek awansu i zielonych pasków (${JSON.stringify(first)})`);
 		await play(1, [5, 6, 7, 8, 9, 0, 1, 2, 3, 4], (i) => i >= 5);
 		await screen.waitForFunction(() => document.querySelectorAll('.lb li.up').length >= 5, null, { timeout: 15000 }).catch(() => {});
 		await sleep(2500); // przesunięcie kart, liczniki punktów, powiększenie nazw w 1–3

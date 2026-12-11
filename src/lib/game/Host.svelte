@@ -364,7 +364,8 @@
 	let boardTimer: ReturnType<typeof setTimeout> | undefined;
 	function animateBoard(s: HS) {
 		clearTimeout(boardTimer);
-		const moved = s.ranking?.some((r) => r.prevRank !== r.rank || r.prevScore !== r.score);
+		// Bez poprzedniego rankingu (pierwsze pytanie) nie ma czego animować – od razu nowa kolejność.
+		const moved = s.ranking?.some((r) => r.prevRank != null && (r.prevRank !== r.rank || r.prevScore !== r.score));
 		boardBefore = !!moved && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (boardBefore) boardTimer = setTimeout(() => (boardBefore = false), BOARD_HOLD);
 	}
