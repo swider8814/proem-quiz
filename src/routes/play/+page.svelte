@@ -531,7 +531,7 @@
 		<header class="top">
 			<span class="g-chip nick">{#if gs.me.avatar != null}<Avatar id={gs.me.avatar} size="1.6em" />{/if}<span class="nick-text">{gs.me.nick}</span></span>
 			<!-- Na rankingu i na końcu punkty są w środku ekranu – bez powtarzania ich w nagłówku. -->
-			{#if gs.state !== 'leaderboard' && gs.state !== 'ended'}<span class="g-chip score">{pts(gs.me.score)} {L.points}</span>{/if}
+			{#if gs.state !== 'leaderboard' && gs.state !== 'ended'}<span class="g-chip score">{pts(gs.me.score)} {L.points(gs.me.score)}</span>{/if}
 		</header>
 
 		{#if gs.state === 'lobby'}
@@ -681,7 +681,9 @@
 					{#if gs.me.avatar != null && !(gs.state === 'ended' && gs.rank && gs.rank <= 3)}<div class="medal-wrap"><Avatar id={gs.me.avatar} size="4.5rem" animated /></div>{/if}
 					{#if gs.rank}
 						{#if gs.state === 'ended' && gs.rank <= 3}<div class="medal-wrap" in:scale={{ start: 0.3, duration: 700, delay: 300, easing: backOut }}><Medal place={gs.rank} size="5rem" /></div>{/if}
-						<p class="place">{gs.rank}.</p><p>{L.place}{#if gs.players}{' · '}{L.inGame(gs.players)}{/if}</p>
+						<!-- „Twoje miejsce / 3 z 51”: liczba bez kropki (kropka to polski liczebnik porządkowy), dopisek mniejszy i jaśniejszy. -->
+						<p class="your-place">{L.yourPlace}</p>
+						<p class="place-line"><span class="place">{gs.rank}</span>{#if gs.players}{' '}<span class="of">{L.ofPlayers(gs.players)}</span>{/if}</p>
 						<!-- Zmiana miejsca tylko na własnym telefonie: awans na zielono, spadek spokojnie (bez czerwieni i strzałki w dół). -->
 						{#if gs.state === 'leaderboard' && gs.prevRank != null && gs.prevRank !== gs.rank}
 							{#if gs.prevRank > gs.rank}
@@ -691,9 +693,15 @@
 							{/if}
 						{/if}
 					{/if}
-					<p class="g-chip">{pts(gs.me.score)} {L.points}</p>
+					<p class="g-chip">{pts(gs.me.score)} {L.points(gs.me.score)}</p>
 					{#if gs.state !== 'ended'}
-						<p>{gs.rank === 1 ? L.leader : `${pts(gs.behindBy ?? 0)} ${L.behind}`}</p>
+						{#if gs.rank === 1}
+							<p>{L.leader}</p>
+						{:else if gs.rank && gs.behindBy === 0}
+							<p>{L.tied}</p>
+						{:else if gs.rank && gs.behindBy}
+							<p>{L.toMoveUp(gs.behindBy, pts(gs.behindBy))}</p>
+						{/if}
 					{:else}
 						<p>{L.thanks}</p>
 					{/if}
@@ -837,7 +845,12 @@
 	.nick-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.medal-wrap { display: flex; justify-content: center; }
 	.toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(92vw, 420px); background: #111; color: #fff; padding: 12px 16px; border-radius: 12px; font-weight: 700; text-align: center; z-index: 20; }
-	.place { font-size: 4rem; font-weight: 900; line-height: 1; }
+	/* Etykieta spokojna (nie nagłówek), żeby główna była liczba; blisko liczby, do której należy. */
+	.msg .your-place { font-size: 0.95rem; font-weight: 700; margin-bottom: -4px; color: #5c5c66; color: color-mix(in srgb, currentColor 70%, transparent); }
+	.place-line { display: flex; justify-content: center; align-items: baseline; gap: 0.3em; flex-wrap: wrap; }
+	.place { font-size: 4rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+	/* Dopisek „z 51”: duży tekst pogrubiony (≥ 18,7 px), 65% koloru tekstu karty – kontrast jak w .moved.was. */
+	.place-line .of { font-size: 1.4rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: #5c5c66; color: color-mix(in srgb, currentColor 65%, transparent); }
 	/* Zmiana miejsca: jeden wiersz także na 320 px. Awans – zielony jak na ekranie prowadzącego, poprzednie miejsce – szary tekst. */
 	.msg .moved { align-self: center; display: inline-flex; align-items: center; gap: 0.35em; white-space: nowrap; font-size: 0.95rem; font-weight: 800; }
 	.msg .moved.up { color: #1f8f3a; background: #e6f7ea; border-radius: 999px; padding: 0.15em 0.7em; }
