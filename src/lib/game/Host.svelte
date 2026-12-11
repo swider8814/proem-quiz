@@ -24,6 +24,7 @@
 	import { logoFor, shapeColor, themeVars, type GameTheme } from './theme.js';
 	import { ClipAnalyser, EQ_BARS, packLevels, unpackLevels } from './visualizer.js';
 	import { reduceMotion } from '#lib/motion.js';
+	import { fitNick } from './fit-nick.js';
 	import { workerTimers } from './worker-timers.js';
 
 	/**
@@ -1039,13 +1040,14 @@
 									     Zwycięzca podskakuje, gdy wskakuje jego medal, potem buja się mocniej niż pozostali. -->
 									<div class="pod-top" class:win={idx === 0} style:--medal-at={`${PODIUM_DELAY[idx] + 700 + PODIUM_COUNT}ms`}>
 										{#if hs.ranking[idx].avatar != null}<span class="pod-av"><Avatar id={hs.ranking[idx].avatar ?? 0} size="100%" animated /></span>{/if}
-										<span class="medal-slot" class:solo={hs.ranking[idx].avatar == null} style:--ms={`calc(${idx === 0 ? 8 : idx === 1 ? 6.2 : 5.4}vh * var(--pk, 1) * var(--big, 1))`}>
+										<span class="medal-slot" class:solo={hs.ranking[idx].avatar == null} style:--ms={`min(calc(${idx === 0 ? 8 : idx === 1 ? 6.2 : 5.4}vh * var(--pk, 1) * var(--big, 1)), calc(${idx === 0 ? 2.6 : idx === 1 ? 2.1 : 1.9}em * var(--big, 1)))`}>
 											<span class="medal-in" in:scale|global={{ start: 0.2, delay: PODIUM_DELAY[idx] + 700 + PODIUM_COUNT, duration: 500, easing: backOut }}>
 												<Medal place={idx + 1} size="100%" />
 											</span>
 										</span>
 									</div>
-									<span class="who">{hs.ranking[idx].nick}</span>
+									<!-- Słowa w osobnych elementach: nick łamie się tylko między słowami, a zbyt długie słowo zmniejsza czcionkę (#208). -->
+									<span class="who" use:fitNick>{#each hs.ranking[idx].nick.split(' ') as w, wi}{#if wi > 0}{' '}{/if}<span class="w">{w}</span>{/each}</span>
 									{#if hs.ranking[idx].members?.length}<span class="members">{hs.ranking[idx].members?.join(', ')}</span>{/if}
 									<!-- Punkty „nabijają się” od zera po wjeździe stopnia. -->
 									<div class="g-box block">
@@ -1273,7 +1275,8 @@
 	.ans-img { height: 13vh; max-width: 40%; object-fit: contain; background: #fff; border-radius: 0.3em; }
 	.pod-top { display: flex; flex-direction: column; align-items: center; }
 	.pod-av { display: block; width: calc(4.2em * var(--big, 1)); height: calc(4.2em * var(--big, 1)); }
-	/* Medal zachodzi lekko na dół awatara („na szyi”), na tle gry – widoczny w każdym motywie. */
+	/* Medal zachodzi lekko na dół awatara („na szyi”), na tle gry – widoczny w każdym motywie. Rozmiar z wysokości ekranu,
+	   ale nie większy niż ok. 60% awatara – na ekranie pionowym (iPad) medal nie przerasta zwierzątka. */
 	.pod-av + .medal-slot { margin-top: calc(var(--ms) * -0.32); position: relative; }
 	/* Zwycięzca: 3 podskoki, gdy wskakuje jego medal, potem mocniejsze bujanie. Bez ruchu przy „ogranicz ruch”. */
 	.pod-top.win .pod-av { animation: pod-hop 0.9s ease-out var(--medal-at, 0ms) 1 both, pod-sway 2s ease-in-out calc(var(--medal-at, 0ms) + 900ms) infinite; transform-origin: 50% 90%; }
@@ -1446,9 +1449,11 @@
 	.board.ended > h1 { position: relative; z-index: 6; }
 	.podium { display: flex; align-items: flex-end; gap: 2vw; }
 	.step { display: flex; flex-direction: column; align-items: center; gap: 0.5em; }
-	/* Nick na podium nie łamie się w środku słowa na wąskim ekranie (iPad pionowo): czcionka nie większa niż szerokość
-	   stopnia (14vw × pk) pozwala na ok. 10 liter; dłuższe słowo dopiero wtedy się zawija. */
-	.who { font-weight: 900; font-size: min(1.3em, calc(2.1vw * var(--pk, 1))); text-align: center; overflow-wrap: anywhere; }
+	/* Nick na podium (#208): szerokość stopnia, łamanie tylko między słowami; zbyt długie słowo zmniejsza czcionkę (fitNick). */
+	.who { display: block; width: 100%; font-weight: 900; font-size: min(1.3em, calc(2.1vw * var(--pk, 1))); text-align: center; text-wrap: balance; }
+	.who .w { white-space: nowrap; }
+	/* Ostatnia deska ratunku: słowo dłuższe niż stopień przy najmniejszej czcionce (np. 20 liter bez spacji). */
+	.who.force-break { overflow-wrap: anywhere; } .who.force-break .w { white-space: normal; }
 	/* Członkowie drużyny na podium (#190): maks. 2 linie z wielokropkiem, wyrównane długością. Długa lista nie podnosi
 	   kolumny, więc fitPodium() nie zmniejsza przez nią podium i nie chowa podsumowania. */
 	.step > .members {
