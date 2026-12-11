@@ -268,6 +268,8 @@
 	 * przyciągnięcie przewijania (scroll-snap) mogło zostawić ją uciętą przy krawędzi.
 	 */
 	function pickAvatar(i: number, el: HTMLElement) {
+		// W trakcie dołączania postać się nie zmienia – inaczej `join` mógłby wysłać nick z poprzednim zwierzęciem i nowy awatar.
+		if (busy) return;
 		// Losowy nick idzie za awatarem (to samo zwierzę, przymiotnik w pasującej formie). Wpisany nick (`nick`) się nie zmienia.
 		if (avatar !== i && info && info.nicknameMode !== 'custom-only') suggest(i, suggestion);
 		avatar = i;
@@ -379,8 +381,8 @@
 		e.preventDefault();
 		error = '';
 		busy = true;
-		// Zmiana awatara tuż przed „Dołącz”: czekamy na nick z nowym zwierzęciem.
-		if (suggesting) await suggesting;
+		// Zmiana awatara tuż przed „Dołącz”: czekamy na nick z nowym zwierzęciem – na ostatnią prośbę, nie tylko na tę sprzed kliknięcia.
+		while (suggesting) await suggesting;
 		const useOwn = ownNick && info?.nicknameMode !== 'random-only';
 		const r = await ask<{ ok?: boolean; error?: string; token?: string; pin?: string; teamMode?: boolean }>(socket!, 'join', {
 			pin,

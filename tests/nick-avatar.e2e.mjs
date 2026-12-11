@@ -76,6 +76,38 @@ try {
 	await ph2.waitForSelector('text=Jesteś w grze!');
 	await host.waitForSelector(`.player:has-text("${own}")`);
 	ok(await fits(ph2, '.g-chip.nick'), 'najdłuższy nick (20 znaków) mieści się w chipie na 320 px');
+
+	// Telefon 3 (uwaga Codexa w PR #203): wolne łącze – kaczuszka, „Dołącz do gry” i wilk, zanim przyjdzie podpowiedź.
+	// Telefon nie może wysłać starego nicka („… Sowa”) z awatarem wilka. Prośby `suggest` opóźniamy o 1,5 s.
+	const ctx3 = await browser.newContext(phone);
+	await ctx3.addInitScript(() => {
+		const slow = (data) => window.__slowSuggest && typeof data === 'string' && data.includes('"suggest"');
+		const ws = WebSocket.prototype.send;
+		WebSocket.prototype.send = function (data) {
+			if (slow(data)) setTimeout(() => ws.call(this, data), 1500);
+			else ws.call(this, data);
+		};
+		const xhr = XMLHttpRequest.prototype.send;
+		XMLHttpRequest.prototype.send = function (body) {
+			if (slow(body)) setTimeout(() => xhr.call(this, body), 1500);
+			else xhr.call(this, body);
+		};
+	});
+	const ph3 = waitForHydration(await ctx3.newPage());
+	await ph3.goto(`${srv.base}/play`);
+	await ph3.fill('#pin', pin);
+	await ph3.click('button:has-text("Dalej")');
+	await ph3.waitForSelector('.nick-show');
+	await ph3.click('button[role="radio"][aria-label="sowa"]');
+	await waitNickEnds(ph3, ' Sowa');
+	await ph3.evaluate(() => (window.__slowSuggest = true));
+	await ph3.click('button[role="radio"][aria-label="kaczuszka"]');
+	await ph3.click('button:has-text("Dołącz do gry")');
+	await ph3.click('button[role="radio"][aria-label="wilk"]', { timeout: 1000 }).catch(() => {});
+	await ph3.waitForSelector('text=Jesteś w grze!');
+	const joined3 = (await ph3.textContent('.g-chip.nick .nick-text'))?.trim() ?? '';
+	ok(joined3.endsWith(' Kaczuszka'), `wolne łącze: dołączył „${joined3}” z kaczuszką, a nie ze starym zwierzęciem`);
+	await host.waitForSelector(`.player:has-text("${joined3}")`);
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);
 } finally {
