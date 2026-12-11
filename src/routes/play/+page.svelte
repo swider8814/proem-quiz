@@ -191,6 +191,7 @@
 	}
 
 	type FixReply = { ok?: boolean; error?: string; pass?: string; nick?: string; members?: string[] };
+	type CheckReply = { ok?: boolean; error?: string; title: string; locale: string; theme: GameTheme; nicknameMode: string; teamMode: boolean; avatars?: boolean; playerLanguage?: boolean; suggestion: string; avatar?: number | null };
 
 	/** Przepustka „Popraw nazwę” zapisana na telefonie – przetrwa odświeżenie strony aż do ponownego dołączenia. */
 	const fixKey = (p: string) => `pq:fix:${p}`;
@@ -233,7 +234,7 @@
 				socket!.once('connect', () => { clearTimeout(t); res(); });
 			});
 		}
-		const r = await ask<{ ok?: boolean; error?: string; title: string; locale: string; theme: GameTheme; nicknameMode: string; teamMode: boolean; avatars?: boolean; playerLanguage?: boolean; suggestion: string }>(socket, 'check', { pin: fix.pin, pass: fix.pass });
+		const r = await ask<CheckReply>(socket, 'check', { pin: fix.pin, pass: fix.pass, avatar });
 		busy = false;
 		if (!r.ok) {
 			error = errText(locale, r.error ?? 'default');
@@ -246,6 +247,7 @@
 		}
 		pin = fix.pin;
 		info = r;
+		if (Number.isInteger(r.avatar)) avatar = r.avatar!;
 		suggestion = r.suggestion;
 		nick = r.nicknameMode === 'random-only' ? '' : fix.nick;
 		ownNick = r.nicknameMode !== 'random-only';
@@ -266,6 +268,10 @@
 	 * przyciągnięcie przewijania (scroll-snap) mogło zostawić ją uciętą przy krawędzi.
 	 */
 	function pickAvatar(i: number, el: HTMLElement) {
+		// W trakcie dołączania postać się nie zmienia – inaczej `join` mógłby wysłać nick z poprzednim zwierzęciem i nowy awatar.
+		if (busy) return;
+		// Losowy nick idzie za awatarem (to samo zwierzę, przymiotnik w pasującej formie). Wpisany nick (`nick`) się nie zmienia.
+		if (avatar !== i && info && info.nicknameMode !== 'custom-only') suggest(i, suggestion);
 		avatar = i;
 		const strip = el.parentElement;
 		if (!strip || strip.scrollWidth <= strip.clientWidth) return;
@@ -332,7 +338,7 @@
 		const p = pin.replace(/\D/g, '');
 		if (p.length !== 6) return;
 		busy = true;
-		const r = await ask<{ ok?: boolean; error?: string; title: string; locale: string; theme: GameTheme; nicknameMode: string; teamMode: boolean; avatars?: boolean; playerLanguage?: boolean; suggestion: string }>(socket!, 'check', { pin: p });
+		const r = await ask<CheckReply>(socket!, 'check', { pin: p, avatar });
 		busy = false;
 		// Wysłana wcześniej próba powrotu (token) zdążyła wygrać – gracz jest już w swojej grze, nie zmieniamy ekranu.
 		if (gs) return;
@@ -341,21 +347,42 @@
 			return;
 		}
 		info = r;
+		if (Number.isInteger(r.avatar)) avatar = r.avatar!; // nick z serwera ma zwierzę z tego awatara
 		suggestion = r.suggestion;
 		nick = '';
 		ownNick = r.nicknameMode === 'custom-only'; // tylko własny nick: od razu pole do wpisania
 		phase = 'nick';
 	}
 
-	async function reroll() {
-		const r = await ask<{ nick?: string }>(socket!, 'suggest', { pin });
-		if (r.nick) suggestion = r.nick;
+	/**
+	 * Nowa podpowiedź nicka ze zwierzęciem z awatara `av`. `prev` (zmiana awatara): serwer zostawia ten sam przymiotnik.
+	 * Liczy się tylko odpowiedź na ostatnią prośbę – przy szybkim przeklikiwaniu awatarów starsza nie nadpisze nowszej.
+	 */
+	let suggestSeq = 0;
+	let suggesting: Promise<void> | null = null;
+	function suggest(av: number, prev?: string) {
+		const seq = ++suggestSeq;
+		const p = (async () => {
+			const r = await ask<{ nick?: string }>(socket!, 'suggest', { pin, avatar: info?.avatars === false ? undefined : av, prev });
+			if (seq === suggestSeq && r.nick) suggestion = r.nick;
+		})();
+		suggesting = p;
+		p.finally(() => {
+			if (suggesting === p) suggesting = null;
+		});
+		return p;
+	}
+
+	function reroll() {
+		return suggest(avatar);
 	}
 
 	async function join(e: Event) {
 		e.preventDefault();
 		error = '';
 		busy = true;
+		// Zmiana awatara tuż przed „Dołącz”: czekamy na nick z nowym zwierzęciem – na ostatnią prośbę, nie tylko na tę sprzed kliknięcia.
+		while (suggesting) await suggesting;
 		const useOwn = ownNick && info?.nicknameMode !== 'random-only';
 		const r = await ask<{ ok?: boolean; error?: string; token?: string; pin?: string; teamMode?: boolean }>(socket!, 'join', {
 			pin,
@@ -483,7 +510,7 @@
 				<span class="big-label">{team ? L.teamName : L.yourNick}</span>
 				{#if !ownNick}
 					<!-- Podgląd: postać + nick tak, jak zobaczy je prowadzący. -->
-					<div class="nick-show">{#if info.avatars !== false}<Avatar id={avatar} size="1.5em" animated />{/if}<span>{suggestion}</span></div>
+					<div class="nick-show" aria-live="polite">{#if info.avatars !== false}<Avatar id={avatar} size="1.5em" animated />{/if}<span>{suggestion}</span></div>
 					<button type="button" class="g-btn ghost wide" onclick={reroll}><Icon name="dice" /> {L.drawAgain}</button>
 					{#if info.nicknameMode !== 'random-only'}
 						<button type="button" class="g-btn ghost wide own-nick" onclick={() => (ownNick = true)}><Icon name="edit" /> {L.ownNick}</button>
