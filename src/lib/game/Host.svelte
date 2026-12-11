@@ -1265,10 +1265,16 @@
 	.side li.off { opacity: 0.5; }
 	.side .sc { font-variant-numeric: tabular-nums; }
 	.screen.nocursor, .screen.nocursor * { cursor: none; }
+	/* Ekran widzów (projektor, TV): obszar bezpieczeństwa wokół całej treści – PIN, tytuły, tablica, podium i pasek
+	   podsumowania nie dochodzą do krawędzi obrazu (projektor potrafi ją uciąć albo zniekształcić). Nie mniej niż
+	   wcięcie systemowe (safe-area). Okno prowadzącego bez zmian. */
+	.host.screen { padding: max(4.5vh, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-right)) max(4.5vh, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left)); }
+	/* Dolny margines tablicy (#189) daje już padding ekranu widzów. */
+	.screen .board-row { margin-bottom: 0; }
 	.screen-wait { text-align: center; padding: 2em; }
 	.screen-hint { margin: 0; display: flex; align-items: center; gap: 0.5em; padding: 0.5em 0.8em; border-radius: 10px; background: rgba(255, 255, 255, 0.92); color: #1d1236; font-size: max(14px, 0.75em); font-weight: 600; line-height: 1.35; }
 	.screen-hint :global(.icon) { flex: none; }
-	.screen-hint.op-lost { position: fixed; right: max(1.5vw, env(safe-area-inset-right)); bottom: max(1.5vh, env(safe-area-inset-bottom)); z-index: 5; max-width: 40vw; font-size: max(14px, 0.6em); opacity: 0.85; }
+	.screen-hint.op-lost { position: fixed; right: max(4vw, env(safe-area-inset-right)); bottom: max(4.5vh, env(safe-area-inset-bottom)); z-index: 5; max-width: 40vw; font-size: max(14px, 0.6em); opacity: 0.85; }
 	.screen-hint.warn { background: #fff4d6; color: #5c3b00; border: 2px solid #e0a800; }
 	.screen-on { font-size: 0.8em; display: inline-flex; align-items: center; gap: 0.4em; }
 	.tick { display: inline-flex; }

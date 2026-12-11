@@ -94,6 +94,10 @@ try {
 				}
 				const rowsOrder = lis.length >= 4 ? lis[0].getBoundingClientRect().top === lis[1].getBoundingClientRect().top : true;
 				const h1 = g('.board > h1');
+				// Obszar bezpieczeństwa ekranu widzów: 4,5vh od góry i dołu, 4vw od boków.
+				const chip = g('.pinchip');
+				const content = [p, list, sum].filter(Boolean);
+				const safe = { top: Math.min(chip.top, h1.top) >= innerHeight * 0.045 - 1, bottom: Math.max(...content.map((x) => x.bottom)) <= innerHeight * 0.955 + 1, right: chip.right <= innerWidth * 0.96 + 1, left: Math.min(...content.map((x) => x.left)) >= innerWidth * 0.04 - 1 };
 				const only = document.querySelector('.board.only') ? { ratio: p.height / b.height, above: p.top - h1.bottom, below: (sum ? sum.top : b.bottom) - p.bottom } : null;
 				const textFits = [cell, document.querySelector('.board .summary:not(.gone)')].filter(Boolean).every((el) => el.scrollWidth <= el.clientWidth + 1);
 				const namesFit = [...document.querySelectorAll('.rank.rest li')].every((li) => { const n = li.querySelector('.nm')?.getBoundingClientRect(), sc = li.querySelector('.sc')?.getBoundingClientRect(); return !n || !sc || n.right <= sc.left + 1; });
@@ -101,11 +105,12 @@ try {
 					namesFit,
 					fits: (!list || p.bottom <= list.top + 1) && (!sum || !list || list.bottom <= sum.top + 1) && (!sum || p.bottom <= sum.top + 1) && Math.max(p.bottom, list?.bottom ?? 0, sum?.bottom ?? 0) <= b.bottom + 1,
 					rows: document.querySelectorAll('.rank.rest li:not(.sum-cell)').length,
-					cell: !!cell, bar: !!sum, blocks, medals, medalsOnBlock, textFits, odd, rowsOrder, only
+					cell: !!cell, bar: !!sum, blocks, medals, medalsOnBlock, textFits, odd, rowsOrder, only, safe
 				};
 			});
 			const tag = `${N} graczy, ${w}×${h}:`;
 			ok(r.fits, `${tag} podium, lista i podsumowanie nie nachodzą na siebie i mieszczą się na ekranie`);
+			ok(Object.values(r.safe).every(Boolean), `${tag} obszar bezpieczeństwa: PIN i treść z dala od krawędzi (${JSON.stringify(r.safe)})`);
 			ok(r.rows === rest, `${tag} lista miejsc 4–${3 + rest} (${r.rows})`);
 			ok(!r.cell && r.bar, `${tag} podsumowanie jako pasek pod listą, bez kafelka w liście`);
 			ok(r.namesFit, `${tag} długie nicki nie nachodzą na punkty`);
