@@ -52,6 +52,18 @@ try {
 	await host.click('form[action="?/start"] button');
 	await host.waitForSelector('.pin');
 	const pin = (await host.textContent('.pin')).replace(/\s/g, '');
+	// Ekran PIN (#202): bez logo motywu – ikona aplikacji i nazwa; nieaktywne „Dalej” szare, pełne krycie, kursor „niedozwolone”.
+	const pinPage = await hostCtx.newPage();
+	await pinPage.goto(`${srv.base}/play`);
+	await pinPage.waitForSelector('.brand img[src="/icons/icon.svg"]');
+	ok((await pinPage.textContent('.brand')).includes('Proem Quiz'), 'ekran PIN bez logo: ikona i „Proem Quiz”');
+	const dis = await pinPage.$eval('button:has-text("Dalej")', (b) => { const s = getComputedStyle(b); return { disabled: b.disabled, opacity: s.opacity, bg: s.backgroundColor, color: s.color, cursor: s.cursor }; });
+	ok(dis.disabled && dis.opacity === '1' && dis.bg === 'rgb(217, 218, 224)' && dis.color === 'rgb(69, 70, 79)' && dis.cursor === 'not-allowed', `nieaktywny przycisk czytelny (${JSON.stringify(dis)})`);
+	await pinPage.focus('#pin');
+	const focus = await pinPage.$eval('#pin', (el) => { const s = getComputedStyle(el); return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`; });
+	ok(focus === 'solid 3px rgb(17, 17, 17) 3px', `aktywne pole: czarne obramowanie 3 px z odstępem (${focus})`);
+	await pinPage.close();
+
 	const phone = await (await browser.newContext({ ...devices['iPhone 14'] })).newPage();
 	phone.on('pageerror', (e) => errors.push(String(e)));
 	await phone.goto(`${srv.base}/play?pin=${pin}`);
@@ -59,10 +71,17 @@ try {
 	await phone.fill('input[aria-label="Twój nick"]', '=1+1 Ola');
 	await phone.click('button:has-text("Dołącz do gry")');
 	await phone.waitForSelector('text=Jesteś w grze!');
+	// Poczekalnia (#202): postać, nick i dopisek; bez punktów w nagłówku; stan gry w obszarze role="status".
+	await phone.waitForSelector('.me-card svg');
+	ok((await phone.textContent('.me-card')).includes('=1+1 Ola') && (await phone.textContent('.me-card')).includes('Tak widzi Cię prowadzący'), 'poczekalnia: postać, nick i „Tak widzi Cię prowadzący”');
+	ok((await phone.$('.g-chip.score')) === null, 'poczekalnia: bez punktów w nagłówku');
+	ok((await phone.textContent('[role="status"][data-testid="game-status"]')).includes('Jesteś w grze!'), 'czytnik ekranu: „Jesteś w grze!” w role="status"');
+	await snap(phone, 'typ-00-poczekalnia-telefon');
 
 	await host.keyboard.press('Space');
 	await host.waitForSelector('.slide-title');
 	await phone.waitForSelector('text=Patrz na ekran');
+	ok((await phone.$('.g-chip.score')) === null, 'slajd: bez punktów w nagłówku');
 	ok((await host.textContent('.controls')).includes('Dalej'), 'slajd: przycisk „Dalej” (bez „Zakończ pytanie”)');
 	await sleep(700);
 	await snap(host, 'typ-01-slajd');
@@ -70,7 +89,9 @@ try {
 	await host.keyboard.press('Space');
 	await phone.waitForSelector('.tiles .g-tile');
 	await phone.click('.g-tile.a1');
-	await phone.waitForSelector('text=Twój głos jest policzony.');
+	await phone.waitForSelector('text=Wyniki ankiety są na ekranie');
+	ok((await phone.$('.g-chip.score')) === null, 'wyniki ankiety: bez punktów w nagłówku');
+	ok(!/Twój głos jest policzony/.test(await phone.textContent('main')), 'wyniki ankiety: bez drugiego podziękowania');
 	await host.waitForSelector('.dist .pct');
 	ok((await host.textContent('.dist')).includes('100%'), 'ankieta: procenty na ekranie');
 	ok((await host.$$('.answers .g-tile.dim')).length === 0, 'ankieta: żadna odpowiedź nie jest „zła”');
@@ -82,11 +103,15 @@ try {
 	await host.keyboard.press('Space'); // suwak
 	await phone.waitForSelector('input.range');
 	await host.waitForSelector('.big-range');
+	// Suwak nieruszony (#202): podpowiedź i jaśniejsza wartość; „Wyślij” aktywne.
+	ok((await phone.textContent('.slider-hint')) === 'Przesuń suwak' && (await phone.$('.slider-val.untouched')) !== null, 'suwak nieruszony: „Przesuń suwak”, wartość jaśniej');
+	ok(await phone.$eval('button:has-text("Wyślij")', (b) => !b.disabled), 'suwak nieruszony: „Wyślij” działa');
 	await phone.$eval('input.range', (el) => {
 		el.value = '33';
 		el.dispatchEvent(new Event('input', { bubbles: true }));
 	});
 	ok((await phone.textContent('.slider-val')).includes('33'), 'suwak: wartość widoczna na telefonie');
+	ok((await phone.$('.slider-hint')) === null && (await phone.$('.slider-val.untouched')) === null, 'suwak ruszony: bez podpowiedzi, pełny kolor wartości');
 	await snap(phone, 'typ-04-suwak-telefon');
 	await phone.click('button:has-text("Wyślij")');
 	await phone.waitForSelector('text=Dobrze!');

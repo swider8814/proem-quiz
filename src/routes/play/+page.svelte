@@ -19,6 +19,7 @@
 	import { logoFor, textOnSurface, shapeColor, themeVars, type GameTheme } from '#lib/game/theme.js';
 	// Kopia modułu z serwera – podgląd nicka zgadza się z tym, co zobaczy prowadzący.
 	import { hasCyrillic, translit } from '#lib/game/translit.js';
+	import { sentAnswer, type SentAnswer } from '#lib/game/sent.js';
 
 	type Lang = 'pl' | 'en' | 'uk';
 	const LANGS: { id: Lang; name: string }[] = [{ id: 'pl', name: 'Polski' }, { id: 'en', name: 'English' }, { id: 'uk', name: 'Українська' }];
@@ -93,7 +94,9 @@
 	let picked = $state<string[]>([]);
 	let members = $state<string[]>(['']);
 	let avatar = $state(Math.floor(Math.random() * AVATAR_COUNT));
-	let sliderVal = $state<number | null>(null);
+	let sliderVal = $state<number | null>(null); // null = gracz jeszcze nie ruszył suwaka
+	/** Co gracz wysłał w bieżącym pytaniu – tylko z jego własnego wyboru (po odświeżeniu strony nieznane). */
+	let mine = $state<SentAnswer | null>(null);
 	let toast = $state('');
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -176,6 +179,7 @@
 				textAnswer = '';
 				picked = s.question?.items?.map((it) => it.id) ?? [];
 				sliderVal = null;
+				mine = null;
 				navigator.vibrate?.(80);
 			}
 			if (s.state === 'question') sent = !!s.answered;
@@ -410,12 +414,44 @@
 	async function answer(payload: Record<string, unknown>) {
 		if (!q || sent || gs?.state !== 'question') return;
 		sent = true;
+		mine = sentAnswer(q, payload as Parameters<typeof sentAnswer>[1], L, pts);
 		const r = await ask<{ ok?: boolean; error?: string }>(socket!, 'answer', { index: q.index, ...payload });
+		// Serwer nie przyjął tej odpowiedzi – nie pokazujemy jej jako wysłanej.
+		if (!r.ok) mine = null;
 		if (!r.ok && r.error !== 'already') {
 			sent = r.error === 'closed';
 			if (r.error !== 'closed') error = errText(locale, r.error ?? 'default');
 		}
 	}
+
+	/** Chip z punktami w nagłówku tylko tam, gdzie punkty coś znaczą: bez poczekalni, ankiety i slajdu. */
+	const showScore = $derived(!!gs && gs.state !== 'lobby' && gs.state !== 'leaderboard' && gs.state !== 'ended' && q?.type !== 'poll' && q?.type !== 'slide' && !gs.result?.poll);
+
+	/**
+	 * Komunikat dla czytnika ekranu (#202): jeden obszar role="status", który jest w DOM od początku – zmiana tekstu
+	 * zostaje odczytana raz (karty pojawiają się razem z treścią, więc ich własny role="status" bywa pomijany).
+	 * Odliczanie: tylko „Przygotuj się…”, bez liczby zmieniającej się co sekundę.
+	 */
+	const announce = $derived.by(() => {
+		if (phase !== 'game' || !gs) return '';
+		switch (gs.state) {
+			case 'lobby': return `${L.youAreIn} ${L.waitForStart}`;
+			case 'intro': return talking ? L.teamTalk : L.getReady;
+			case 'question':
+				if (q?.type === 'slide') return L.slideLook;
+				if (!sent) return '';
+				if (mine?.kind === 'order') return L.orderSent;
+				return `${q?.type === 'poll' ? L.voted : L.answerSent}${mine ? ` ${L.yourAnswer}: ${mine.label}.` : ''}`;
+			case 'reveal':
+				if (!gs.result) return '';
+				if (gs.result.poll) return gs.result.voted ? L.pollResults : `${L.noVote}. ${L.pollResults}`;
+				return [gs.result.missed ? L.missed : gs.result.correct ? L.correct : L.wrong, goodAnswerLine].filter(Boolean).join('. ');
+			case 'leaderboard':
+			case 'ended':
+				return [gs.state === 'ended' ? L.gameOver : '', gs.rank ? `${L.yourPlace}: ${gs.rank}${gs.players ? ` ${L.ofPlayers(gs.players)}` : ''}` : ''].filter(Boolean).join(' ');
+			default: return '';
+		}
+	});
 
 	const pts = (n: number) => n.toLocaleString(locale === 'uk' ? 'uk-UA' : locale === 'en' ? 'en-GB' : 'pl-PL');
 
@@ -457,6 +493,8 @@
 		<div class="offline" role="status">{L.reconnecting}</div>
 	{/if}
 	{#if toast}<div class="toast" role="status" transition:fly={{ y: 30, duration: 250 }}>{toast}</div>{/if}
+	<!-- Zmiany stanu gry dla czytnika ekranu – element jest zawsze w DOM, zmienia się tylko tekst. -->
+	<p class="sr-only" role="status" data-testid="game-status">{announce}</p>
 
 	{#if (phase === 'pin' || (phase === 'nick' && info)) && langAllowed}
 		<!-- Język napisów na telefonie: natywna lista (wygodna na telefonie, czytelna dla czytnika ekranu). -->
@@ -473,7 +511,11 @@
 
 	{#if phase === 'pin'}
 		<main class="center" in:fly={{ y: 24, duration: 380 }}>
-			{#if logoFor(theme)}<img class="logo" src={logoFor(theme)} alt="" />{/if}
+			{#if logoFor(theme)}<img class="logo" src={logoFor(theme)} alt="" />
+			{:else}
+				<!-- Motyw bez logo: ikona aplikacji i nazwa, żeby pierwszy ekran nie był pusty nad kartą. -->
+				<p class="brand"><img src="/icons/icon.svg" alt="" width="44" height="44" />Proem Quiz</p>
+			{/if}
 			<form class="g-box card" onsubmit={checkPin}>
 				<label for="pin" class="big-label">{L.enterPin}</label>
 				<input
@@ -557,13 +599,19 @@
 	{:else if gs}
 		<header class="top">
 			<span class="g-chip nick">{#if gs.me.avatar != null}<Avatar id={gs.me.avatar} size="1.6em" />{/if}<span class="nick-text">{gs.me.nick}</span></span>
-			<!-- Na rankingu i na końcu punkty są w środku ekranu – bez powtarzania ich w nagłówku. -->
-			{#if gs.state !== 'leaderboard' && gs.state !== 'ended'}<span class="g-chip score">{pts(gs.me.score)} {L.points(gs.me.score)}</span>{/if}
+			<!-- Na rankingu i na końcu punkty są w środku ekranu – bez powtarzania ich w nagłówku; w poczekalni, ankiecie i na slajdzie nic nie znaczą. -->
+			{#if showScore}<span class="g-chip score">{pts(gs.me.score)} {L.points(gs.me.score)}</span>{/if}
 		</header>
 
 		{#if gs.state === 'lobby'}
 			<main class="center" in:fly={{ y: 24, duration: 380 }}>
 				<div class="g-box card msg">
+					<!-- Postać i nick tak, jak widzi je prowadzący (#198: losowy nick pasuje do postaci). -->
+					<div class="me-card">
+						{#if gs.me.avatar != null}<Avatar id={gs.me.avatar} size="6rem" animated />{/if}
+						<p class="me-nick">{gs.me.nick}</p>
+						<p class="me-seen">{team ? L.seenByHostTeam : L.seenByHost}</p>
+					</div>
 					<p class="huge">{L.youAreIn}</p>
 					<p>{L.waitForStart}</p>
 				</div>
@@ -617,14 +665,33 @@
 			{:else if sent}
 				<main class="center" in:fly={{ y: 24, duration: 380 }}>
 					<div class="g-box card msg">
-						<p class="huge">{q.type === 'poll' ? L.voted : L.answerSent}</p>
+						<p class="huge">{mine?.kind === 'order' ? L.orderSent : q.type === 'poll' ? L.voted : L.answerSent}</p>
+						<!-- Własny wybór gracza (kolor, kształt, tekst) – bez informacji, czy jest dobry (ta przychodzi dopiero w reveal). -->
+						{#if mine && mine.kind !== 'order'}
+							<div class="mine">
+								<span class="mine-label">{L.yourAnswer}:</span>
+								{#if mine.kind === 'tile'}
+									<span class="g-tile a{mine.i} mine-tile">
+										{#if mine.thumb}<Icon name={mine.thumb === 'up' ? 'thumbUp' : 'thumbDown'} size="1.4em" />
+										{:else if mine.image}<img class="mine-img" src={mine.image} alt="" />
+										{:else if style === 'calm'}<span class="badge">{String.fromCharCode(65 + mine.i)}</span>
+										{:else}<Shape i={mine.i} size={22} color={shapeColor(style)} />{/if}
+										<span class="tile-text">{mine.label}</span>
+									</span>
+								{:else}
+									<span class="mine-value">{mine.label}</span>
+								{/if}
+							</div>
+						{/if}
 						<p>{L.waitOthers}</p>
 					</div>
 				</main>
 			{:else if q.type === 'slider' && q.slider}
 				{@const sl = q.slider}
 				<main class="center slider-q">
-					<p class="slider-val g-box">{withUnit(pts(sliderVal ?? sliderMid(sl)), sl.unit, sl.unitPosition)}</p>
+					<!-- Dopóki gracz nie ruszy suwaka: wartość jaśniej i podpowiedź – środek zakresu to nie gotowa odpowiedź. „Wyślij” działa. -->
+					<p class="slider-val g-box" class:untouched={sliderVal == null}><span>{withUnit(pts(sliderVal ?? sliderMid(sl)), sl.unit, sl.unitPosition)}</span></p>
+					{#if sliderVal == null}<p class="slider-hint">{L.moveSlider}</p>{/if}
 					<input
 						class="range"
 						type="range"
@@ -679,7 +746,12 @@
 		{:else if gs.state === 'reveal' && gs.result?.poll}
 			<main class="center" in:scale={{ start: 0.9, duration: 420, easing: backOut }}>
 				<div class="g-box card msg">
-					<p class="huge">{gs.result.voted ? L.voteCounted : L.noVote}</p>
+					{#if gs.result.voted}
+						<p class="huge">{L.pollResults}</p>
+					{:else}
+						<p class="huge">{L.noVote}</p>
+						<p>{L.pollResults}</p>
+					{/if}
 				</div>
 			</main>
 		{:else if gs.state === 'reveal' && gs.result}
@@ -777,7 +849,7 @@
 		/* Tło na całą szerokość okna; treść w kolumnie (telefon → tablet → komputer). */
 		--col: 560px;
 	}
-	.play > :not(.offline):not(.toast):not(.snow) { width: 100%; max-width: var(--col); margin-inline: auto; }
+	.play > :not(.offline):not(.toast):not(.snow):not(.sr-only) { width: 100%; max-width: var(--col); margin-inline: auto; }
 	.card { max-width: 480px; }
 	@media (min-width: 700px) {
 		.play { --col: 720px; gap: 16px; padding-top: 28px; padding-bottom: 28px; }
@@ -794,7 +866,7 @@
 	.langpick { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; min-height: 44px; border-radius: 999px; background: var(--surface); color: var(--text); border: 2px solid rgba(0, 0, 0, 0.12); font-weight: 800; font-size: 0.95rem; }
 	.langpick select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit; padding: 0; margin: 0; min-height: 40px; cursor: pointer; }
 	.langpick select:focus-visible { outline: none; }
-	.langpick:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+	.langpick:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
 	.langpick :global(.icon) { flex: none; pointer-events: none; }
 	.center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
 	.card { width: 100%; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
@@ -928,5 +1000,23 @@
 	.rows .gap { justify-content: center; padding: 0; opacity: 0.5; letter-spacing: 0.2em; }
 	.rank { font-weight: 800; }
 	.offline { position: sticky; top: 0; align-self: stretch; border-radius: 10px; text-align: center; background: #111; color: #fff; padding: 6px; font-weight: 700; z-index: 10; }
-	button:focus-visible { outline: 3px solid #111; outline-offset: 3px; }
+	/* Obramowanie aktywnego elementu: wspólne dla całej gry w game.css (--focus / --focus-card). */
+	.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+	/* Ekran PIN bez logo motywu: ikona aplikacji i nazwa, umiarkowanie (karta PIN ma zostać najważniejsza). */
+	.brand { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.5rem; font-weight: 900; line-height: 1; }
+	.brand img { flex: none; width: 44px; height: 44px; }
+	/* Poczekalnia: postać i nick gracza nad „Jesteś w grze!”. */
+	.me-card { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+	.msg .me-nick { font-size: 1.5rem; font-weight: 900; line-height: 1.2; overflow-wrap: anywhere; margin-top: 4px; }
+	.msg .me-seen { font-size: 0.95rem; font-weight: 700; color: #5c5c66; color: color-mix(in srgb, currentColor 70%, transparent); }
+	/* „Twoja odpowiedź”: mały kafelek w kolorze i z kształtem wybranej odpowiedzi (to nie przycisk). */
+	.mine { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+	.mine-label { font-size: 0.95rem; font-weight: 700; color: #5c5c66; color: color-mix(in srgb, currentColor 70%, transparent); }
+	.mine-tile { display: inline-flex; max-width: 100%; justify-content: center; padding: 8px 14px; font-size: 1.15rem; box-shadow: var(--shadow-sm); cursor: default; }
+	.mine-tile:active { transform: none; }
+	.mine-img { height: 40px; max-width: 35%; object-fit: contain; background: #fff; border-radius: 6px; }
+	.mine-value { max-width: 100%; padding: 6px 14px; font-size: 1.3rem; font-weight: 900; border: 2px solid rgba(0, 0, 0, 0.15); border-radius: var(--radius); background: rgba(0, 0, 0, 0.05); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+	/* Suwak, którego gracz nie ruszył: wartość jaśniej (kontrast ok. 4,5:1 na jasnej karcie) i podpowiedź. */
+	.slider-val.untouched span { opacity: 0.6; }
+	.slider-hint { margin: 0 0 -8px; font-weight: 800; text-align: center; }
 </style>

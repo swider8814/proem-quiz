@@ -21,6 +21,8 @@
 	--shadow-sm: 3px 3px 0 var(--line);
 	--depth: 0px; /* grubość paska 3D pod kartą (styl kolorowy) */
 	--tile-text: #111111;
+	--focus: #111111; /* obramowanie aktywnego elementu na tle gry (themeVars: białe na ciemnym) */
+	--focus-card: #111111; /* to samo na karcie (.g-box) */
 
 	min-height: 100dvh;
 	box-sizing: border-box;
@@ -106,11 +108,15 @@
 	transition: transform 0.06s;
 }
 .g-btn:active { transform: translate(2px, 2px); box-shadow: none; }
-.g-btn:disabled { opacity: 0.5; cursor: default; }
 .g-btn.ghost { background: var(--surface); }
 .game[data-style='vivid'] .g-btn { color: #2a1a5e; border-radius: 10px; }
 .game[data-style='calm'] .g-btn { color: #fff; border-color: transparent; }
 .game[data-style='calm'] .g-btn.ghost { color: var(--text); border-color: var(--line); }
+/* Nieaktywny przycisk (#202): szare tło i ciemnoszary tekst (kontrast ok. 6:1) zamiast półprzezroczystego – widoczny
+   w jasnym świetle, w każdym motywie. Po stuknięciu się nie wciska; na komputerze kursor „niedozwolone”. */
+.game .g-btn:disabled { opacity: 1; background: #d9dae0; color: #45464f; box-shadow: none; cursor: default; }
+.game .g-btn:disabled:active { transform: none; }
+@media (hover: hover) and (pointer: fine) { .game .g-btn:disabled { cursor: not-allowed; } }
 
 .g-input {
 	font: inherit;
@@ -126,7 +132,12 @@
 }
 .game[data-style='vivid'] .g-input { border-radius: 10px; }
 .game[data-style='calm'] .g-input { border-color: #c9cfdc; }
-.g-input:focus { outline: 3px solid var(--a1); outline-offset: 2px; }
+/* Jeden styl obramowania aktywnego elementu w grze (#202): 3 px z odstępem, czarne albo białe – zależnie od tła
+   pod obramowaniem (tło gry albo karta). Pole tekstowe dostaje je przy każdym fokusie. */
+.game :focus-visible,
+.game .g-input:focus { outline: 3px solid var(--focus); outline-offset: 3px; }
+.game .g-box :focus-visible,
+.game .g-box .g-input:focus { outline-color: var(--focus-card); }
 
 /* Kafle odpowiedzi */
 .g-tile {

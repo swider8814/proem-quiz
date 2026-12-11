@@ -39,6 +39,9 @@ export function themeVars(theme: GameTheme): string {
 		`--a1:${safe(a[1], '#3d7bff')}`,
 		`--a2:${safe(a[2], '#ffc93c')}`,
 		`--a3:${safe(a[3], '#2ec27e')}`,
+		// Obramowanie aktywnego elementu (#202): czarne, a na ciemnym tle gry / ciemnej karcie białe.
+		`--focus:${isDark(c.background) ? '#ffffff' : '#111111'}`,
+		`--focus-card:${isDark(c.surface) ? '#ffffff' : '#111111'}`,
 		...tileVars
 	].join(';');
 }
