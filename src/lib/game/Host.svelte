@@ -296,7 +296,7 @@
 		syncMusic();
 	}
 
-	// Tablica wyników jak w Kahoot: najpierw kolejność i punkty sprzed pytania, potem kafelki
+	// Tablica wyników: najpierw kolejność i punkty sprzed pytania, potem kafelki
 	// przesuwają się na nowe miejsca, a punkty dobiegają do nowej wartości.
 	const BOARD_HOLD = 1200;
 	const BOARD_MOVE = 1000;

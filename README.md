@@ -4,7 +4,7 @@
 
 <h1 align="center">Proem Quiz</h1>
 
-Aplikacja do quizów na żywo w stylu Kahoot, z pytaniami audio („jaka to piosenka?”).
+Aplikacja do quizów na żywo z pytaniami audio („jaka to piosenka?”).
 Specyfikacja: dokument „Proem Quiz – specyfikacja” w Claude.
 
 **Stack:** SvelteKit 3 (adapter-node) · Socket.IO · SQLite + Drizzle · Node 22 · Docker na Mikrusie 3.0.

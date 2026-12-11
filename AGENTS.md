@@ -1,6 +1,6 @@
 # Proem Quiz – wskazówki dla agentów
 
-Aplikacja do quizów na żywo (styl Kahoot) z pytaniami audio, używana na wydarzeniach fundacji,
+Aplikacja do quizów na żywo z pytaniami audio, używana na wydarzeniach fundacji,
 także przez dzieci. SvelteKit 3 (adapter-node) + Socket.IO + SQLite (Drizzle), Node 22, Docker.
 Model zagrożeń: `docs/threat-model.md`.
 
@@ -35,6 +35,8 @@ Model zagrożeń: `docs/threat-model.md`.
   **Miodkuj**: `.claude/skills/miodkuj/SKILL.md`. Jeśli masz narzędzie Skill, użyj go; jeśli nie – przeczytaj
   `SKILL.md` oraz `references/plain-polish.md`, `references/polish-patterns.md` i `references/eval.md` i zastosuj je
   do polskiej wersji przed oddaniem zmian. Prosty, bezpośredni polski, bez urzędniczych zwrotów i kalek z angielskiego.
+- W tekstach aplikacji, Pomocy, dokumentacji i komentarzach nie odwołujemy się do innych aplikacji quizowych
+  (np. Kahoot). Opisujemy zachowanie własnymi słowami.
 
 ## Skille projektowe (wygląd i UX)
 W `.claude/skills/` są skille do pracy nad wyglądem (źródła i licencje: `.claude/skills/SOURCES.md`). Używaj ich przy

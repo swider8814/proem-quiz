@@ -125,7 +125,7 @@ const ra = await rvAudio;
 ok(ra.result.points > 1800, `mnożnik ×2: ${ra.result.points} pkt`);
 
 q = await toQuestion();
-// Tablica wyników zna miejsca i punkty sprzed pytania (animacja przesunięć jak w Kahoot)
+// Tablica wyników zna miejsca i punkty sprzed pytania (do animacji przesunięć graczy)
 {
 	const [b1, b2] = boards;
 	const before = new Map(b1.ranking.map((r) => [r.id, r]));

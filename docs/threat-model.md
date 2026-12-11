@@ -1,7 +1,7 @@
 # Model zagrożeń – Proem Quiz
 
 ## Czym jest system
-Aplikacja do quizów na żywo (styl Kahoot) z pytaniami audio. Używana na wydarzeniach fundacji
+Aplikacja do quizów na żywo z pytaniami audio. Używana na wydarzeniach fundacji
 (Wigilia kursu angielskiego, szkoła Proem Edu, obozy Proem Zako) – **gracze to często dzieci**.
 Jeden proces Node.js (SvelteKit + Socket.IO), SQLite, pliki na dysku, Docker na VPS (Mikrus)
 za reverse proxy Nginx (Cytrus). Stan gier w pamięci procesu.
