@@ -214,7 +214,7 @@ try {
 	await host.waitForSelector('.board');
 	await screen.waitForSelector('.board');
 	ok(true, 'spacja w oknie widzów → ranking u prowadzącego i na ekranie');
-	// Tablica jak w Kahoot: najpierw punkty sprzed pytania, potem przesunięcia i nowe punkty
+	// Tablica wyników: najpierw punkty sprzed pytania, potem przesunięcia i nowe punkty
 	const scoresNow = () => host.$$eval('.rank li .sc', (els) => els.map((e) => Number(e.textContent)));
 	ok((await scoresNow()).every((x) => x === 0), `tablica startuje od punktów sprzed pytania (${await scoresNow()})`);
 	// #178: zapis punktów w każdej klatce (wiersz = ten sam <li>, bo lista jest kluczowana) – kłódka nie może

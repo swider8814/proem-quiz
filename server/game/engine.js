@@ -488,7 +488,7 @@ export class Game {
 	startQuestion(i) {
 		this.clearTimer();
 		this.index = i;
-		// Ranking sprzed pytania – tablica wyników animuje przesunięcia graczy (jak w Kahoot).
+		// Ranking sprzed pytania – tablica wyników animuje przesunięcia graczy ze starych miejsc na nowe.
 		this.prevRanks = new Map(this.ranking().map((r) => [r.id, { rank: r.rank, score: r.score }]));
 		// Telefon gracza porównuje miejsce tylko z rankingiem, który gracze już widzieli (nie przy pierwszym pytaniu).
 		this.prevRanksShown = !!this.boardShown;
