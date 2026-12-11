@@ -232,8 +232,10 @@ function hostConnection(socket, games) {
 	command('host:lock', (g, a) => g.setJoinOpen(a.open));
 	// Ustawienia tej gry – tylko w poczekalni (sprawdza i waliduje Game.updateSettings).
 	command('host:settings', (g, a) => g.updateSettings(a.settings));
+	// Najpierw potwierdzenie, potem rozłączenie: remove() rozłącza też to gniazdo prowadzącego, więc wywołane od razu
+	// gubiło odpowiedź – okno prowadzącego zamykało grę dopiero po 8 s (limit czasu w ask()).
 	command('host:close', (g) => {
-		games.remove(g.pin);
+		setImmediate(() => games.remove(g.pin));
 		return null;
 	});
 }

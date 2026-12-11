@@ -465,15 +465,19 @@ try {
 	await host.click('.game button.g-btn:has-text("Zakończ grę")');
 	await sleep(2500);
 	ok((await phones[1].$$('.offline')).length === 0 && (await phones[1].isVisible('text=Koniec gry!')), 'po zamknięciu gry telefon zostaje na wynikach bez paska „Łączenie…”');
+	// Serwer potwierdza „host:close” przed rozłączeniem – wcześniej potwierdzenie ginęło i okno prowadzącego
+	// zamykało grę dopiero po 8 s (limit czasu), a ekran widzów do tego czasu pokazywał podium.
+	ok(await screen.isVisible('text=Gra zakończona.'), 'po zamknięciu gry ekran widzów od razu: „Gra zakończona.”');
 
 	ok(hostErrors.length === 0, `brak błędów JS u prowadzącego ${hostErrors.join(' | ')}`);
 	// Zamknięcie okna prowadzącego: ekran widzów nie może zostać zamrożony na ostatnim widoku.
 	// runBeforeUnload: zamknięcie jak przez użytkownika – strona przechodzi zwykłe wyładowanie z „pagehide”.
 	await host.close({ runBeforeUnload: true });
-	// Od razu po sygnale „op-bye” przy zamknięciu karty (opGone w Host.svelte). Sam brak sygnału życia
-	// (karta w tle, #180) zostawia ostatni obraz z małym napisem – sprawdzane przy pytaniu 1.
-	await screen.waitForSelector('text=czekam na okno prowadzącego', { timeout: 10_000 });
-	ok(true, 'po zamknięciu okna prowadzącego ekran widzów pokazuje komunikat');
+	// Gra była już zamknięta, więc po zamknięciu karty prowadzącego („op-bye”) ekran zostaje na „Gra zakończona.” –
+	// bez podium i bez „czekam na okno prowadzącego”, niezależnie od kolejności ostatnich wiadomości z okna prowadzącego.
+	// Sam brak sygnału życia (karta w tle, #180) zostawia ostatni obraz z małym napisem – sprawdzane przy pytaniu 1.
+	await sleep(1500);
+	ok((await screen.isVisible('text=Gra zakończona.')) && (await screen.locator('.podium').count()) === 0 && !(await screen.isVisible('text=czekam na okno prowadzącego')), 'po zamknięciu okna prowadzącego ekran widzów zostaje na „Gra zakończona.”');
 	ok(screen.errors.length === 0, `brak błędów JS na ekranie widzów ${screen.errors.join(' | ')}`);
 	ok(phones.every((p) => p.errors.length === 0), `brak błędów JS na telefonach ${phones.flatMap((p) => p.errors).join(' | ')}`);
 } catch (e) {
