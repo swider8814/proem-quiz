@@ -422,8 +422,8 @@ try {
 	await phones[0].waitForSelector('text=Koniec gry!');
 	await snap(host, '12-prowadzacy-podium');
 	await snap(phones[0], '13-telefon-koniec');
-	ok(/miejsce · Graczy w grze/.test(await phones[0].textContent('.msg')) && (await phones[0].textContent('.rows li.me .you')) === 'Ty',
-		'koniec gry na telefonie: spacja przed kropką, „Ty” jako plakietka przy nicku');
+	ok(/Twoje miejsce/.test(await phones[0].textContent('.msg')) && /^\d+ z \d+$/.test(await phones[0].textContent('.place-line')) && (await phones[0].textContent('.rows li.me .you')) === 'Ty',
+		'koniec gry na telefonie: „Twoje miejsce / N z M” bez kropki, „Ty” jako plakietka przy nicku');
 	const first = await host.textContent('.step.s1 .who');
 	ok(first === 'Kasia', `zwyciężczyni na podium: ${first}`);
 	await screen.waitForSelector('.podium');
