@@ -513,7 +513,7 @@
 					<div class="nick-show" aria-live="polite">{#if info.avatars !== false}<Avatar id={avatar} size="1.5em" animated />{/if}<span>{suggestion}</span></div>
 					<button type="button" class="g-btn ghost wide" onclick={reroll}><Icon name="dice" /> {L.drawAgain}</button>
 					{#if info.nicknameMode !== 'random-only'}
-						<button type="button" class="g-btn ghost wide own-nick" onclick={() => (ownNick = true)}><Icon name="edit" /> {L.ownNick}</button>
+						<button type="button" class="linkish own-nick" onclick={() => (ownNick = true)}><Icon name="edit" /> {L.ownNick}</button>
 					{/if}
 				{:else}
 					<input class="g-input" maxlength="20" bind:value={nick} autocomplete="off" autocapitalize="words" aria-label={team ? L.teamName : L.yourNick} aria-describedby={shownNick ? 'nick-latin' : undefined} />
@@ -551,7 +551,7 @@
 		<main class="center" in:fly={{ y: 24, duration: 380 }}>
 			<div class="g-box card msg">
 				<p>{phase === 'kicked' ? L.kicked : L.replaced}</p>
-				<button class="g-btn wide" onclick={() => { leaveGame(); location.reload(); }}>{L.go}</button>
+				<button class="g-btn wide" onclick={() => { leaveGame(); location.reload(); }}>{L.joinOther}</button>
 			</div>
 		</main>
 	{:else if gs}
@@ -683,7 +683,7 @@
 				</div>
 			</main>
 		{:else if gs.state === 'reveal' && gs.result}
-			<main class="center result" in:scale={{ start: 0.9, duration: 420, easing: backOut }} class:good={gs.result.correct} class:bad={!gs.result.correct}>
+			<main class="center result" in:scale={{ start: 0.9, duration: 420, easing: backOut }} class:good={gs.result.correct} class:bad={!gs.result.correct && !gs.result.missed}>
 				<div class="g-box card msg">
 					<p class="huge">{gs.result.missed ? L.missed : gs.result.correct ? L.correct : L.wrong}</p>
 					{#if goodAnswerLine}<p class="good-answer">{goodAnswerLine}</p>{/if}
@@ -696,7 +696,11 @@
 					{#if gs.result.points - gs.result.bonus > 0}<p class="g-chip plus">+{pts(gs.result.points - gs.result.bonus)}</p>{/if}
 					{#if gs.result.bonus > 0}<p>{L.streak} {gs.me.streak} · +{gs.result.bonus} {L.bonus}</p>{/if}
 					{#if gs.result.value != null && gs.solution?.value != null}
-						<p>{L.yourAnswer}: <b>{withUnit(pts(gs.result.value), gs.solution.unit, gs.solution.unitPosition)}</b> · {L.correctAnswer}: <b>{withUnit(pts(gs.solution.value), gs.solution.unit, gs.solution.unitPosition)}</b></p>
+						<!-- Dwa osobne wiersze: bez „·” zawijającej się na koniec linii. -->
+						<div class="slider-res">
+							<p>{L.yourAnswer}: <b>{withUnit(pts(gs.result.value), gs.solution.unit, gs.solution.unitPosition)}</b></p>
+							<p>{L.correctAnswer}: <b>{withUnit(pts(gs.solution.value), gs.solution.unit, gs.solution.unitPosition)}</b></p>
+						</div>
 					{/if}
 					{#if gs.rank}<p class="rank">{L.atPlace(gs.rank)}</p>{/if}
 				</div>
@@ -705,9 +709,15 @@
 			<main class="center" in:fly={{ y: 24, duration: 380 }}>
 				<div class="g-box card msg">
 					{#if gs.state === 'ended'}<p class="huge">{L.gameOver}</p>{/if}
-					{#if gs.me.avatar != null && !(gs.state === 'ended' && gs.rank && gs.rank <= 3)}<div class="medal-wrap"><Avatar id={gs.me.avatar} size="4.5rem" animated /></div>{/if}
+					<!-- Koniec gry, pierwsza trójka: medal zawieszony u dołu awatara (jak na planszy TV), miejsce podane raz – niżej. -->
+					{#if gs.me.avatar != null}
+						<div class="medal-wrap" class:hung={gs.state === 'ended' && !!gs.rank && gs.rank <= 3}>
+							<Avatar id={gs.me.avatar} size="4.5rem" animated />
+							{#if gs.state === 'ended' && gs.rank && gs.rank <= 3}<span class="hang"><span class="hang-in" in:scale={{ start: 0.3, duration: 700, delay: 300, easing: backOut }}><Medal place={gs.rank} size="2.6rem" /></span></span>{/if}
+						</div>
+					{/if}
 					{#if gs.rank}
-						{#if gs.state === 'ended' && gs.rank <= 3}<div class="medal-wrap" in:scale={{ start: 0.3, duration: 700, delay: 300, easing: backOut }}><Medal place={gs.rank} size="5rem" /></div>{/if}
+						{#if gs.me.avatar == null && gs.state === 'ended' && gs.rank <= 3}<div class="medal-wrap" in:scale={{ start: 0.3, duration: 700, delay: 300, easing: backOut }}><Medal place={gs.rank} size="5rem" /></div>{/if}
 						<!-- „Twoje miejsce / 3 z 51”: liczba bez kropki (kropka to polski liczebnik porządkowy), dopisek mniejszy i jaśniejszy. -->
 						<p class="your-place">{L.yourPlace}</p>
 						<p class="place-line"><span class="place">{gs.rank}</span>{#if gs.players}{' '}<span class="of">{L.ofPlayers(gs.players)}</span>{/if}</p>
@@ -804,8 +814,14 @@
 	.nick-show span { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
 	@media (max-width: 519px) { .nick-show { font-size: 1.55rem; } }
 	.linkish { background: none; border: 0; font: inherit; font-weight: 700; text-decoration: underline; color: inherit; cursor: pointer; padding: 6px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; }
-	/* Drugorzędny względem „Wylosuj inny”: ta sama szerokość, lżejszy wygląd, cel dotyku ≥ 44 px. */
-	.own-nick { font-size: 1rem; min-height: 46px; padding-block: 0.5em; box-shadow: none; }
+	/* „Wpisz własny nick” jako link pod „Wylosuj inny” (jak „Wylosuj inny” pod polem nicka): niższy niż przycisk,
+	   więc przy 320×568 nie chowa się do połowy pod paskiem „Dołącz do gry”. Cel dotyku ≥ 44 px z .linkish.
+	   Na wąskich ekranach mniejsze odstępy w formularzu i link bliżej „Wylosuj inny” (padding linku daje odstęp). */
+	@media (max-width: 359px) {
+		.nick-show { font-size: 1.35rem; padding: 4px 0; }
+		form.card { gap: 10px; }
+		.own-nick { margin-top: -6px; }
+	}
 	.msg { text-align: center; }
 	.msg p { margin: 0; }
 	.msg .g-chip { align-self: center; }
@@ -830,6 +846,9 @@
 	.grow { flex: 1; }
 	.result.good :global(.g-box) { background: var(--a3); }
 	.result.bad :global(.g-box) { background: var(--a0); }
+	/* „Czas minął” (result.missed) bez klasy .bad – zwykła karta (--surface), bo brak odpowiedzi to nie pomyłka. */
+	.slider-res { display: flex; flex-direction: column; gap: 2px; }
+	.slider-res b { white-space: nowrap; }
 	.good-answer { font-weight: 700; overflow-wrap: anywhere; }
 	.explanation { margin: 0.4em 0 0; line-height: 1.35; overflow-wrap: anywhere; }
 	.plus { align-self: center; font-size: 1.6rem; }
@@ -871,6 +890,10 @@
 	.nick { display: inline-flex; align-items: center; gap: 6px; }
 	.nick-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.medal-wrap { display: flex; justify-content: center; }
+	/* Medal zawieszony u dołu awatara: wstążka na postaci, krążek wystaje pod spód (margines, żeby nie dotykał „Twoje miejsce”). */
+	.medal-wrap.hung { position: relative; align-self: center; margin-bottom: 1.1rem; }
+	.hang { position: absolute; left: 50%; bottom: -1.4rem; transform: translateX(-50%); }
+	.hang-in { display: block; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25)); }
 	.toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(92vw, 420px); background: #111; color: #fff; padding: 12px 16px; border-radius: 12px; font-weight: 700; text-align: center; z-index: 20; }
 	/* Etykieta spokojna (nie nagłówek), żeby główna była liczba; blisko liczby, do której należy. */
 	.msg .your-place { font-size: 0.95rem; font-weight: 700; margin-bottom: -4px; color: #5c5c66; color: color-mix(in srgb, currentColor 70%, transparent); }
@@ -890,7 +913,15 @@
 	.rows li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; font-weight: 700; }
 	.rows li.me { background: var(--accent); color: #111; }
 	.rows .rk { min-width: 2.6ch; text-align: right; font-variant-numeric: tabular-nums; }
-	.rows .nk { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	/* Pełny nick (do 20 znaków): zawija się do 2 linii zamiast wielokropka. */
+	.rows .nk { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+	.rows .pt { flex: none; white-space: nowrap; }
+	/* 320 px: węższe odstępy, więcej miejsca na nick. */
+	@media (max-width: 359px) {
+		.ranks { padding: 14px 10px; }
+		.rows li { gap: 6px; padding: 6px 8px; }
+		.rows .rk { min-width: 2ch; }
+	}
 	/* „Ty” jako mała plakietka obok nicka (spacja przed kropką ginęła przy kompilacji – „Beaver· Ty”). */
 	.rows .nk small.you { display: inline-block; margin-left: 0.45em; padding: 0.1em 0.5em; border-radius: 999px; background: rgba(0, 0, 0, 0.12); font-size: 0.72em; font-weight: 700; vertical-align: 0.15em; }
 	.rows .pt { font-variant-numeric: tabular-nums; }
