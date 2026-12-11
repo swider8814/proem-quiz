@@ -56,7 +56,7 @@ try {
 			await screen.waitForSelector('.podium', { timeout: 3000 }).catch(() => {});
 		}
 		ok((await screen.locator('.podium').count()) === 1, `plansza ${places}: ekran podium`);
-		await sleep(9000);
+		await sleep(11_000);
 
 		for (const [w, h] of [[768, 1024], [1024, 768], [1366, 768], [1920, 1080]]) {
 			await screen.setViewportSize({ width: w, height: h });

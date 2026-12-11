@@ -69,7 +69,17 @@ try {
 			await screen.waitForSelector('.podium', { timeout: 3000 }).catch(() => {});
 		}
 		ok((await screen.locator('.podium').count()) === 1, `${N} graczy: ekran podium`);
-		await sleep(10_000); // animacje wjazdu stopni, liczników, medali i listy
+		// Kolejność wejścia: najpierw miejsca 4–10 (od ostatniego), potem podium 3 → 2 → 1.
+		if (places === 10 && N >= 8) {
+			const op = (sel) => screen.evaluate((q) => { const el = document.querySelector(q); return el ? Number(getComputedStyle(el).opacity) : -1; }, sel);
+			await sleep(1500);
+			const lastRow = await op('.rank.rest li:last-child'), firstRow = await op('.rank.rest li:first-child'), third = await op('.step.s3');
+			ok(lastRow > 0.5 && firstRow < 0.5 && third < 0.5, `${N} graczy: najpierw ostatnie miejsca z listy (${lastRow.toFixed(2)}), 4. miejsce jeszcze nie (${firstRow.toFixed(2)}), podium jeszcze nie (${third.toFixed(2)})`);
+			await sleep(2500);
+			const firstRow2 = await op('.rank.rest li:first-child'), first = await op('.step.s1');
+			ok(firstRow2 > 0.9 && first < 0.5, `${N} graczy: cała lista widoczna (${firstRow2.toFixed(2)}), zanim wjedzie 1. miejsce (${first.toFixed(2)})`);
+		}
+		await sleep(12_000); // animacje wjazdu stopni, liczników, medali i listy
 
 		const rest = places === 3 ? 0 : Math.min(N, 10) - 3;
 		for (const [w, h] of [[1920, 1080], [1366, 768]]) {

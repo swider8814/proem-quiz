@@ -410,17 +410,21 @@ try {
 	const musicBefore = await host.evaluate(() => ({ paused: window.__music?.paused, volume: window.__music?.volume }));
 	await host.keyboard.press('Space'); // podium
 	await host.waitForSelector('.podium');
-	// Muzyka w tle na podium wycisza się łagodnie, a nie urywa
+	// Muzyka w tle na podium gra jeszcze chwilę, potem wycisza się łagodnie (nie urywa) i kończy przed fanfarą
+	// przy 1. miejscu (4,1 s bez listy 4–10 – w tej grze są 2 osoby).
 	await sleep(300);
-	const musicFading = await host.evaluate(() => ({ paused: window.__music?.paused, volume: window.__music?.volume }));
-	ok(musicBefore.paused === false && musicFading.paused === false && musicFading.volume < musicBefore.volume,
-		`na podium muzyka cichnie stopniowo (${musicBefore.volume?.toFixed(2)} → ${musicFading.volume?.toFixed(2)}), nie urywa się`);
-	await host.waitForFunction(() => window.__music?.paused === true, null, { timeout: 4000 });
-	ok(true, 'po wyciszeniu muzyka się zatrzymuje');
+	const musicStill = await host.evaluate(() => ({ paused: window.__music?.paused, volume: window.__music?.volume }));
 	// Podium po kolei: 3. → 2. → 1. miejsce (na początku zwycięzcy jeszcze nie widać)
 	const op = (sel) => host.$eval(sel, (e) => Number(getComputedStyle(e).opacity)).catch(() => 1);
 	const early = await op('.step.s1');
-	await sleep(4800);
+	ok(musicBefore.paused === false && musicStill.paused === false && musicStill.volume === musicBefore.volume, `na początku podium muzyka gra dalej (${musicStill.volume?.toFixed(2)})`);
+	await sleep(3000);
+	const musicFading = await host.evaluate(() => ({ paused: window.__music?.paused, volume: window.__music?.volume }));
+	ok(musicFading.paused === false && musicFading.volume < musicBefore.volume,
+		`przed 1. miejscem muzyka cichnie stopniowo (${musicBefore.volume?.toFixed(2)} → ${musicFading.volume?.toFixed(2)}), nie urywa się`);
+	await host.waitForFunction(() => window.__music?.paused === true, null, { timeout: 4000 });
+	ok(true, 'po wyciszeniu muzyka się zatrzymuje');
+	await sleep(2000);
 	ok(early < 0.5 && (await op('.step.s1')) === 1, `podium wjeżdża po kolei: 1. miejsce na początku ukryte (${early}), potem widoczne`);
 	ok((await host.evaluate(() => window.__plays)).includes('/sounds/podium-fanfare.mp3'), 'na podium gra nagranie fanfary');
 	await phones[0].waitForSelector('text=Koniec gry!');

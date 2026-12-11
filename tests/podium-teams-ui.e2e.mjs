@@ -69,7 +69,7 @@ try {
 			await host.waitForSelector('.podium', { timeout: 3000 }).catch(() => {});
 		}
 		ok((await host.locator('.podium').count()) === 1 && (await screen.locator('.podium').count()) === 1, `${style}: ekran podium u prowadzącego i widzów`);
-		await sleep(10_000); // animacje stopni, liczników, medali i listy
+		await sleep(12_000); // animacje stopni, liczników, medali i listy
 
 		for (const [who, page] of [['prowadzacy', host], ['widzowie', screen]]) {
 			for (const [w, h] of SIZES[who]) {

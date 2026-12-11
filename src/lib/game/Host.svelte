@@ -117,11 +117,22 @@
 	});
 	/** Nowy widok = animacja wejścia; pytanie → wyniki zostają na tym samym ekranie. */
 	const viewKey = $derived(!hs ? '' : hs.state === 'question' || hs.state === 'reveal' ? `q${q?.index}` : `${hs.state}${q?.index ?? ''}`);
-	// Podium: 3. miejsce, potem 2., na końcu 1. z konfetti i fanfarą (ms od wejścia na ekran).
-	const PODIUM_DELAY: Record<number, number> = { 2: 700, 1: 2300, 0: 4100 };
-	const PODIUM_REST = 5600;
+	// Plansza zwycięzców: najpierw miejsca 4–10 (od 10. do 4.), potem podium – 3., 2., na końcu 1. z konfetti
+	// i fanfarą (ms od wejścia na ekran). Bez listy (mało graczy, „Tylko podium”) podium startuje od razu.
+	const LIST_START = 600;
+	const LIST_STEP = 250;
+	const PODIUM_STEP: Record<number, number> = { 2: 0, 1: 1600, 0: 3400 };
 	/** Czas nabijania punktów na stopniu podium (ms). */
 	const PODIUM_COUNT = 1200;
+	/** Liczba miejsc 4–10 na planszy końcowej. */
+	const restCount = $derived(hs?.settings?.podiumPlaces === 3 ? 0 : Math.max(0, Math.min(hs?.ranking?.length ?? 0, 10) - 3));
+	/** Moment wejścia ostatniego (4.) miejsca z listy + czas jego animacji; podium rusza chwilę po nim. */
+	const podiumBase = $derived(restCount ? LIST_START + (restCount - 1) * LIST_STEP + 400 + 700 : 700);
+	const podiumAt = (idx: number) => podiumBase + PODIUM_STEP[idx];
+	/** Opóźnienie wejścia miejsca z listy (i = 0 → 4. miejsce): 10. wchodzi pierwsze, 4. ostatnie. */
+	const restAt = (i: number) => LIST_START + (restCount - 1 - i) * LIST_STEP;
+	/** Koniec wszystkich animacji planszy (medal 1. miejsca + pasek podsumowania). */
+	const podiumEnd = $derived(podiumAt(0) + 700 + PODIUM_COUNT + 500 + 600);
 	let showPlayers = $state(false);
 	const disconnected = $derived(hs?.standings?.filter((r) => !r.connected).length ?? 0);
 
@@ -353,7 +364,7 @@
 		void hs.summary;
 		void fitPodium();
 		// Drugi pomiar po animacjach wejścia stopni, listy i podsumowania.
-		const settle = setTimeout(() => void fitPodium(), PODIUM_REST + 10 * 110 + 1200);
+		const settle = setTimeout(() => void fitPodium(), podiumEnd + 200);
 		const onResize = () => void fitPodium();
 		window.addEventListener('resize', onResize);
 		return () => {
@@ -381,6 +392,8 @@
 	// Muzyka w tle (tylko okno prowadzącego): poczekalnia oraz odliczanie i pytania bez własnego audio.
 	const music = new Music();
 	let musicOff = $state(false);
+	let musicFadeTimer: ReturnType<typeof setTimeout> | undefined;
+	let musicFadePlanned = false;
 	function syncMusic() {
 		const set = hs?.settings;
 		const st = hs?.state;
@@ -389,11 +402,19 @@
 		// Na podium i przyciskiem „Wycisz muzykę” – łagodne wyciszenie (po „Włącz” muzyka gra dalej od tego miejsca).
 		// Wyciszenie kończy się przed dźwiękiem podium; werble zaczynają od razu – wtedy stop (review Codexa).
 		if (st === 'ended') {
-			const startIn = podiumStartIn(set?.podiumSound ?? 'fanfare', PODIUM_DELAY[0]);
+			// Muzyka gra jeszcze podczas wjazdu miejsc 4–10 i cichnie tak, żeby skończyć przed dźwiękiem podium.
+			// Planowane raz na wejście w podium (kolejne stany „ended” nie przesuwają wyciszenia).
+			if (musicFadePlanned) return;
+			musicFadePlanned = true;
+			const startIn = podiumStartIn(set?.podiumSound ?? 'fanfare', podiumAt(0));
 			if (startIn <= 0) music.stop();
-			else music.fadeOut(Math.min(1500, startIn));
+			else if (startIn <= 1500) music.fadeOut(startIn);
+			else musicFadeTimer = setTimeout(() => music.fadeOut(1500), startIn - 1500);
+			return;
 		}
-		else if (musicOff) music.pause(1000);
+		clearTimeout(musicFadeTimer);
+		musicFadePlanned = false;
+		if (musicOff) music.pause(1000);
 		else if (!set || set.music === 'none') music.stop();
 		else if (audioQuestion) music.pause();
 		// „Kiedy grać” z ustawień gry (domyślnie wszędzie; prowadzący może zmienić w poczekalni).
@@ -411,7 +432,7 @@
 	function fanfare() {
 		stopPodium?.();
 		const set = hs?.settings;
-		stopPodium = playPodium(set?.podiumSound ?? 'fanfare', { firstAt: PODIUM_DELAY[0], url: set?.podiumUrl });
+		stopPodium = playPodium(set?.podiumSound ?? 'fanfare', { firstAt: podiumAt(0), url: set?.podiumUrl });
 	}
 
 	/** Usunięcie gracza: „Popraw nazwę” (może wrócić, także przy zamkniętym dołączaniu) albo z blokadą telefonu. */
@@ -1039,13 +1060,13 @@
 					<div class="podium" bind:this={podiumEl} style:--pk={pk}>
 						{#each [1, 0, 2] as idx}
 							{#if hs.ranking[idx]}
-								<div class="step s{idx + 1}" in:fly|global={{ y: 260, delay: PODIUM_DELAY[idx], duration: 800, easing: backOut }}>
+								<div class="step s{idx + 1}" in:fly|global={{ y: 260, delay: podiumAt(idx), duration: 800, easing: backOut }}>
 									<!-- Medal „zawieszony” pod awatarem, na tle gry – na stopniu w kolorze medalu ginął (#197).
 									     Zwycięzca podskakuje, gdy wskakuje jego medal, potem buja się mocniej niż pozostali. -->
-									<div class="pod-top" class:win={idx === 0} style:--medal-at={`${PODIUM_DELAY[idx] + 700 + PODIUM_COUNT}ms`}>
+									<div class="pod-top" class:win={idx === 0} style:--medal-at={`${podiumAt(idx) + 700 + PODIUM_COUNT}ms`}>
 										{#if hs.ranking[idx].avatar != null}<span class="pod-av"><Avatar id={hs.ranking[idx].avatar ?? 0} size="100%" animated /></span>{/if}
 										<span class="medal-slot" class:solo={hs.ranking[idx].avatar == null} style:--ms={`min(calc(${idx === 0 ? 8 : idx === 1 ? 6.2 : 5.4}vh * var(--pk, 1) * var(--big, 1)), calc(${idx === 0 ? 2.6 : idx === 1 ? 2.1 : 1.9}em * var(--big, 1)))`}>
-											<span class="medal-in" in:scale|global={{ start: 0.2, delay: PODIUM_DELAY[idx] + 700 + PODIUM_COUNT, duration: 500, easing: backOut }}>
+											<span class="medal-in" in:scale|global={{ start: 0.2, delay: podiumAt(idx) + 700 + PODIUM_COUNT, duration: 500, easing: backOut }}>
 												<Medal place={idx + 1} size="100%" />
 											</span>
 										</span>
@@ -1055,7 +1076,7 @@
 									{#if hs.ranking[idx].members?.length}<span class="members">{hs.ranking[idx].members?.join(', ')}</span>{/if}
 									<!-- Punkty „nabijają się” od zera po wjeździe stopnia. -->
 									<div class="g-box block">
-										<span class="pts"><CountUp to={hs.ranking[idx].score} delay={PODIUM_DELAY[idx] + 700} duration={PODIUM_COUNT} /></span>
+										<span class="pts"><CountUp to={hs.ranking[idx].score} delay={podiumAt(idx) + 700} duration={PODIUM_COUNT} /></span>
 									</div>
 								</div>
 							{:else}
@@ -1063,7 +1084,7 @@
 							{/if}
 						{/each}
 					</div>
-					<Confetti delay={PODIUM_DELAY[0] + 150} />
+					<Confetti delay={podiumAt(0) + 150} />
 				{/if}
 				{#if hs.state === 'leaderboard'}
 				<div class="board-row" class:many={boardRows.length > 5}>
@@ -1091,13 +1112,13 @@
 				{:else}
 					{@const rest = hs.settings?.podiumPlaces === 3 ? [] : (hs.ranking?.slice(3) ?? [])}
 					{@const sm = hs.summary}
-					{@const sumDelay = PODIUM_REST + rest.length * 110 + 300}
+					{@const sumDelay = podiumAt(0) + 700 + PODIUM_COUNT + 600}
 					<!-- Miejsca 4–10 wierszami (4 | 5, 6 | 7…); przy nieparzystej liczbie ostatnie miejsce wyśrodkowane pod siatką,
 					     w szerokości kolumny – bez pustej komórki (#197). Do 3 miejsc jedna kolumna. -->
 					{#if rest.length}
 					<ol class="rank rest" class:teams={rest.some((r) => r.members?.length)} class:fill-end={!sm || sumHidden} class:single={rest.length <= 3}>
 						{#each rest as r, i (r.id)}
-							<li class="g-box" in:fly|global={{ x: -50, delay: PODIUM_REST + i * 110, duration: 400 }}>
+							<li class="g-box" in:fly|global={{ x: -50, delay: restAt(i), duration: 400 }}>
 								<span class="pos">{r.rank}.</span>
 								{#if r.avatar != null}<Avatar id={r.avatar} size="1.6em" />{/if}
 								{@render teamName(r.nick, r.members)}<span class="sc">{r.score}</span>
