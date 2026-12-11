@@ -842,6 +842,14 @@
 			</div>
 		{/if}
 			<div class="srow">
+				<div class="stext"><label for="s-podium-places">{E.podiumPlaces}</label><p class="hint">{S.podiumPlacesHint}</p></div>
+				<div class="sctl">
+					<select id="s-podium-places" bind:value={quiz.settings.podiumPlaces}>
+						{#each [10, 3] as const as o}<option value={o}>{E.podiumPlacesOpts[o]}</option>{/each}
+					</select>
+				</div>
+			</div>
+			<div class="srow">
 				<div class="stext"><label for="s-podium">{E.podiumSound}</label><p class="hint">{S.podiumHint}</p></div>
 				<div class="sctl with-btn">
 					<select id="s-podium" bind:value={quiz.settings.podiumSound} onchange={choosePodium}>

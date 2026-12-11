@@ -116,6 +116,8 @@ export type QuizSettings = {
 	defaultTimeLimit: number; // sekundy
 	countdown: number; // odliczanie przed każdym pytaniem w sekundach, 0 = bez odliczania
 	podiumSound: PodiumSound; // dźwięk przy 1. miejscu na podium
+	/** Plansza na koniec gry (ekran TV): 10 = podium i miejsca 4–10, 3 = tylko podium. */
+	podiumPlaces: 3 | 10;
 	/** Własny dźwięk na podium: plik + zakres; clipMediaId = wycięty i wyrównany głośnościowo fragment. */
 	podiumAudio: CustomAudio | null;
 	music: MusicKind; // muzyka w tle
@@ -138,6 +140,7 @@ export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
 	defaultTimeLimit: 20,
 	countdown: 5,
 	podiumSound: 'fanfare',
+	podiumPlaces: 10,
 	podiumAudio: null,
 	music: 'background',
 	musicAudio: null,

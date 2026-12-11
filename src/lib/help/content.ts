@@ -128,7 +128,7 @@ export const HELP: HelpSection[] = [
 				'**Prawda / fałsz** z kciukami: w ustawieniach pytania (obok czasu i punktów) zaznacz **Pokaż jako kciuk w górę / kciuk w dół**. Kafelki w edytorze od razu pokazują kciuki.',
 				'**Nicki graczy**: **Losowe lub własne** (z filtrem słów), **Tylko losowe** (najbezpieczniej dla młodszych dzieci) albo **Tylko własne** (każdy wpisuje imię lub nick). Własne nicki pisane cyrylicą widać alfabetem łacińskim (Олена → Olena), chyba że quiz jest po ukraińsku. Losowy nick pasuje do postaci gracza (np. „Ciekawska Kaczuszka”). Gdy gracz wybierze inną postać, losowy nick zmienia się razem z nią, a wpisany zostaje bez zmian.',
 				'**Tryb drużynowy**: jeden telefon na drużynę. **Czas na naradę** to osobny licznik po odliczaniu przed pytaniem: drużyny widzą pytanie i odpowiedzi, ale jeszcze nie odpowiadają. Odliczanie i narada trwają dokładnie tyle, ile ustawisz. W drużynie może być do 6 osób – ich imiona widać w rankingu pod nazwą drużyny.',
-				'**Muzyka w tle** gra z komputera prowadzącego. Milknie przy pytaniach audio i na podium.'
+				'**Muzyka w tle** gra z komputera prowadzącego. Milknie przy pytaniach audio i na podium. **Plansza na koniec gry**: **Pierwsza dziesiątka** to podium i pod nim miejsca 4–10, a **Tylko podium (1–3)** pokazuje większe podium na cały ekran. Każdy gracz i tak widzi swoje miejsce na telefonie.'
 			]
 		},
 		en: {
@@ -142,7 +142,7 @@ export const HELP: HelpSection[] = [
 				'**True / false** with thumbs: in the question settings (next to time and points) tick **Show as thumbs up / thumbs down**. The tiles in the editor show the thumbs straight away.',
 				'**Player nicknames**: **Random or custom** (with a word filter), **Random only** (safest for younger children) or **Custom only** (everyone types a name or nickname). Custom nicknames typed in Cyrillic are shown in the Latin alphabet (Олена → Olena) unless the quiz is in Ukrainian. A random nickname matches the player’s character (e.g. “Curious Duck”). When the player picks a different character, the random nickname changes with it, while a typed one stays as it is.',
 				'**Team mode**: one phone per team. **Team discussion time** is a separate timer after the pre-question countdown: teams see the question and answers but cannot answer yet. The countdown and the discussion each last exactly as long as you set. A team can have up to 6 people – their names appear under the team name in the leaderboard.',
-				'**Background music** plays from the host computer. It stops during audio questions and on the podium.'
+				'**Background music** plays from the host computer. It stops during audio questions and on the podium. **End-of-game board**: **Top 10** shows the podium with places 4–10 below it, and **Podium only (1–3)** shows a bigger podium across the whole screen. Every player still sees their own place on their phone.'
 			]
 		},
 		uk: {
@@ -156,7 +156,7 @@ export const HELP: HelpSection[] = [
 				'**Правда / неправда** з пальцями: у налаштуваннях питання (поруч із часом і балами) позначте **Показувати як палець угору / вниз**. Плитки в редакторі одразу показують пальці.',
 				'**Нікнейми гравців**: **Випадкові або власні** (з фільтром слів), **Лише випадкові** (найбезпечніше для молодших дітей) або **Лише власні** (кожен вводить ім’я чи нікнейм). Власні нікнейми, написані кирилицею, показуються латиницею (Олена → Olena), якщо вікторина не українською. Випадковий нікнейм відповідає персонажу гравця (напр. «Допитлива Качечка»). Коли гравець обирає іншого персонажа, випадковий нікнейм змінюється разом із ним, а введений залишається без змін.',
 				'**Командний режим**: один телефон на команду. **Час на обговорення в команді** – окремий лічильник після відліку перед питанням: команди бачать питання й відповіді, але ще не відповідають. Відлік і обговорення тривають рівно стільки, скільки ви встановите. У команді може бути до 6 осіб – їхні імена видно в рейтингу під назвою команди.',
-				'**Фонова музика** грає з комп’ютера ведучого. Вона затихає на аудіопитаннях і на п’єдесталі.'
+				'**Фонова музика** грає з комп’ютера ведучого. Вона затихає на аудіопитаннях і на п’єдесталі. **Фінальний екран**: **Перша десятка** – це п’єдестал і під ним місця 4–10, а **Лише п’єдестал (1–3)** показує більший п’єдестал на весь екран. Кожен гравець однаково бачить своє місце на телефоні.'
 			]
 		}
 	},

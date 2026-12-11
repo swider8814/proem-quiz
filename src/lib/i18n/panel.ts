@@ -280,7 +280,8 @@ const pl = {
 			phoneTextHint: 'Wyłącz, żeby telefony pokazywały tylko kolory i kształty – wtedy gracze patrzą na ekran.',
 			musicHint: 'Gra w pętli przez cały quiz z komputera prowadzącego. Milknie na pytaniach z muzyką i na podium.',
 			musicWhen: 'Kiedy grać',
-			podiumHint: 'Odtwarzany, gdy na podium wjeżdża zwycięzca.'
+			podiumHint: 'Odtwarzany, gdy na podium wjeżdża zwycięzca.',
+			podiumPlacesHint: 'Co widać na ekranie po ostatnim pytaniu. Telefon każdego gracza i tak pokazuje jego miejsce.'
 		},
 		theme: 'Motyw',
 		gameLanguage: 'Język gry',
@@ -292,6 +293,8 @@ const pl = {
 		shuffleQuestions: 'Losowa kolejność pytań w każdej grze (slajdy zostają na miejscu)',
 		shuffleAnswers: 'Losowa kolejność odpowiedzi ABCD',
 		podiumSound: 'Dźwięk na podium (1. miejsce)',
+		podiumPlaces: 'Plansza na koniec gry',
+		podiumPlacesOpts: { 10: 'Pierwsza dziesiątka', 3: 'Tylko podium (1–3)' },
 		podiumSounds: { fanfare: 'Fanfara z dzwonkami', triumph: 'Orkiestra – zwycięstwo', drumroll: 'Werble', custom: 'Własny plik…', none: 'Bez dźwięku' },
 		podiumPreview: 'Posłuchaj',
 		music: 'Muzyka w tle',
@@ -1056,7 +1059,8 @@ const en: PanelDict = {
 			phoneTextHint: 'Turn off to show only colours and shapes on phones – players then look at the screen.',
 			musicHint: 'Loops through the whole quiz from the host computer. Goes quiet on audio questions and on the podium.',
 			musicWhen: 'When to play',
-			podiumHint: 'Plays when the winner appears on the podium.'
+			podiumHint: 'Plays when the winner appears on the podium.',
+			podiumPlacesHint: 'What the screen shows after the last question. Every player still sees their own place on their phone.'
 		},
 		theme: 'Theme',
 		gameLanguage: 'Game language',
@@ -1068,6 +1072,8 @@ const en: PanelDict = {
 		shuffleQuestions: 'Random question order in every game (slides stay in place)',
 		shuffleAnswers: 'Random order of ABCD answers',
 		podiumSound: 'Podium sound (1st place)',
+		podiumPlaces: 'End-of-game board',
+		podiumPlacesOpts: { 10: 'Top 10', 3: 'Podium only (1–3)' },
 		podiumSounds: { fanfare: 'Bell fanfare', triumph: 'Orchestral victory', drumroll: 'Drum roll', custom: 'Own file…', none: 'No sound' },
 		podiumPreview: 'Listen',
 		music: 'Background music',
@@ -1833,7 +1839,8 @@ const uk: PanelDict = {
 			phoneTextHint: 'Вимкніть, щоб на телефонах були лише кольори й фігури – тоді гравці дивляться на екран.',
 			musicHint: 'Грає по колу протягом усієї вікторини з комп’ютера ведучого. Затихає на аудіопитаннях і на п’єдесталі.',
 			musicWhen: 'Коли грати',
-			podiumHint: 'Звучить, коли переможець з’являється на п’єдесталі.'
+			podiumHint: 'Звучить, коли переможець з’являється на п’єдесталі.',
+			podiumPlacesHint: 'Що видно на екрані після останнього питання. Кожен гравець однаково бачить своє місце на телефоні.'
 		},
 		theme: 'Тема',
 		gameLanguage: 'Мова гри',
@@ -1845,6 +1852,8 @@ const uk: PanelDict = {
 		shuffleQuestions: 'Випадковий порядок питань у кожній грі (слайди залишаються на місці)',
 		shuffleAnswers: 'Випадковий порядок відповідей ABCD',
 		podiumSound: 'Звук п’єдесталу (1-ше місце)',
+		podiumPlaces: 'Фінальний екран',
+		podiumPlacesOpts: { 10: 'Перша десятка', 3: 'Лише п’єдестал (1–3)' },
 		podiumSounds: { fanfare: 'Фанфари з дзвониками', triumph: 'Оркестрова перемога', drumroll: 'Барабанний дріб', custom: 'Власний файл…', none: 'Без звуку' },
 		podiumPreview: 'Прослухати',
 		music: 'Фонова музика',

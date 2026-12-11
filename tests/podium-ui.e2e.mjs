@@ -1,11 +1,17 @@
 // Układ ekranu podium (ekran dla widzów) przy różnej liczbie graczy:
 // podium, miejsca 4–10 i podsumowanie nie nachodzą na siebie i mieszczą się na ekranie 1920×1080 i 1366×768;
 // podsumowanie gry nigdy nie jest kafelkiem w liście (#174) – zawsze pasek pod listą;
-// medal i punkty mieszczą się w stopniu podium.
-//   node tests/podium-ui.e2e.mjs   (wymaga npm run build)
+// punkty mieszczą się w stopniu podium, a medal wisi pod awatarem, poza stopniem (#197);
+// miejsca 4–10 wierszami, ostatnie przy nieparzystej liczbie wyśrodkowane i w szerokości kolumny;
+// „Tylko podium” (podiumPlaces: 3): bez listy, podium większe i wyśrodkowane w pionie.
+//   node tests/podium-ui.e2e.mjs [katalog-na-zrzuty]   (wymaga npm run build)
 import { chromium } from 'playwright-core';
 import { io as connect } from 'socket.io-client';
+import { mkdirSync } from 'node:fs';
 import { finish, makeAdmin, ok, sleep, startServer, waitForHydration } from './_helpers.mjs';
+
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
 
 // Boty łączą się z różnych „adresów” (x-forwarded-for), żeby nie trafić w limit połączeń z jednego IP.
 const srv = await startServer({ TRUSTED_PROXIES: '127.0.0.1,::1,::ffff:127.0.0.1' });
@@ -21,12 +27,16 @@ try {
 		settings: { defaultTimeLimit: 20, streakBonus: true, nicknameMode: 'random-or-custom', teamMode: false, lateJoin: true, phoneAnswerText: true, countdown: 0 },
 		questions: [{ type: 'choice', prompt: 'Stolica Francji?', promptTranslation: null, imageMediaId: null, timeLimit: 20, pointsMultiplier: 1, data: { type: 'choice', answers: ['Paryż', 'Lyon', 'Marsylia', 'Nicea'], correct: [0] } }]
 	};
-	const save = await admin.req(`/panel/api/quizzes/${id}`, { method: 'PUT', body: JSON.stringify(quiz), headers: { 'content-type': 'application/json', accept: 'application/json' } });
-	ok(save.status === 200, 'quiz zapisany');
+	const saveQuiz = async (podiumPlaces) => {
+		const save = await admin.req(`/panel/api/quizzes/${id}`, { method: 'PUT', body: JSON.stringify({ ...quiz, settings: { ...quiz.settings, podiumPlaces } }), headers: { 'content-type': 'application/json', accept: 'application/json' } });
+		ok(save.status === 200, `quiz zapisany (plansza: ${podiumPlaces})`);
+	};
 
 	let ipSeq = 0;
-	// 4 → 1 miejsce poza podium, 8 → 5 (nieparzyste), 9 → 6 (parzyste), 40 → 7 (nieparzyste, pełna dziesiątka)
-	for (const N of [4, 8, 9, 40]) {
+	// 4 → 1 miejsce poza podium, 8 → 5 (nieparzyste), 9 → 6 (parzyste), 40 → 7 (nieparzyste, pełna dziesiątka);
+	// na końcu 40 graczy w trybie „Tylko podium”.
+	for (const [N, places] of [[4, 10], [8, 10], [9, 10], [40, 10], [40, 3]]) {
+		await saveQuiz(places);
 		const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 		await ctx.addCookies([{ name: 'pq_session', value: admin.jar.pq_session, url: srv.base }]);
 		const host = waitForHydration(await ctx.newPage());
@@ -61,7 +71,7 @@ try {
 		ok((await screen.locator('.podium').count()) === 1, `${N} graczy: ekran podium`);
 		await sleep(10_000); // animacje wjazdu stopni, liczników, medali i listy
 
-		const rest = Math.min(N, 10) - 3;
+		const rest = places === 3 ? 0 : Math.min(N, 10) - 3;
 		for (const [w, h] of [[1920, 1080], [1366, 768]]) {
 			await screen.setViewportSize({ width: w, height: h });
 			await sleep(600);
@@ -73,14 +83,25 @@ try {
 					const br = el.getBoundingClientRect();
 					return [...el.children].every((ch) => { const cr = ch.getBoundingClientRect(); return cr.top >= br.top - 1 && cr.bottom <= br.bottom + 1; });
 				});
-				const medals = document.querySelectorAll('.podium .block .medal').length;
+				const medals = document.querySelectorAll('.podium .pod-top .medal').length;
+				const medalsOnBlock = document.querySelectorAll('.podium .block .medal').length;
+				const lis = [...document.querySelectorAll('.rank.rest li')];
+				const listBox = list;
+				let odd = null;
+				if (lis.length >= 4 && lis.length % 2 === 1) {
+					const last = lis[lis.length - 1].getBoundingClientRect(), first = lis[0].getBoundingClientRect();
+					odd = { off: Math.abs((last.left + last.right) / 2 - (listBox.left + listBox.right) / 2), dw: Math.abs(last.width - first.width) };
+				}
+				const rowsOrder = lis.length >= 4 ? lis[0].getBoundingClientRect().top === lis[1].getBoundingClientRect().top : true;
+				const h1 = g('.board > h1');
+				const only = document.querySelector('.board.only') ? { ratio: p.height / b.height, above: p.top - h1.bottom, below: (sum ? sum.top : b.bottom) - p.bottom } : null;
 				const textFits = [cell, document.querySelector('.board .summary:not(.gone)')].filter(Boolean).every((el) => el.scrollWidth <= el.clientWidth + 1);
 				const namesFit = [...document.querySelectorAll('.rank.rest li')].every((li) => { const n = li.querySelector('.nm')?.getBoundingClientRect(), sc = li.querySelector('.sc')?.getBoundingClientRect(); return !n || !sc || n.right <= sc.left + 1; });
 				return {
 					namesFit,
 					fits: (!list || p.bottom <= list.top + 1) && (!sum || !list || list.bottom <= sum.top + 1) && (!sum || p.bottom <= sum.top + 1) && Math.max(p.bottom, list?.bottom ?? 0, sum?.bottom ?? 0) <= b.bottom + 1,
 					rows: document.querySelectorAll('.rank.rest li:not(.sum-cell)').length,
-					cell: !!cell, bar: !!sum, blocks, medals, textFits
+					cell: !!cell, bar: !!sum, blocks, medals, medalsOnBlock, textFits, odd, rowsOrder, only
 				};
 			});
 			const tag = `${N} graczy, ${w}×${h}:`;
@@ -89,7 +110,15 @@ try {
 			ok(!r.cell && r.bar, `${tag} podsumowanie jako pasek pod listą, bez kafelka w liście`);
 			ok(r.namesFit, `${tag} długie nicki nie nachodzą na punkty`);
 			ok(r.textFits, `${tag} tekst podsumowania się mieści`);
-			ok(r.medals === 3 && r.blocks.length === 3 && r.blocks.every(Boolean), `${tag} medale i punkty mieszczą się w stopniach podium`);
+			ok(r.medals === 3 && r.medalsOnBlock === 0 && r.blocks.length === 3 && r.blocks.every(Boolean), `${tag} medale pod awatarami (nie na stopniach), punkty mieszczą się w stopniach`);
+			if (rest >= 4) ok(r.rowsOrder, `${tag} miejsca 4 i 5 obok siebie (układ wierszami)`);
+			if (r.odd) ok(r.odd.off <= 2 && r.odd.dw <= 2, `${tag} ostatnie miejsce wyśrodkowane i w szerokości kolumny (odchylenie ${r.odd.off.toFixed(1)} px, różnica szerokości ${r.odd.dw.toFixed(1)} px)`);
+			if (shots) await screen.screenshot({ path: `${shots}/podium-${N}-${places}-${w}x${h}.png` });
+			if (places === 3) {
+				ok(!!r.only, `${tag} tryb „Tylko podium”`);
+				ok(r.only && r.only.ratio >= 0.5, `${tag} podium zajmuje co najmniej połowę wysokości planszy (${((r.only?.ratio ?? 0) * 100).toFixed(0)}%)`);
+				ok(r.only && Math.abs(r.only.above - r.only.below) <= 60, `${tag} podium wyśrodkowane w pionie (nad: ${r.only?.above.toFixed(0)} px, pod: ${r.only?.below.toFixed(0)} px)`);
+			}
 		}
 		for (const s of bots) s.close();
 		await ctx.close();
