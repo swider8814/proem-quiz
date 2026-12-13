@@ -10,7 +10,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checksVerdict, codexVerdict, parseCodexState, codexRetryPlan, codexFindings, fixAllowance, howToCheck, reportBody } from '../infra/autonomy/keeper/run-once.mjs';
-import { failedUiFiles, failureTail, findingsText, fixBlockedBy, humanNoticeKey } from '../infra/autonomy/supervisor/run-once.mjs';
+import { failedUiFiles, failureTail, findingsText, fixBlockedBy, humanNoticeKey, exhaustedReason } from '../infra/autonomy/supervisor/run-once.mjs';
 import { runDirsIn, olderThan, removeSandboxDir, trimPrivateRun, freeBytes } from '../infra/autonomy/lib/disk.mjs';
 import { mkdirSync, writeFileSync, utimesSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -480,6 +480,30 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 	assert.deepEqual(conflictFilesFrom("error: patch failed: src/a.ts:12\nApplied patch to 'src/b.ts' with conflicts.\nerror: c.txt: already exists in index\nerror: patch failed: src/a.ts:30"), ['src/a.ts', 'src/b.ts', 'c.txt']);
 	n++;
 	console.log('✔ odrzucony push (#192): prawdziwy powód z gita, przy workflow – wyjaśnienie i ponowienie');
+}
+
+// 13.12: licznik prób – ręczne zerowanie i zwrot próby po konflikcie łatki z nowszym main.
+{
+	const st = new State(mkdtempSync(join(tmpdir(), 'attempts-')));
+	st.update((d) => {
+		d.attempts[233] = 2;
+		d.attempts[5] = 1;
+	});
+	assert.equal(st.refundAttempt(233), 1);
+	assert.equal(st.data.attempts[233], 1);
+	assert.equal(st.refundAttempt(233), 0);
+	assert.equal(st.data.attempts[233], undefined);
+	assert.equal(st.refundAttempt(233), 0, 'zwrot przy zerze nie schodzi poniżej zera');
+	st.update((d) => {
+		d.attempts[233] = 2;
+	});
+	assert.equal(st.resetAttempts(233), 2);
+	assert.equal(st.data.attempts[233], undefined);
+	assert.equal(st.data.attempts[5], 1, 'inne zgłoszenia bez zmian');
+	assert.equal(DEFAULTS.maxOpenPrs, 1);
+	assert.equal(exhaustedReason({ maxAutoAttempts: 2 }), 'wyczerpane próby (2)');
+	n++;
+	console.log('✔ licznik prób: zerowanie, zwrot po konflikcie z main, zgłoszenia po kolei (maxOpenPrs 1)');
 }
 
 console.log(`\nautonomy: ${n} testów OK`);

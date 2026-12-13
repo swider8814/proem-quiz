@@ -84,8 +84,9 @@ export const DEFAULTS = {
 	// Automatyczne poprawki PR-ów (#142): odświeżenie po konflikcie z main, poprawki do uwag Codexa,
 	// jedna dodatkowa próba kodera po nieudanych testach. Po wyczerpaniu limitu – człowiek.
 	fixes: { maxRefresh: 2, maxCodexRounds: 2, maxTestFixes: 1 },
-	// Nowe zgłoszenie dopiero, gdy otwartych PR-ów automatu jest mniej niż tyle (mniej konfliktów naraz).
-	maxOpenPrs: 3,
+	// Nowe zgłoszenie dopiero, gdy otwartych PR-ów automatu jest mniej niż tyle. 1 = zgłoszenia po kolei: bieg zawsze
+	// startuje od main z poprzednim PR-em już scalonym, więc nie ma konfliktów między równoległymi PR-ami (13.12).
+	maxOpenPrs: 1,
 	// Raport dzienny w jednym issue (etykieta automation:report); issue: numer albo null = załóż samo.
 	report: { issue: null, hourUtc: 4 },
 	codex: {
@@ -204,6 +205,25 @@ export class State {
 				unlinkSync(this.lockFile);
 			} catch {}
 		}
+	}
+
+	/** Zeruje licznik prób zgłoszenia (ręczne wznowienie po „wyczerpane próby”). Zwraca poprzednią wartość. */
+	resetAttempts(issue) {
+		return this.update((d) => {
+			const before = d.attempts[issue] ?? 0;
+			delete d.attempts[issue];
+			return before;
+		});
+	}
+
+	/** Oddaje jedną próbę – bieg przepadł nie z winy zadania (np. konflikt łatki z main, który przesunął się w trakcie). */
+	refundAttempt(issue) {
+		return this.update((d) => {
+			const left = Math.max(0, (d.attempts[issue] ?? 0) - 1);
+			if (left) d.attempts[issue] = left;
+			else delete d.attempts[issue];
+			return left;
+		});
 	}
 
 	monthKey(d = new Date()) {
