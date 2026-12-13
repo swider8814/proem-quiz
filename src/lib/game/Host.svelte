@@ -7,6 +7,7 @@
 	import './game.css';
 	import Shape from './Shape.svelte';
 	import Icon from '#lib/Icon.svelte';
+	import RowMenu from '#lib/RowMenu.svelte';
 	import Medal from './Medal.svelte';
 	import Avatar from './Avatar.svelte';
 	import Confetti from './Confetti.svelte';
@@ -1200,6 +1201,12 @@
 				<button class="g-btn ghost tool" onclick={toggleMusic} aria-pressed={!musicOff}><Icon name="music" /> {musicOff ? PH.musicOn : PH.musicOff}</button>
 			{/if}
 			{#if fsAvailable}<button class="g-btn ghost tool" onclick={fullscreen} title="F"><Icon name="fullscreen" /> {L.fullscreen}</button>{/if}
+			<!-- „Więcej”: zgłoszenie problemu w nowej karcie z PIN-em i quizem – gra w tej karcie trwa dalej. -->
+			<span class="more-menu">
+				<RowMenu label={PH.more}>
+					<a href="/panel/support/new?pin={encodeURIComponent(pin)}&quiz={encodeURIComponent(quizId)}" target="_blank" rel="noopener" data-report-problem><Icon name="alertCircle" size="1.1em" weight={2} />{PH.reportProblem}</a>
+				</RowMenu>
+			</span>
 			<span class="spacer"></span>
 			{#if hs.state === 'ended'}
 				<a class="g-btn ghost tool" href="/panel/quizzes/{quizId}/reports" target="_blank" rel="noopener">{PH.report}</a>
@@ -1432,6 +1439,10 @@
 	.join.closed .qr { opacity: 0.35; filter: blur(3px); }
 	@media (prefers-reduced-motion: reduce) { .pin, .qr, .pinchip { transition: none; } }
 	.g-btn.tool.join-closed { background: #b3261e; color: #fff; }
+	/* „Więcej” (RowMenu) w pasku: kwadrat w stylu narzędzi gry, jak kłódka. */
+	.more-menu { display: contents; }
+	.more-menu :global(.trigger) { width: 52px; min-height: 52px; flex: none; padding: 0; font-size: 1.1rem; border: var(--bw) solid var(--line); border-radius: var(--radius); background: var(--surface); color: inherit; box-shadow: none; }
+	.more-menu :global(.trigger.on), .more-menu :global(.trigger.on:hover:not(:disabled)) { background: var(--accent); border-color: var(--line); color: #111; }
 	/* Pasek prowadzącego jest pełny – kłódka jako sama ikona (czerwona, gdy zamknięte); opis w title i dla czytnika
 	   ekranu, a w poczekalni napis „Dołączanie zamknięte” przy PIN-ie. Na telefonie (pasek się zawija) – z napisem. */
 	@media (min-width: 761px) {

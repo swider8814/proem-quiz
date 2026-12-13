@@ -1,0 +1,74 @@
+// „Zgłoś problem” z okna prowadzącego (#231): menu „Więcej” w pasku, link z PIN-em i quizem w nowej karcie,
+// gra w tle trwa; ekran dla widzów nie ma menu. Napis w języku quizu.
+//   node tests/support-host.e2e.mjs [katalog-na-zrzuty]   (wymaga npm run build)
+import { chromium } from 'playwright-core';
+import { finish, makeAdmin, ok, startServer, waitForHydration } from './_helpers.mjs';
+
+const shots = process.argv[2];
+const srv = await startServer();
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+try {
+	const { browser: admin } = await makeAdmin(srv, 'zgloszenia-gra@proem.pl');
+	const quizFor = async (title, locale) => {
+		const c = await admin.req('/panel?/create', { method: 'POST', form: { title } });
+		const id = c.loc.split('/').pop();
+		const quiz = { title, description: null, themeId: 'theme_proem', locale,
+			settings: { defaultTimeLimit: 60, countdown: 0, streakBonus: true, nicknameMode: 'random-or-custom', teamMode: false, teamTalk: 0, lateJoin: false, phoneAnswerText: true },
+			questions: [{ type: 'truefalse', prompt: 'Czy śnieg jest biały?', promptTranslation: null, imageMediaId: null, timeLimit: 60, pointsMultiplier: 1, data: { type: 'truefalse', correct: true, thumbs: false } }] };
+		await admin.req(`/panel/api/quizzes/${id}`, { method: 'PUT', body: JSON.stringify(quiz), headers: { 'content-type': 'application/json', accept: 'application/json' } });
+		return id;
+	};
+	const id = await quizFor('Zimowy quiz', 'pl');
+
+	const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	await ctx.addCookies([{ name: 'pq_session', value: admin.jar.pq_session, url: srv.base }]);
+	const host = waitForHydration(await ctx.newPage());
+	await host.goto(`${srv.base}/panel/quizzes/${id}/host`);
+	await host.click('form[action="?/start"] button');
+	await host.waitForSelector('.pin');
+	const pin = (await host.textContent('.pin')).replace(/\s/g, '');
+
+	const more = host.locator('.controls button[aria-label="Więcej"]');
+	ok(await more.isVisible(), 'pasek prowadzącego: przycisk „Więcej”');
+	await more.click();
+	const link = host.locator('a[data-report-problem]');
+	await link.waitFor();
+	ok((await link.textContent()).trim() === 'Zgłoś problem', 'menu „Więcej”: pozycja „Zgłoś problem”');
+	const href = await link.getAttribute('href');
+	ok(href === `/panel/support/new?pin=${pin}&quiz=${encodeURIComponent(id)}`, `link z PIN-em i quizem (${href})`);
+	ok((await link.getAttribute('target')) === '_blank' && (await link.getAttribute('rel'))?.includes('noopener'), 'link otwiera nową kartę');
+	if (shots) await host.screenshot({ path: `${shots}/host-menu.png` });
+
+	const [tab] = await Promise.all([ctx.waitForEvent('page'), link.click()]);
+	await tab.waitForLoadState();
+	await waitForHydration(tab).locator('#sp-pin').waitFor();
+	ok((await tab.inputValue('#sp-pin')) === pin && (await tab.inputValue('#sp-quiz')) === id, 'nowa karta: formularz z PIN-em i wybranym quizem');
+	ok((await host.textContent('.pin')).replace(/\s/g, '') === pin && host.url().endsWith('/host'), 'gra w pierwszej karcie trwa');
+	await tab.close();
+
+	// Ekran dla widzów: bez paska i bez menu.
+	const screen = waitForHydration(await ctx.newPage());
+	await screen.goto(`${srv.base}/panel/quizzes/${id}/screen?pin=${pin}`);
+	await screen.waitForSelector('.pin', { timeout: 10_000 }).catch(() => {});
+	ok((await screen.locator('a[data-report-problem], button[aria-label="Więcej"]').count()) === 0, 'ekran dla widzów: bez „Zgłoś problem”');
+	await screen.close();
+	await ctx.close();
+
+	// Napis w języku quizu (jak reszta widoku prowadzącego).
+	const idEn = await quizFor('Winter quiz', 'en');
+	const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	await ctx2.addCookies([{ name: 'pq_session', value: admin.jar.pq_session, url: srv.base }]);
+	const h2 = waitForHydration(await ctx2.newPage());
+	await h2.goto(`${srv.base}/panel/quizzes/${idEn}/host`);
+	await h2.click('form[action="?/start"] button');
+	await h2.waitForSelector('.pin');
+	await h2.locator('.controls button[aria-label="More"]').click();
+	ok((await h2.locator('a[data-report-problem]').textContent()).trim() === 'Report a problem', 'quiz po angielsku: „More” → „Report a problem”');
+	await ctx2.close();
+} catch (e) {
+	ok(false, `wyjątek: ${e.stack}`);
+} finally {
+	await browser.close();
+	srv.stop();
+}
+process.exit(finish() ? 1 : 0);

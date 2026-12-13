@@ -334,7 +334,7 @@ export const HELP: HelpSection[] = [
 				'Kliknij **Zgłoś problem** w menu, pod **Pomoc**.',
 				'Wybierz **Rodzaj**: **Błąd**, **Pomysł** albo **Pytanie**. Wpisz **Tytuł** i **Opis**: co robiłeś, co się stało i czego się spodziewałeś.',
 				'Możesz dodać **Zrzut ekranu**: kliknij **Wybierz plik**, przeciągnij obraz albo wklej go (Ctrl+V). PNG, JPG albo WebP, do 5 MB.',
-				'Problem z gry? Rozwiń **Dotyczy gry** i podaj **PIN** albo wybierz **Quiz**. Jeśli piszesz za gracza, zaznacz **Zgłaszam w imieniu gracza**.',
+				'Problem z gry? Rozwiń **Dotyczy gry** i podaj **PIN** albo wybierz **Quiz**. Jeśli piszesz za gracza, zaznacz **Zgłaszam w imieniu gracza**. W trakcie gry kliknij w pasku prowadzącego **Więcej** (trzy kropki), a potem **Zgłoś problem**: formularz otworzy się w nowej karcie z PIN-em i quizem, a gra będzie trwała dalej.',
 				'Kliknij **Wyślij zgłoszenie**. Zobaczysz numer zgłoszenia, a administratorzy dostaną e-mail.',
 				'Pod formularzem jest lista **Moje zgłoszenia**: numer, tytuł, data i status. Rozwiń zgłoszenie, żeby przeczytać odpowiedź administratora, albo kliknij **Otwórz zgłoszenie**, żeby zobaczyć całość.'
 			],
@@ -353,7 +353,7 @@ export const HELP: HelpSection[] = [
 				'Click **Report a problem** in the menu, below **Help**.',
 				'Choose the **Type**: **Bug**, **Idea** or **Question**. Enter a **Title** and a **Description**: what you were doing, what happened and what you expected.',
 				'You can add a **Screenshot**: click **Choose file**, drag an image or paste it (Ctrl+V). PNG, JPG or WebP, up to 5 MB.',
-				'A problem during a game? Expand **About a game** and enter the **PIN** or choose the **Quiz**. If you write for a player, tick **I’m reporting on behalf of a player**.',
+				'A problem during a game? Expand **About a game** and enter the **PIN** or choose the **Quiz**. If you write for a player, tick **I’m reporting on behalf of a player**. During a game, click **More** (three dots) in the host bar and then **Report a problem**: the form opens in a new tab with the PIN and quiz, and the game carries on.',
 				'Click **Send report**. You will see the report number, and the administrators will get an e-mail.',
 				'Below the form is the **My reports** list: number, title, date and status. Expand a report to read the administrator’s reply, or click **Open report** to see all of it.'
 			],
@@ -372,7 +372,7 @@ export const HELP: HelpSection[] = [
 				'Натисніть **Повідомити про проблему** в меню, під **Допомога**.',
 				'Виберіть **Тип**: **Помилка**, **Ідея** або **Питання**. Введіть **Заголовок** і **Опис**: що ви робили, що сталося і чого ви очікували.',
 				'Можна додати **Знімок екрана**: натисніть **Вибрати файл**, перетягніть зображення або вставте його (Ctrl+V). PNG, JPG або WebP, до 5 МБ.',
-				'Проблема під час гри? Розгорніть **Стосується гри** і вкажіть **PIN** або виберіть **Вікторина**. Якщо пишете за гравця, позначте **Повідомляю від імені гравця**.',
+				'Проблема під час гри? Розгорніть **Стосується гри** і вкажіть **PIN** або виберіть **Вікторина**. Якщо пишете за гравця, позначте **Повідомляю від імені гравця**. Під час гри натисніть на панелі ведучого **Більше** (три крапки), а потім **Повідомити про проблему**: форма відкриється в новій вкладці з PIN-кодом і вікториною, а гра триватиме далі.',
 				'Натисніть **Надіслати**. Ви побачите номер повідомлення, а адміністратори отримають e-mail.',
 				'Під формою є список **Мої повідомлення**: номер, заголовок, дата і статус. Розгорніть повідомлення, щоб прочитати відповідь адміністратора, або натисніть **Відкрити повідомлення**, щоб побачити все.'
 			],
