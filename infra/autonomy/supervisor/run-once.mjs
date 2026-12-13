@@ -4,6 +4,7 @@
 //
 //   node infra/autonomy/supervisor/run-once.mjs [--issue N]          # tylko odczyt: co by zrobił
 //   node infra/autonomy/supervisor/run-once.mjs [--issue N] --apply  # wykonanie
+//   node infra/autonomy/supervisor/run-once.mjs --reset-attempts N   # wyzeruj licznik prób zgłoszenia N
 //
 // Uruchamiaj z ZAUFANEGO checkoutu `main` (cfg.trustedCheckout), nie z gałęzi roboczej.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -15,12 +16,13 @@ import { GitHub } from '../lib/github.mjs';
 import { run, must, cleanEnv } from '../lib/sh.mjs';
 import { classifyChanges, parseNameStatus, parseModeChanges } from '../lib/policy.mjs';
 import { cleanup, freeBytes, removeSandboxDir, trimPrivateRun, GB } from '../lib/disk.mjs';
-import { prepareBranch, pushFailureReason } from '../lib/publish.mjs';
+import { prepareBranch, pushFailureReason, PublishConflict } from '../lib/publish.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const APPLY = argv.includes('--apply');
 const ONLY = argv.includes('--issue') ? Number(argv[argv.indexOf('--issue') + 1]) : null;
+const RESET = argv.includes('--reset-attempts') ? Number(argv[argv.indexOf('--reset-attempts') + 1]) : null;
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -28,6 +30,11 @@ async function main() {
 	const cfg = loadConfig();
 	cfg.allowedLabelers ??= [cfg.repo.split('/')[0]];
 	const state = new State(cfg.stateDir);
+	if (argv.includes('--reset-attempts')) {
+		if (!Number.isInteger(RESET) || RESET <= 0) throw new Error('Użycie: --reset-attempts <numer zgłoszenia>');
+		const before = state.resetAttempts(RESET);
+		return log(`#${RESET}: licznik prób ${before} → 0. Nadaj \`${cfg.labels.ready}\`, jeśli zgłoszenie nie ma tej etykiety.`);
+	}
 	// Bezpiecznik: zawieszony bieg nie może trzymać blokady w nieskończoność.
 	watchdog(240, log);
 	const release = acquireLock(cfg.stateDir, 'supervisor');
@@ -106,6 +113,8 @@ async function once(cfg, state) {
 		const why = await disqualify(gh, cfg, state, it);
 		if (why) {
 			log(`#${it.number} pominięte: ${why}`);
+			// Wcześniej zgłoszenie z wyczerpanymi próbami wisiało po cichu z etykietą ready (Supervisor pomijał je co 3 min).
+			if (APPLY && why === exhaustedReason(cfg)) await exhaustedToHuman(gh, state, cfg, it.number);
 			continue;
 		}
 		log(`#${it.number} kwalifikuje się: „${it.title}” (etykieta ${L.ready} od ${cfg.allowedLabelers.join('/')}, rola code).`);
@@ -121,11 +130,27 @@ async function disqualify(gh, cfg, state, it) {
 	if (!lab || !cfg.allowedLabelers.includes(lab.actor?.login)) {
 		return `etykietę ${cfg.labels.ready} nadał ${lab?.actor?.login ?? 'nieznany'}, a nie właściciel`;
 	}
-	if ((state.data.attempts[it.number] ?? 0) >= cfg.maxAutoAttempts) return `wyczerpane próby (${cfg.maxAutoAttempts})`;
+	if ((state.data.attempts[it.number] ?? 0) >= cfg.maxAutoAttempts) return exhaustedReason(cfg);
 	const owner = cfg.repo.split('/')[0];
 	const prs = await gh.api('GET', gh.r(`/pulls?state=open&head=${owner}:${cfg.branchPrefix}${it.number}`));
 	if (prs.length) return `ma już otwarty PR #${prs[0].number} (obsługuje go Opiekun PR)`;
 	return null;
+}
+
+export const exhaustedReason = (cfg) => `wyczerpane próby (${cfg.maxAutoAttempts})`;
+
+/** Zgłoszenie z etykietą ready, ale bez prób: raz do człowieka, z poleceniem wyzerowania licznika. */
+async function exhaustedToHuman(gh, state, cfg, issue) {
+	await toHuman(
+		gh,
+		state,
+		cfg,
+		issue,
+		`Zgłoszenie ma etykietę \`${cfg.labels.ready}\`, ale wykorzystało już ${cfg.maxAutoAttempts} próby automatu, więc Supervisor go nie weźmie.\n\n` +
+			'Jeśli ma spróbować jeszcze raz, na workerze (jako `worker`):\n\n' +
+			`\`\`\`\ncd ~/trusted && node infra/autonomy/supervisor/run-once.mjs --reset-attempts ${issue}\n\`\`\`\n\n` +
+			`potem zdejmij \`${cfg.labels.needsHuman}\` i nadaj \`${cfg.labels.ready}\`.`
+	);
 }
 
 /**
@@ -429,7 +454,12 @@ async function work(cfg, state, gh, it) {
 		state.update((d) => {
 			delete d.leases[N];
 		});
-		await toHuman(gh, state, cfg, N, `${String(e.message ?? e).slice(0, 3000)}\n\nLogi biegu na workerze: \`${runDir}\``);
+		// Konflikt łatki z main, który przesunął się w trakcie biegu, to nie porażka zadania – próba wraca
+		// (inaczej dwa takie konflikty blokowały zgłoszenie mimo poprawnego kodu, 13.12).
+		const refunded = e instanceof PublishConflict;
+		if (refunded) state.refundAttempt(N);
+		const note = refunded ? '\n\nTa próba nie została policzona (konflikt z nowszym `main`, nie błąd zadania).' : '';
+		await toHuman(gh, state, cfg, N, `${String(e.message ?? e).slice(0, 3000)}${note}\n\nLogi biegu na workerze: \`${runDir}\``);
 		process.exitCode = 1;
 	} finally {
 		// Piaskownica (checkout, node_modules, build) zawsze do usunięcia; logi i raport zostają w runDir.
