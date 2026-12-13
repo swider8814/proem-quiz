@@ -613,7 +613,10 @@ for (const cd of [0, 3]) {
 		{ settings: { teamMode: 'true' } }, { settings: { teamMode: 1 } }, { settings: { teamTalk: 99 } }, { settings: { teamTalk: -1 } },
 		{ settings: { teamTalk: 2.5 } }, { settings: { teamTalk: '10' } }, { settings: { streakBonus: { toString: 1 } } },
 		{ settings: { nicknameMode: 'random-only' } }, { settings: { countdown: 0 } }, { settings: { streakBonus: false, evil: true } },
-		{ settings: JSON.parse('{"__proto__": {"teamMode": true}}') }, { settings: { constructor: { prototype: { x: 1 } } } }
+		{ settings: JSON.parse('{"__proto__": {"teamMode": true}}') }, { settings: { constructor: { prototype: { x: 1 } } } },
+		// Plansza na koniec gry (#216): tylko liczba 3 albo 10.
+		{ settings: { podiumPlaces: '3' } }, { settings: { podiumPlaces: 5 } }, { settings: { podiumPlaces: 0 } }, { settings: { podiumPlaces: 3.5 } },
+		{ settings: { podiumPlaces: null } }, { settings: { podiumPlaces: [3] } }, { settings: { podiumPlaces: { valueOf: () => 3 } } }, { settings: { podiumPlaces: true } }
 	];
 	let allInvalid = true;
 	for (const b of bad) {
@@ -632,6 +635,12 @@ for (const cd of [0, 3]) {
 	const after = await waitHs((s) => s.settings.teamMode === true);
 	ok(after && after.settings.teamTalk === 15 && after.settings.streakBonus === false, 'prowadzący dostaje nowe ustawienia');
 	ok(qz.settings.teamMode === false && qz.settings.streakBonus === true, 'zmiana dotyczy tylko tej gry (quiz źródłowy bez zmian)');
+	// Plansza na koniec gry (#216): „Tylko podium” w poczekalni – prowadzący dostaje nową wartość, quiz źródłowy bez zmian.
+	await sleep(70);
+	r = await emit(h, 'host:settings', { settings: { podiumPlaces: 3 } });
+	ok(r.ok === true && game.quiz.settings.podiumPlaces === 3, 'host:settings: „Tylko podium” (podiumPlaces: 3) przyjęte');
+	ok(!!(await waitHs((s) => s.settings.podiumPlaces === 3)), 'prowadzący dostaje planszę „Tylko podium”');
+	ok(qz.settings.podiumPlaces !== 3, 'plansza na koniec gry zmienia się tylko w tej grze (quiz źródłowy bez zmian)');
 	const phone = mk();
 	const chk = await emit(phone, 'check', { pin: g.pin });
 	ok(chk.ok && chk.teamMode === true, 'telefon w poczekalni widzi tryb drużynowy');
