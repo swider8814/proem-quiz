@@ -37,6 +37,10 @@
 
 	const t = $derived(panelDict(lang).tour);
 
+	// Przewodnik tego komponentu. Dymek i nakładka są w <body>, więc przy opuszczeniu strony trzeba je usunąć.
+	let active: { destroy: () => void } | null = null;
+	let gone = false; // komponent odmontowany (np. Wstecz w przeglądarce)
+
 	function markSeen() {
 		seenHere.add(id);
 		fetch('/panel/api/tours', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => {});
@@ -55,14 +59,25 @@
 
 	/** Uruchamia przewodnik (także ręcznie, np. „Pokaż przewodnik”). Zwraca false, jeśli nie ma czego pokazać. */
 	export async function start(): Promise<boolean> {
-		if (!enabled || running) return false;
+		if (!enabled || running || gone) return false;
 		const list = steps.flatMap((s) => {
 			const el = target(s);
 			return el ? [{ ...s, el }] : [];
 		});
 		if (!list.length) return false;
 		running = true;
-		const { driver } = await import('driver.js');
+		let driver: typeof import('driver.js').driver;
+		try {
+			({ driver } = await import('driver.js'));
+		} catch {
+			running = false;
+			return false;
+		}
+		// Strona zmieniła się w trakcie ładowania biblioteki – nie pokazujemy dymka na innym widoku.
+		if (gone) {
+			running = false;
+			return false;
+		}
 		const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		let icons: ReturnType<typeof mount>[] = [];
@@ -153,20 +168,33 @@
 			onDestroyed: () => {
 				dropIcons();
 				running = false;
+				if (active === d) active = null;
+				// Wyjście ze strony to nie zamknięcie przez użytkownika – nie zapisujemy „widziane”.
+				if (gone) return;
 				markSeen();
 				if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
 			}
 		});
+		active = d;
 		d.drive();
 		return true;
 	}
 
 	onMount(() => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		if (autostart && enabled && !seen.includes(id) && !seenHere.has(id)) {
 			// Po narysowaniu strony – elementy z data-tour muszą już być w DOM.
-			const timer = setTimeout(() => void start(), 300);
-			return () => clearTimeout(timer);
+			timer = setTimeout(() => void start(), 300);
 		}
+		return () => {
+			gone = true;
+			clearTimeout(timer);
+			if (active) {
+				active.destroy();
+				active = null;
+				running = false;
+			}
+		};
 	});
 </script>
 

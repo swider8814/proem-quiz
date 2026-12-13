@@ -83,6 +83,16 @@ try {
 	await d.reload();
 	await d.waitForTimeout(1500);
 	ok((await d.locator(POP).count()) === 0, 'po odświeżeniu przewodnik nie wraca');
+
+	// Wstecz w przeglądarce w trakcie przewodnika: dymek i nakładka nie zostają na stronie Pomocy.
+	await d.goto(`${srv.base}/panel/help`);
+	await Promise.all([d.waitForURL('**/panel?tour=panel'), d.getByRole('link', { name: 'Pokaż przewodnik jeszcze raz' }).click()]);
+	await d.waitForSelector(POP, { timeout: 5000 });
+	await d.goBack();
+	await d.waitForURL('**/panel/help');
+	await d.waitForTimeout(800);
+	ok((await d.locator(POP).count()) === 0, 'Wstecz z aktywnym przewodnikiem: dymek znika');
+	ok(await d.evaluate(() => !document.body.classList.contains('driver-active') && !document.querySelector('.driver-overlay')), 'Wstecz: bez nakładki przewodnika na Pomocy');
 	await desk.close();
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);
