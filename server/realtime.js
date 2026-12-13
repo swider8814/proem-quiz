@@ -199,6 +199,15 @@ function hostConnection(socket, games) {
 	const game = games.get(socket.data.pin);
 	if (!game) return socket.disconnect(true);
 	socket.join(game.hostRoom);
+	// Gra bez żadnego okna prowadzącego jest po czasie usuwana (sweep) – liczymy okna tej gry (#219).
+	game.hostJoined();
+	socket.on('disconnect', () => {
+		try {
+			game.hostLeft();
+		} catch (err) {
+			console.error('[realtime] błąd przy rozłączeniu prowadzącego:', err);
+		}
+	});
 	socket.emit('state', game.hostView());
 
 	const command = (event, fn) =>

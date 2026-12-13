@@ -13,9 +13,11 @@ type GameLike = {
 		questions: { type: string; data: Record<string, unknown> }[];
 	};
 	orderMaps: Map<number, { correct: string[] }>;
+	/** Od kiedy gra nie ma żadnego okna prowadzącego (0 = prowadzący jest połączony). */
+	hostGoneAt?: number;
 	activePlayers(): unknown[];
 };
-type RegistryLike = { games: Map<string, GameLike>; get(pin: string): GameLike | null };
+type RegistryLike = { games: Map<string, GameLike>; get(pin: string): GameLike | null; remove(pin: string): void };
 
 function registry(): RegistryLike | null {
 	return (globalThis as { __proemQuizGames?: RegistryLike }).__proemQuizGames ?? null;
@@ -27,7 +29,25 @@ export function activeGames() {
 	if (!r) return [];
 	return [...r.games.values()]
 		.filter((g) => g.state !== 'ended')
-		.map((g) => ({ pin: g.pin, title: g.quiz.title, state: g.state, players: g.activePlayers().length }));
+		.map((g) => ({
+			pin: g.pin,
+			title: g.quiz.title,
+			state: g.state,
+			players: g.activePlayers().length,
+			// Pełne minuty bez okna prowadzącego; null = ktoś prowadzi grę (#219).
+			hostGoneMin: g.hostGoneAt ? Math.floor((Date.now() - g.hostGoneAt) / 60_000) : null
+		}));
+}
+
+/**
+ * Zakończenie gry z symulatora (#219) – tylko administrator (sprawdza akcja strony). Usuwa grę jak „Zamknij grę”
+ * prowadzącego: telefony i okna prowadzącego zostają rozłączone. Zwraca false, gdy takiej gry nie ma.
+ */
+export function endGame(pin: string): boolean {
+	const r = registry();
+	if (!r || !/^\d{6}$/.test(pin) || !r.get(pin)) return false;
+	r.remove(pin);
+	return true;
 }
 
 /**

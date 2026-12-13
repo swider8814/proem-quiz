@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
+	import { enhance } from '$app/forms';
+	import { send } from '#lib/forms.js';
 	import { io } from 'socket.io-client';
 	import Icon from '#lib/Icon.svelte';
 	import { panelDict } from '#lib/i18n/panel.js';
@@ -81,8 +83,17 @@
 		<ul class="games">
 			{#each data.games as g (g.pin)}
 				<li>
-					<span><strong>{g.title}</strong> <span class="muted">PIN {g.pin} · {t.reports.players(g.players)}</span></span>
-					<a class="btn secondary" href="?pin={g.pin}" aria-current={g.pin === data.selected?.pin ? 'true' : undefined}>{S.choose}</a>
+					<span>
+						<strong>{g.title}</strong> <span class="muted">PIN {g.pin} · {t.reports.players(g.players)}</span>
+						{#if g.hostGoneMin !== null}<small class="muted host-gone">{S.hostGone(g.hostGoneMin)}</small>{/if}
+					</span>
+					<span class="actions">
+						<a class="btn secondary" href="?pin={g.pin}" aria-current={g.pin === data.selected?.pin ? 'true' : undefined}>{S.choose}</a>
+						<form method="POST" action="?/end" use:enhance={send({ confirm: () => ({ message: S.endConfirm(g.title, g.pin), confirmLabel: S.endConfirmLabel }) })}>
+							<input type="hidden" name="pin" value={g.pin} />
+							<button class="danger"><Icon name="close" weight={2} />{S.end}</button>
+						</form>
+					</span>
 				</li>
 			{/each}
 		</ul>
@@ -164,6 +175,9 @@
 	.games { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.5rem; }
 	.games li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 	.games a[aria-current] { border-color: var(--accent, currentColor); }
+	.games .host-gone { display: block; }
+	.games .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+	.games form { margin: 0; }
 	.pin input { width: 9rem; }
 	.run input { width: 8rem; }
 	/* Przycisk ma szerokość dłuższego napisu – zmiana Start ↔ Zatrzymaj nie przesuwa układu. */
