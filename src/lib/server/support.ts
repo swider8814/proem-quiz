@@ -1,7 +1,7 @@
 // Zgłoszenia do admina (błąd, pomysł, pytanie): zapis, lista z licznikami, zmiana statusu i odpowiedzi, historia.
 // Tu baza, walidacja i mail do adminów o nowym zgłoszeniu. Formularz: src/routes/panel/support/new.
 // Wszystkie dane wejściowe traktujemy jak niezaufane: sprawdzamy typ, długość i dozwolone wartości, bez String().
-import { and, asc, count, desc, eq, getTableColumns, isNotNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull } from 'drizzle-orm';
 import { db, schema } from './db/index.js';
 import { consume, refund } from './auth/rate-limit.js';
 import { deleteMedia } from './media.js';
@@ -295,7 +295,7 @@ export function logTicketMail(idRaw: unknown, actorId: string | null, recipient:
 export function activeAdmins() {
 	const u = schema.users;
 	return db
-		.select({ id: u.id, email: u.email, locale: u.locale })
+		.select({ id: u.id, email: u.email, name: u.name, locale: u.locale, supportMail: u.supportMail })
 		.from(u)
 		.where(and(eq(u.role, 'admin'), eq(u.disabled, false), isNotNull(u.passwordHash)))
 		.orderBy(asc(u.email))
@@ -303,7 +303,29 @@ export function activeAdmins() {
 }
 
 /**
- * Mail o nowym zgłoszeniu do wszystkich aktywnych adminów, każdy w języku swojego panelu.
+ * Odbiorcy maili o nowym zgłoszeniu: aktywni admini wybrani w Ustawieniach, a gdy nikt (aktywny) nie jest
+ * wybrany – wszyscy aktywni admini. Zablokowany albo zdegradowany admin wypada z listy sam (activeAdmins).
+ */
+export function ticketRecipients() {
+	const all = activeAdmins();
+	const chosen = all.filter((a) => a.supportMail);
+	return chosen.length ? chosen : all;
+}
+
+/** Zapis wyboru odbiorców: zaznaczeni są tylko podani aktywni admini (inne id są pomijane). Zwraca liczbę zaznaczonych. */
+export function setTicketRecipients(ids: unknown): number | null {
+	if (!Array.isArray(ids) || ids.length > 500 || !ids.every((v) => typeof v === 'string' && v.length <= 64)) return null;
+	const wanted = new Set(ids as string[]);
+	const pick = activeAdmins().filter((a) => wanted.has(a.id)).map((a) => a.id);
+	db.transaction((tx) => {
+		tx.update(schema.users).set({ supportMail: false }).where(eq(schema.users.supportMail, true)).run();
+		if (pick.length) tx.update(schema.users).set({ supportMail: true }).where(inArray(schema.users.id, pick)).run();
+	});
+	return pick.length;
+}
+
+/**
+ * Mail o nowym zgłoszeniu do odbiorców z Ustawień (ticketRecipients), każdy w języku swojego panelu.
  * Udana wysyłka = wpis „mail” w historii. Nie rzuca: błąd wysyłki ani zapisu historii nie cofa zgłoszenia.
  * Zwraca liczbę wysłanych maili.
  */
@@ -330,7 +352,7 @@ export async function notifyAdminsAboutTicket(idRaw: unknown): Promise<number> {
 			quiz: quiz?.title ?? null,
 			onBehalfOfPlayer: ticket.onBehalfOfPlayer
 		};
-		for (const admin of activeAdmins()) {
+		for (const admin of ticketRecipients()) {
 			try {
 				if (await sendMail(newTicketMail(admin.email, info, admin.locale))) {
 					sent++;

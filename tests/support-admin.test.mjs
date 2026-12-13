@@ -64,6 +64,24 @@ try {
 	ok(del.status === 303 && del.loc === LIST, 'usunięcie → powrót do listy');
 	ok((await admin.req(`${LIST}/2`)).status === 404, 'usunięte zgłoszenie → 404');
 	ok((await admin.req('/panel')).text.includes('aria-label="Zgłoszenia, nowe: 1"'), 'licznik po zmianach: 1 nowe');
+
+	// ── Ustawienia: odbiorcy maili o zgłoszeniach (#228) ──────────────────
+	const SET = '/panel/settings';
+	const boxes = (html) => [...html.matchAll(/<input[^>]*name="recipient"[^>]*>/g)].map(([t]) => ({ checked: /\schecked/.test(t), id: t.match(/value="([^"]+)"/)?.[1] }));
+	const s1 = (await admin.req(SET)).text;
+	ok(s1.includes('Kto dostaje e-mail o nowym zgłoszeniu.') && boxes(s1).length === 1 && !boxes(s1)[0].checked, 'karta „Zgłoszenia”: jeden aktywny admin, nikt nie zaznaczony');
+	ok(s1.includes('Nikogo nie zaznaczono, więc e-mail dostaną wszyscy administratorzy.'), 'nikt zaznaczony: karta to mówi');
+	ok(s1.includes('maile o zgłoszeniach nie wyjdą'), 'brak konfiguracji poczty: karta to pokazuje');
+	const adminId = boxes(s1)[0].id;
+	const save = await admin.req(SET, { method: 'POST', form: { section: 'tickets', recipient: adminId } });
+	ok(save.status === 200 && save.text.includes('Zapisano odbiorców.'), 'zapis odbiorców');
+	const s2 = (await admin.req(SET)).text;
+	ok(boxes(s2)[0].checked && !s2.includes('Nikogo nie zaznaczono'), 'po zapisie admin zaznaczony');
+	const org = await admin.req(SET, { method: 'POST', form: { orgName: 'Fundacja Testowa', orgLogo: '' } });
+	ok(org.status === 200 && boxes((await admin.req(SET)).text)[0].checked, 'zapis karty organizacji nie rusza odbiorców');
+	await admin.req(SET, { method: 'POST', form: { section: 'tickets' } });
+	ok(!boxes((await admin.req(SET)).text)[0].checked, 'odznaczenie wszystkich → nikt nie zaznaczony');
+	ok((await author.req(SET, { method: 'POST', form: { section: 'tickets', recipient: adminId } })).status === 403, 'autor nie zmieni odbiorców (403)');
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);
 } finally {

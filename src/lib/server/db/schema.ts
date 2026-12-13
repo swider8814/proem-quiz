@@ -23,6 +23,8 @@ export const users = sqliteTable('users', {
 	lastLoginAt: integer('last_login_at', { mode: 'timestamp_ms' }),
 	// Identyfikatory przewodników (TOUR_IDS), które użytkownik już zobaczył albo pominął.
 	seenTours: text('seen_tours', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+	// Admin wybrany w Ustawieniach jako odbiorca maili o nowych zgłoszeniach (nikt wybrany = wszyscy aktywni admini).
+	supportMail: integer('support_mail', { mode: 'boolean' }).notNull().default(false),
 	createdAt: createdAt()
 });
 
