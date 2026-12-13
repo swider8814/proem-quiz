@@ -15,6 +15,7 @@ Kod: `infra/autonomy/`. Testy: `tests/autonomy.test.mjs` (część `npm test`).
 | zlecić zadanie | issue na GitHubie z opisem i kryteriami odbioru + etykiety `automation:ready` i `role:code` |
 | zobaczyć postęp | komentarze automatu pod issue i PR-em (link do PR-a, testy, koszt) |
 | zareagować na problem | filtr etykiety `automation:needs-human` – komentarz mówi dlaczego; popraw sam albo zdejmij etykietę i nadaj `automation:ready` ponownie |
+| wznowić zgłoszenie po „wyczerpane próby” | na workerze `cd ~/trusted && node infra/autonomy/supervisor/run-once.mjs --reset-attempts <N>`, potem `automation:ready` (automat sam oddaje takie zgłoszenie człowiekowi z tym poleceniem w komentarzu) |
 | wdrożyć na Mikrusa | jak dotąd: Actions → „Build i deploy” → Run workflow |
 | zawęzić auto-merge | `autoMergePaths` w `~/.config/proem/autonomy.json` na workerze (domyślnie `["**"]` = cały kod poza `protectedPaths`) |
 | przeczytać, co zrobił automat | issue z etykietą `automation:report` – raport dzienny: scalone, co sprawdzić po deployu, poprawki, co czeka |
@@ -52,8 +53,8 @@ Kod: `infra/autonomy/`. Testy: `tests/autonomy.test.mjs` (część `npm test`).
 | testy nie przeszły przy nowym zgłoszeniu | koder dostaje fragment logu (błąd, oczekiwany element, linia testu) i poprawia; testy od nowa | `fixes.maxTestFixes` (1) |
 | konflikt PR-a z `main` | Opiekun zleca „refresh”: Supervisor scala `main` do gałęzi PR-a (zwykły merge, bez force-push), konflikty rozwiązuje koder, pełne testy, nowy commit, nowe review Codexa | `fixes.maxRefresh` (2) na PR |
 | Codex zgłosił uwagi do aktualnego SHA | Opiekun zleca „codex”: koder poprawia albo uzasadnia nietrafną uwagę (wtedy człowiek), pełne testy, nowy commit, nowe review | `fixes.maxCodexRounds` (2) na PR |
-| `main` przesunął się w trakcie biegu nowego zgłoszenia (#192) | gałąź PR-a powstaje na aktualnym `main`, a przetestowana łatka jest na niego przenoszona (`git apply`, potem `--3way`); opis PR-a podaje obie bazy, pełne CI sprawdza wersję po przeniesieniu. Bez tego zmiana CI na `main` blokowała push (bot nie ma uprawnienia `workflows`) | konflikt łatki z nowym `main` → człowiek (zwykle wystarczy ponownie nadać `automation:ready`) |
-| zbyt wiele PR-ów naraz | Supervisor nie bierze nowego zgłoszenia, gdy otwartych PR-ów automatu jest `maxOpenPrs` (3) lub więcej | – |
+| `main` przesunął się w trakcie biegu nowego zgłoszenia (#192) | gałąź PR-a powstaje na aktualnym `main`, a przetestowana łatka jest na niego przenoszona (`git apply`, potem `--3way`); opis PR-a podaje obie bazy, pełne CI sprawdza wersję po przeniesieniu. Bez tego zmiana CI na `main` blokowała push (bot nie ma uprawnienia `workflows`) | konflikt łatki z nowym `main` → człowiek (wystarczy ponownie nadać `automation:ready`); taka próba **nie jest liczona** do `maxAutoAttempts` |
+| zbyt wiele PR-ów naraz | Supervisor nie bierze nowego zgłoszenia, gdy otwartych PR-ów automatu jest `maxOpenPrs` (1) lub więcej – zgłoszenia idą po kolei, każde startuje od `main` z poprzednim PR-em już scalonym (równoległe biegi kończyły się konfliktami, 13.12) | – |
 
 Poprawki mają pierwszeństwo przed nowymi zgłoszeniami. Kolejka i liczniki są w `state.json` (`fixQueue`, `fixes`),
 historia do raportu w `fixLog`. Push poprawki jest fast-forward: jeśli ktoś zmienił gałąź w trakcie, GitHub go
