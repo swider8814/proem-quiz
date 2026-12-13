@@ -58,6 +58,30 @@ try {
 	ok((await p.inputValue('#sp-title')) === 'Brak dźwięku na telefonie' && (await p.inputValue('#sp-body')).startsWith('Gracz nic'), 'szkic wraca po ponownym otwarciu strony');
 	ok((await p.inputValue('#sp-pin')) === '246810' && (await p.locator('details.game').getAttribute('open')) !== null, '?pin= wypełnia PIN i rozwija sekcję');
 
+	// ── Zrzut ekranu (#227): zły plik, wklejenie, usunięcie, przeciągnięcie ─────
+	ok((await h('.dropzone button')) >= 44, 'zrzut: przycisk „Wybierz plik” ≥ 44 px');
+	await p.setInputFiles('#sp-shot', { name: 'notatka.png', mimeType: 'text/plain', buffer: Buffer.from('tekst') });
+	ok((await p.locator('#err-shot').textContent())?.includes('PNG, JPG albo WebP') && !(await p.locator('.shot-preview').count()), 'zrzut: zły typ → błąd pod polem, bez podglądu');
+	const fire = (type) =>
+		p.evaluate(async (type) => {
+			const c = Object.assign(document.createElement('canvas'), { width: 64, height: 40 });
+			c.getContext('2d').fillRect(0, 0, 64, 40);
+			const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+			const dt = new DataTransfer();
+			dt.items.add(new File([blob], 'zrzut.png', { type: 'image/png' }));
+			if (type === 'paste') document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+			else document.querySelector('.dropzone').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+		}, type);
+	await fire('paste');
+	await p.locator('.shot-preview img').waitFor();
+	ok(!(await p.locator('#err-shot').count()) && (await p.evaluate(() => document.querySelector('#sp-shot').files.length)) === 1, 'zrzut: wklejony obraz → podgląd, plik w polu formularza');
+	ok((await h('.shot-remove')) >= 44, 'zrzut: przycisk „Usuń zrzut” ≥ 44 px');
+	await p.click('.shot-remove');
+	ok((await p.evaluate(() => [document.querySelector('#sp-shot').files.length, document.activeElement?.textContent?.trim()])).join() === '0,Wybierz plik', 'zrzut: „Usuń” czyści pole, fokus na „Wybierz plik”');
+	await fire('drop');
+	await p.locator('.shot-preview img').waitFor();
+	ok((await p.evaluate(() => document.documentElement.scrollWidth)) <= 390, 'zrzut: podgląd mieści się w 390 px');
+
 	// ── Wysłanie ──────────────────────────────────────────────────────────
 	await p.check('input[name="forPlayer"]');
 	await p.click('button.submit');
@@ -65,6 +89,8 @@ try {
 	ok(true, 'komunikat „Zgłoszenie #1 wysłane.”');
 	ok((await p.inputValue('#sp-title')) === '' && (await p.inputValue('#sp-body')) === '', 'po wysłaniu formularz jest pusty');
 	ok((await p.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('support')).length)) === 0, 'po wysłaniu szkic usunięty');
+	ok(!(await p.locator('.shot-preview').count()) && (await p.evaluate(() => document.querySelector('#sp-shot').files.length)) === 0, 'po wysłaniu zrzut wyczyszczony');
+	ok(/<img[^>]*src="\/media\/med_/.test((await admin.req('/panel/support/1')).text), 'zrzut dotarł do zgłoszenia (widok admina)');
 	for (let i = 0; i < 40 && !ticketMails().length; i++) await p.waitForTimeout(50);
 	const mail = ticketMails()[0];
 	ok(mail?.to === 'admin-ui-zgloszenia@example.test' && mail.text.includes('246810') && mail.text.includes('W imieniu gracza: tak'), 'mail do admina z PIN-em i „w imieniu gracza”');

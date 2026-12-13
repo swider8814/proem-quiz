@@ -330,6 +330,7 @@ export const HELP: HelpSection[] = [
 			steps: [
 				'Kliknij **Zgłoś problem** w menu, pod **Pomoc**.',
 				'Wybierz **Rodzaj**: **Błąd**, **Pomysł** albo **Pytanie**. Wpisz **Tytuł** i **Opis**: co robiłeś, co się stało i czego się spodziewałeś.',
+				'Możesz dodać **Zrzut ekranu**: kliknij **Wybierz plik**, przeciągnij obraz albo wklej go (Ctrl+V). PNG, JPG albo WebP, do 5 MB.',
 				'Problem z gry? Rozwiń **Dotyczy gry** i podaj **PIN** albo wybierz **Quiz**. Jeśli piszesz za gracza, zaznacz **Zgłaszam w imieniu gracza**.',
 				'Kliknij **Wyślij zgłoszenie**. Zobaczysz numer zgłoszenia, a administratorzy dostaną e-mail.'
 			],
@@ -346,6 +347,7 @@ export const HELP: HelpSection[] = [
 			steps: [
 				'Click **Report a problem** in the menu, below **Help**.',
 				'Choose the **Type**: **Bug**, **Idea** or **Question**. Enter a **Title** and a **Description**: what you were doing, what happened and what you expected.',
+				'You can add a **Screenshot**: click **Choose file**, drag an image or paste it (Ctrl+V). PNG, JPG or WebP, up to 5 MB.',
 				'A problem during a game? Expand **About a game** and enter the **PIN** or choose the **Quiz**. If you write for a player, tick **I’m reporting on behalf of a player**.',
 				'Click **Send report**. You will see the report number, and the administrators will get an e-mail.'
 			],
@@ -362,6 +364,7 @@ export const HELP: HelpSection[] = [
 			steps: [
 				'Натисніть **Повідомити про проблему** в меню, під **Допомога**.',
 				'Виберіть **Тип**: **Помилка**, **Ідея** або **Питання**. Введіть **Заголовок** і **Опис**: що ви робили, що сталося і чого ви очікували.',
+				'Можна додати **Знімок екрана**: натисніть **Вибрати файл**, перетягніть зображення або вставте його (Ctrl+V). PNG, JPG або WebP, до 5 МБ.',
 				'Проблема під час гри? Розгорніть **Стосується гри** і вкажіть **PIN** або виберіть **Вікторина**. Якщо пишете за гравця, позначте **Повідомляю від імені гравця**.',
 				'Натисніть **Надіслати**. Ви побачите номер повідомлення, а адміністратори отримають e-mail.'
 			],
@@ -422,7 +425,7 @@ export const HELP: HelpSection[] = [
 				'**Symulator graczy** to próba gry z botami przed wydarzeniem. Uruchom grę na tablecie, a symulator otwórz na drugim urządzeniu. Wybierz grę albo wpisz PIN, ustaw **Liczbę botów** (do 300) i kliknij **Start**.',
 				'Boty dołączają jak telefony graczy i odpowiadają na każdy typ pytania. Czasem się mylą albo nie odpowiadają, kilka rozłącza się na chwilę i wraca. Gdy połączenie zerwie się samo, bot też wraca. W kolumnie **Stan** widać, kiedy i dlaczego bot się rozłączył. **Zatrzymaj** rozłącza wszystkie boty. Boty rozłączą się też, gdy wybierzesz inną grę. Nie chowaj karty symulatora w trakcie gry. Po próbie usuń raport z tej gry: **Raporty** przy quizie, potem **Usuń raport**.',
 				'Gdy żadne okno prowadzącego nie jest połączone z grą, lista w symulatorze pokazuje przy niej „Prowadzący rozłączony od … min”. Taka gra znika sama po 15 minutach, a powrót prowadzącego wcześniej ją zostawia. Żeby usunąć ją od razu, kliknij **Zakończ grę** – serwer rozłączy telefony graczy.',
-				'**Zgłoszenia**: liczba przy tej pozycji w menu to nowe zgłoszenia. Filtr na górze pokazuje **Otwarte** (nowe i w toku), **Nowe**, **W toku**, **Zamknięte** albo **Wszystkie**. W zgłoszeniu ustaw **Status**, wpisz **Odpowiedź dla zgłaszającego** i kliknij **Zapisz** albo **Zamknij zgłoszenie**. Każda zmiana trafia do **Historia**. **Usuń** kasuje zgłoszenie razem z historią.'
+				'**Zgłoszenia**: liczba przy tej pozycji w menu to nowe zgłoszenia. Filtr na górze pokazuje **Otwarte** (nowe i w toku), **Nowe**, **W toku**, **Zamknięte** albo **Wszystkie**. W zgłoszeniu ustaw **Status**, wpisz **Odpowiedź dla zgłaszającego** i kliknij **Zapisz** albo **Zamknij zgłoszenie**. Zrzut ekranu otworzysz w pełnym rozmiarze kliknięciem. Każda zmiana trafia do **Historia**. **Usuń** kasuje zgłoszenie razem z historią i zrzutem.'
 			]
 		},
 		en: {
@@ -438,7 +441,7 @@ export const HELP: HelpSection[] = [
 				'**Player simulator** is a rehearsal with bots before an event. Start the game on the tablet and open the simulator on a second device. Choose the game or enter the PIN, set the **Number of bots** (up to 300) and click **Start**.',
 				'Bots join like players’ phones and answer every question type. Sometimes they are wrong or do not answer, and a few disconnect for a moment and come back. If the connection drops on its own, the bot comes back too. The **Status** column shows when and why a bot disconnected. **Stop** disconnects all bots. They also disconnect when you choose another game. Do not hide the simulator tab during the game. After the rehearsal delete the report of this game: **Reports** next to the quiz, then **Delete report**.',
 				'When no host window is connected to a game, the simulator list shows “Host disconnected for … min” next to it. Such a game disappears on its own after 15 minutes; if the host comes back earlier, it stays. To remove it right away, click **End game** – the server disconnects the players’ phones.',
-				'**Reports**: the number next to this menu item shows new reports. The filter at the top shows **Open** (new and in progress), **New**, **In progress**, **Closed** or **All**. In a report, set the **Status**, type a **Reply to the reporter** and click **Save** or **Close report**. Every change goes into the **History**. **Delete** removes the report together with its history.'
+				'**Reports**: the number next to this menu item shows new reports. The filter at the top shows **Open** (new and in progress), **New**, **In progress**, **Closed** or **All**. In a report, set the **Status**, type a **Reply to the reporter** and click **Save** or **Close report**. Click the screenshot to open it at full size. Every change goes into the **History**. **Delete** removes the report together with its history and screenshot.'
 			]
 		},
 		uk: {
@@ -454,7 +457,7 @@ export const HELP: HelpSection[] = [
 				'**Симулятор гравців** – це репетиція гри з ботами перед заходом. Запустіть гру на планшеті, а симулятор відкрийте на другому пристрої. Виберіть гру або введіть PIN, вкажіть **Кількість ботів** (до 300) і натисніть **Старт**.',
 				'Боти приєднуються як телефони гравців і відповідають на всі типи питань. Іноді вони помиляються або не відповідають, кілька ботів на хвилинку від’єднуються й повертаються. Якщо з’єднання обірветься само, бот теж повернеться. У стовпці **Стан** видно, коли і чому бот від’єднався. **Зупинити** від’єднує всіх ботів. Боти від’єднуються також, коли ви вибираєте іншу гру. Не ховайте вкладку симулятора під час гри. Після репетиції видаліть звіт цієї гри: **Звіти** біля вікторини, потім **Видалити звіт**.',
 				'Коли до гри не під’єднане жодне вікно ведучого, список у симуляторі показує біля неї «Ведучий від’єднаний уже … хв». Така гра зникає сама через 15 хвилин; якщо ведучий повернеться раніше, вона залишається. Щоб видалити її одразу, натисніть **Завершити гру** – сервер від’єднає телефони гравців.',
-				'**Повідомлення**: число біля цього пункту меню – це нові повідомлення. Фільтр угорі показує **Відкриті** (нові й у роботі), **Нові**, **У роботі**, **Закриті** або **Усі**. У повідомленні виберіть **Статус**, напишіть **Відповідь автору** і натисніть **Зберегти** або **Закрити повідомлення**. Кожна зміна потрапляє в **Історія**. **Видалити** стирає повідомлення разом з історією.'
+				'**Повідомлення**: число біля цього пункту меню – це нові повідомлення. Фільтр угорі показує **Відкриті** (нові й у роботі), **Нові**, **У роботі**, **Закриті** або **Усі**. У повідомленні виберіть **Статус**, напишіть **Відповідь автору** і натисніть **Зберегти** або **Закрити повідомлення**. Знімок екрана відкривається в повному розмірі після натискання. Кожна зміна потрапляє в **Історія**. **Видалити** стирає повідомлення разом з історією та знімком.'
 			]
 		}
 	}

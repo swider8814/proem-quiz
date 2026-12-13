@@ -53,6 +53,13 @@
 			<p class="body">{tk.body}</p>
 		</div>
 
+		{#if tk.shot}
+			<div class="card">
+				<h2>{T.shot}</h2>
+				<a class="shot" href={tk.shot} target="_blank" rel="noopener" aria-label={T.shotOpen}><img src={tk.shot} alt="" loading="lazy" /></a>
+			</div>
+		{/if}
+
 		{#if tk.pin || tk.quiz || tk.quizGone}
 			<div class="card">
 				<h2>{T.game}</h2>
@@ -124,6 +131,8 @@
 	.body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 	.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; }
 	.pin { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+	.shot { display: inline-block; border-radius: 6px; line-height: 0; }
+	.shot img { display: block; max-width: 100%; max-height: 16rem; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); object-fit: contain; }
 	.card.tech { padding-block: 0.5rem; }
 	.tech dl { margin-bottom: 0.75rem; }
 	.tech summary { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; font-weight: 600; cursor: pointer; list-style: none; }

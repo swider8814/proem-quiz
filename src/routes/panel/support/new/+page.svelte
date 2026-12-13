@@ -64,7 +64,63 @@
 		}
 	});
 
+	// ── Zrzut ekranu: wybór pliku, przeciągnięcie albo wklejenie (Ctrl+V). Plik trafia do pola formularza. ──
+	const SHOT_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+	const SHOT_MAX = 5 * 1024 * 1024;
+	let shotInput: HTMLInputElement | undefined = $state();
+	let pickBtn: HTMLButtonElement | undefined = $state();
+	let shot = $state<{ file: File; name: string; size: number; url: string } | null>(null);
+	let shotErr = $state('');
+	let dragging = $state(false);
+
+	/** Pole formularza zawsze odpowiada temu, co widać w podglądzie (odrzucony plik nie podmienia poprzedniego). */
+	function syncInput() {
+		if (!shotInput) return;
+		const dt = new DataTransfer();
+		if (shot) dt.items.add(shot.file);
+		shotInput.files = dt.files;
+	}
+	function setShot(file: File | null | undefined) {
+		if (!file) return;
+		if (!SHOT_TYPES.includes(file.type)) shotErr = S.errShotType;
+		else if (file.size > SHOT_MAX) shotErr = S.errShotSize;
+		else {
+			shotErr = '';
+			if (shot) URL.revokeObjectURL(shot.url);
+			shot = { file, name: file.name || S.shot, size: file.size, url: URL.createObjectURL(file) };
+		}
+		syncInput();
+	}
+	function removeShot(focus = true) {
+		if (shotInput) shotInput.value = '';
+		if (shot) URL.revokeObjectURL(shot.url);
+		shot = null;
+		shotErr = '';
+		if (focus) tick().then(() => pickBtn?.focus());
+	}
+	const imageFrom = (items: DataTransferItemList | undefined) =>
+		[...(items ?? [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'))?.getAsFile();
+	function onPaste(e: ClipboardEvent) {
+		const file = imageFrom(e.clipboardData?.items);
+		if (!file) return; // zwykły tekst wkleja się do pola jak zawsze
+		e.preventDefault();
+		setShot(file);
+	}
+	function onDrop(e: DragEvent) {
+		e.preventDefault();
+		dragging = false;
+		setShot(e.dataTransfer?.files?.[0]);
+	}
+	const fmtSize = (b: number) => {
+		const loc = data.lang === 'en' ? 'en-GB' : data.lang === 'uk' ? 'uk-UA' : 'pl-PL';
+		const mb = b >= 1024 * 1024;
+		const n = (mb ? b / 1024 / 1024 : Math.max(1, Math.round(b / 1024))).toLocaleString(loc, { maximumFractionDigits: 1 });
+		return `${n} ${mb ? 'MB' : 'KB'}`;
+	};
+	onMount(() => () => shot && URL.revokeObjectURL(shot.url));
+
 	function clear() {
+		removeShot(false);
 		kind = 'bug';
 		title = body = pin = quiz = '';
 		forPlayer = gameOpen = false;
@@ -103,7 +159,8 @@
 			: ''
 	);
 
-	const errs = $derived<Partial<Record<'kind' | 'title' | 'body' | 'pin' | 'quiz', string>>>(form?.errors ?? {});
+	const errs = $derived<Partial<Record<'kind' | 'title' | 'body' | 'pin' | 'quiz' | 'screenshot', string>>>(form?.errors ?? {});
+	const shotError = $derived(shotErr || errs.screenshot || '');
 	const after = async (r: { type: string }) => {
 		if (r.type === 'success') clear();
 		await tick();
@@ -115,7 +172,7 @@
 </script>
 
 <svelte:head><title>{S.title} · Proem Quiz</title></svelte:head>
-<svelte:window onresize={measure} />
+<svelte:window onresize={measure} onpaste={onPaste} />
 
 <h1>{S.title}</h1>
 <p class="intro">{S.intro}</p>
@@ -125,7 +182,7 @@
 	{#if form?.formError}<p class="error">{form.formError}</p>{/if}
 </div>
 
-<form method="POST" class="card support" novalidate use:enhance={send({ after })}>
+<form method="POST" enctype="multipart/form-data" class="card support" novalidate use:enhance={send({ after })}>
 	<fieldset class="kinds" aria-invalid={errs.kind ? 'true' : undefined} aria-describedby={errs.kind ? 'err-kind' : undefined}>
 		<legend>{S.kind}</legend>
 		<div class="opts">
@@ -144,6 +201,51 @@
 	<p class="hint" id="hint-body">{S.bodyHint}</p>
 	<textarea id="sp-body" name="body" rows="7" maxlength="5000" required bind:value={body} aria-invalid={errs.body ? 'true' : undefined} aria-describedby={errs.body ? 'hint-body err-body' : 'hint-body'}></textarea>
 	{#if errs.body}<p class="field-error" id="err-body">{errs.body}</p>{/if}
+
+	<div class="shot-field">
+		<label for="sp-shot" class="shot-label">{S.shot}</label>
+		<p class="hint" id="hint-shot">{S.shotHint}</p>
+		<input
+			id="sp-shot"
+			class="shot-input"
+			name="screenshot"
+			type="file"
+			accept={SHOT_TYPES.join(',')}
+			bind:this={shotInput}
+			tabindex="-1"
+			onchange={(e) => (e.currentTarget.files?.[0] ? setShot(e.currentTarget.files[0]) : syncInput())}
+			aria-invalid={shotError ? 'true' : undefined}
+			aria-describedby={shotError ? 'hint-shot err-shot' : 'hint-shot'}
+		/>
+		{#if shot}
+			<div class="shot-preview">
+				<img src={shot.url} alt={S.shotPreview} />
+				<div class="shot-meta">
+					<span class="shot-name">{shot.name}</span>
+					<span class="muted">{fmtSize(shot.size)}</span>
+					<button type="button" class="secondary shot-remove" onclick={() => removeShot()}><Icon name="trash" size="1.1em" />{S.shotRemove}</button>
+				</div>
+			</div>
+		{:else}
+			<div
+				class="dropzone"
+				class:dragging
+				role="group"
+				aria-labelledby="hint-shot"
+				ondragover={(e) => {
+					e.preventDefault();
+					dragging = true;
+				}}
+				ondragleave={() => (dragging = false)}
+				ondrop={onDrop}
+			>
+				<Icon name="image" size="1.5em" />
+				<span>{S.shotDrop}</span>
+				<button type="button" class="secondary" bind:this={pickBtn} onclick={() => shotInput?.click()}>{S.shotPick}</button>
+			</div>
+		{/if}
+		{#if shotError}<p class="field-error" id="err-shot">{shotError}</p>{/if}
+	</div>
 
 	<details class="game" open={gameOpen} ontoggle={(e) => (gameOpen = e.currentTarget.open)}>
 		<summary><span>{S.game}</span><Icon name="chevronDown" size="1.1em" weight={2} /></summary>
@@ -182,6 +284,19 @@
 	.hint { margin: 0 0 0.35rem; font-size: 0.87rem; color: var(--muted); }
 	textarea { resize: vertical; min-height: 9rem; }
 	.field-error { margin: 0.3rem 0 0; color: var(--danger); font-size: 0.87rem; }
+	.shot-field { margin-top: 0.4rem; }
+	.shot-label { display: block; }
+	/* Pole pliku jest ukryte; plik wybiera się przyciskiem, przeciągnięciem albo wklejeniem. */
+	.shot-input { position: absolute; opacity: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	.dropzone { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.9rem 1rem; border: 1.5px dashed var(--line-strong); border-radius: var(--radius, 10px); color: var(--muted); }
+	.dropzone.dragging { border-color: var(--text); background: var(--soft); color: var(--text); }
+	.dropzone span { flex: 1 1 12rem; font-size: 0.93rem; }
+	.dropzone button, .shot-remove { min-height: 44px; }
+	.shot-preview { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-start; padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius, 10px); }
+	.shot-preview img { max-width: min(14rem, 100%); max-height: 9rem; border-radius: 6px; border: 1px solid var(--line); object-fit: contain; background: var(--soft); }
+	.shot-meta { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; min-width: 0; flex: 1 1 10rem; }
+	.shot-name { font-weight: 600; overflow-wrap: anywhere; }
+	.shot-remove { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.2rem; }
 	.game { margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 0.25rem; }
 	summary { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; font-weight: 600; cursor: pointer; list-style: none; }
 	summary::-webkit-details-marker { display: none; }

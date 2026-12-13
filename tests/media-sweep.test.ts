@@ -22,6 +22,8 @@ mk('med_in_quiz_001', old); // w pytaniu
 mk('med_clip_00001', old); // wycięty fragment w pytaniu
 mk('med_in_theme_01', old); // logo motywu
 mk('med_in_game_001', old); // tylko w aktywnej grze
+mk('med_in_ticket01', old); // zrzut ekranu w zgłoszeniu (#227)
+db.insert(schema.supportTickets).values({ authorId: 'u1', kind: 'bug', title: 'T', body: 'B', screenshotMediaId: 'med_in_ticket01' }).run();
 db.insert(schema.quizzes).values({ id: 'q1', ownerId: 'u1', title: 'Q', settings: {} as never }).run();
 db.insert(schema.questions).values({ id: 'x1', quizId: 'q1', position: 0, type: 'audio', prompt: 'P',
 	data: { type: 'audio', answers: ['a', 'b'], correct: [0], audioMediaId: 'med_in_quiz_001', clipMediaId: 'med_clip_00001', startMs: 0, endMs: 1000, loop: false } }).run();
@@ -32,7 +34,7 @@ const removed = await sweepOrphanMedia();
 const left = new Set(db.select({ id: schema.media.id }).from(schema.media).all().map((m) => m.id));
 ok(removed === 1 && !left.has('med_orphan_old_1'), 'stary, nieużywany plik usunięty');
 ok(!fs.existsSync(path.join(mediaDir, 'med_orphan_old_1.mp3')), 'plik zniknął z dysku');
-for (const id of ['med_orphan_new_1', 'med_in_quiz_001', 'med_clip_00001', 'med_in_theme_01', 'med_in_game_001']) ok(left.has(id), `zachowany: ${id}`);
+for (const id of ['med_orphan_new_1', 'med_in_quiz_001', 'med_clip_00001', 'med_in_theme_01', 'med_in_game_001', 'med_in_ticket01']) ok(left.has(id), `zachowany: ${id}`);
 // Decyzja o usunięciu zapada synchronicznie: wiersz znika już w chwili wywołania, zanim sprzątanie odda
 // sterowanie (zapis quizu nie może wejść między ustalenie listy używanych a usunięcie wiersza).
 mk('med_orphan_old_2', old);

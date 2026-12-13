@@ -85,8 +85,17 @@ const bad: [string, Parameters<typeof s.createTicket>[1], string][] = [
 	['PIN jako liczba', { ...valid, pin: 123456 }, 'pin'],
 	['nieistniejący quiz', { ...valid, quizId: 'quiz_nie_ma' }, 'quiz'],
 	['quiz z dziwnymi znakami', { ...valid, quizId: "x' OR 1=1" }, 'quiz'],
-	['quiz jako obiekt', { ...valid, quizId: { id: 'quiz_testowy' } }, 'quiz']
+	['quiz jako obiekt', { ...valid, quizId: { id: 'quiz_testowy' } }, 'quiz'],
+	['zrzut: nieistniejący plik', { ...valid, screenshotMediaId: 'med_nie_ma_takiego' }, 'screenshot'],
+	['zrzut: plik innej osoby', { ...valid, screenshotMediaId: 'med_cudzy_obraz1' }, 'screenshot'],
+	['zrzut: audio zamiast obrazu', { ...valid, screenshotMediaId: 'med_moje_audio01' }, 'screenshot'],
+	['zrzut jako obiekt', { ...valid, screenshotMediaId: { id: 'med_moj_obraz001' } }, 'screenshot']
 ];
+const media = (id: string, ownerId: string, kind: 'audio' | 'image') =>
+	db.insert(schema.media).values({ id, ownerId, kind, originalName: id, file: `${id}.${kind === 'audio' ? 'mp3' : 'png'}`, sizeBytes: 1 }).run();
+media('med_cudzy_obraz1', 'u_inny', 'image');
+media('med_moje_audio01', 'u_autor', 'audio');
+media('med_moj_obraz001', 'u_autor', 'image');
 for (const [name, input, expected] of bad) ok(err(s.createTicket('u_autor', input)) === expected, `odrzucone: ${name} → ${expected}`);
 ok(err(s.createTicket('', valid)) === 'author', 'odrzucone: brak autora');
 ok(err(s.createTicket('u_autor', null as never)) === 'kind', 'odrzucone: dane wejściowe null');
@@ -166,6 +175,11 @@ ok(s.getTicket(id1) === null, 'usuniętego zgłoszenia nie ma');
 ok(db.select().from(schema.supportTicketEvents).where(eq(schema.supportTicketEvents.ticketId, id1)).all().length === 0, 'historia usunięta razem ze zgłoszeniem');
 ok(!s.deleteTicket(id1) && !s.deleteTicket('abc') && !s.deleteTicket(-1) && !s.deleteTicket(1.5) && !s.deleteTicket({}), 'ponowne lub błędne usunięcie: false');
 ok(s.getTicket('1e3') === null && s.getTicket('01') === null && s.parseTicketId('42') === 42 && s.parseTicketId(Number.MAX_SAFE_INTEGER + 1) === null, 'numer zgłoszenia sprawdzany');
+
+// Zrzut ekranu (#227): własny obraz zapisany przy zgłoszeniu; usunięcie zgłoszenia usuwa wiersz media od razu.
+const rs = s.createTicket('u_autor', { ...valid, title: 'Ze zrzutem', screenshotMediaId: 'med_moj_obraz001' });
+ok(rs.ok && s.getTicket(rs.id)?.screenshotMediaId === 'med_moj_obraz001', 'zrzut: własny obraz zapisany przy zgłoszeniu');
+ok(rs.ok && s.deleteTicket(rs.id) && !db.select().from(schema.media).where(eq(schema.media.id, 'med_moj_obraz001')).get(), 'zrzut: usunięcie zgłoszenia usuwa plik');
 
 fs.rmSync(dir, { recursive: true, force: true });
 process.exit(finish() ? 1 : 0);

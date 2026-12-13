@@ -94,6 +94,8 @@ function referencedIds(): Set<string> {
 		for (const v of [t.logoLight, t.logoDark, t.background, t.jingleMediaId, t.lobbyMusicMediaId]) if (v) ids.add(v);
 	}
 	for (const s of db.select().from(schema.appSettings).all()) if (s.value.startsWith('med_')) ids.add(s.value);
+	// Zrzuty ekranu w zgłoszeniach – żyją tak długo jak zgłoszenie.
+	for (const r of db.select({ id: schema.supportTickets.screenshotMediaId }).from(schema.supportTickets).all()) if (r.id) ids.add(r.id);
 	// Historia wersji quizów: przywrócenie starszej wersji ma znaleźć jej pliki (historia ma limit czasu i liczby).
 	for (const r of db.select({ data: schema.quizRevisions.data }).from(schema.quizRevisions).all()) {
 		for (const m of JSON.stringify(r.data).matchAll(/med_[A-Za-z0-9_-]{10,20}/g)) ids.add(m[0]);

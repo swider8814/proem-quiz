@@ -23,6 +23,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			status: i.status,
 			author: i.authorName,
 			onBehalfOfPlayer: i.onBehalfOfPlayer,
+			hasShot: !!i.screenshotMediaId,
 			createdAt: i.createdAt.getTime()
 		}))
 	};
