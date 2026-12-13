@@ -1,15 +1,16 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { listQuizzes, quizAccess } from '#lib/server/quizzes.js';
-import { SUPPORT_LIMITS, createTicket, notifyAdminsAboutTicket, sanitizeTech } from '#lib/server/support.js';
+import { SUPPORT_LIMITS, SUPPORT_SHOT, createTicket, notifyAdminsAboutTicket, sanitizeTech } from '#lib/server/support.js';
 import { SUPPORT_KINDS } from '#lib/server/db/schema.js';
 import { panelDict } from '#lib/i18n/panel.js';
 import { appVersion } from '#lib/server/version.js';
+import { MediaError, deleteMedia, saveUpload, sniff } from '#lib/server/media.js';
 
 // „Zgłoś problem”: autorzy i admini. Logowanie i 2FA sprawdza hooks.server.ts (po event.route.id, jak cały /panel).
 const allowed = (u: App.Locals['user']) => u?.role === 'admin' || u?.role === 'author';
 
-type Field = 'kind' | 'title' | 'body' | 'pin' | 'quiz';
+type Field = 'kind' | 'title' | 'body' | 'pin' | 'quiz' | 'screenshot';
 type Errors = Partial<Record<Field, string>>;
 
 /** Wartość pola formularza: tylko napis (plik albo brak pola = pusty napis), bez String(). */
@@ -47,6 +48,17 @@ export const actions: Actions = {
 		if (values.pin.trim() && !/^\d{6}$/.test(values.pin.trim())) errors.pin = S.errPin;
 		// Quiz tylko spośród tych, do których zgłaszający ma dostęp.
 		if (values.quiz && (values.quiz.length > 64 || !quizAccess(user, values.quiz))) errors.quiz = S.errQuiz;
+		// Zrzut ekranu (opcjonalny): typ po zawartości pliku, nie po nazwie ani nagłówku przeglądarki.
+		const shotFile = f.get('screenshot');
+		let shot: Uint8Array | null = null;
+		if (shotFile instanceof File && shotFile.size > 0) {
+			if (shotFile.size > SUPPORT_SHOT.maxBytes) errors.screenshot = S.errShotSize;
+			else {
+				shot = new Uint8Array(await shotFile.arrayBuffer());
+				const type = sniff(shot);
+				if (!type || !SUPPORT_SHOT.types.includes(type.ext)) errors.screenshot = S.errShotType;
+			}
+		}
 		if (Object.keys(errors).length) return fail(400, { errors, formError: S.fix, values });
 
 		// Dane techniczne z przeglądarki (niezaufane, przycina sanitizeTech); język i wersję dopisuje serwer.
@@ -64,6 +76,16 @@ export const actions: Actions = {
 		delete client.version;
 		const tech = { lang: locals.lang, version: appVersion().label, ...client };
 
+		let screenshotMediaId: string | undefined;
+		if (shot) {
+			try {
+				screenshotMediaId = (await saveUpload(user.id, (shotFile as File).name || 'zrzut', shot)).id;
+			} catch (e) {
+				if (!(e instanceof MediaError)) throw e;
+				return fail(e.status === 503 ? 503 : 400, { errors: { screenshot: e.status === 503 ? panelDict(locals.lang).err[e.key] : S.errShotType } as Errors, formError: S.fix, values });
+			}
+		}
+
 		const res = createTicket(user.id, {
 			kind: values.kind,
 			title: values.title,
@@ -71,12 +93,14 @@ export const actions: Actions = {
 			onBehalfOfPlayer: values.forPlayer,
 			pin: values.pin,
 			quizId: values.quiz || undefined,
-			tech
+			tech,
+			screenshotMediaId
 		});
 		if (!res.ok) {
+			if (screenshotMediaId) await deleteMedia(screenshotMediaId); // zgłoszenie nie powstało – plik zbędny
 			if (res.error === 'rate') return fail(429, { errors: {} as Errors, formError: S.errRate(Math.max(1, Math.ceil(res.retryAfter / 60))), values });
-			const field: Record<string, Field> = { kind: 'kind', title: 'title', body: 'body', pin: 'pin', quiz: 'quiz' };
-			const msg: Record<Field, string> = { kind: S.errKind, title: S.errTitle, body: S.errBody, pin: S.errPin, quiz: S.errQuiz };
+			const field: Record<string, Field> = { kind: 'kind', title: 'title', body: 'body', pin: 'pin', quiz: 'quiz', screenshot: 'screenshot' };
+			const msg: Record<Field, string> = { kind: S.errKind, title: S.errTitle, body: S.errBody, pin: S.errPin, quiz: S.errQuiz, screenshot: S.errShotType };
 			const key = field[res.error];
 			return fail(400, { errors: (key ? { [key]: msg[key] } : {}) as Errors, formError: key ? S.fix : panelDict(locals.lang).err.invalid, values });
 		}

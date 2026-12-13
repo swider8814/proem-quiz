@@ -4,6 +4,7 @@
 import { and, asc, count, desc, eq, getTableColumns, isNotNull } from 'drizzle-orm';
 import { db, schema } from './db/index.js';
 import { consume, refund } from './auth/rate-limit.js';
+import { deleteMedia } from './media.js';
 import { SUPPORT_KINDS, SUPPORT_STATUSES, type SupportKind, type SupportStatus, type SupportTech } from './db/schema.js';
 
 export const SUPPORT_LIMITS = {
@@ -16,6 +17,9 @@ export const SUPPORT_LIMITS = {
 } as const;
 
 /** 10 zgłoszeń na godzinę na użytkownika. */
+/** Zrzut ekranu: jeden plik, PNG/JPG/WebP (rozpoznane po zawartości), do 5 MB. */
+export const SUPPORT_SHOT = { maxBytes: 5 * 1024 * 1024, types: ['png', 'jpg', 'webp'] as readonly string[] } as const;
+
 export const SUPPORT_RATE = { max: 10, windowMs: 60 * 60 * 1000 } as const;
 const rateKey = (userId: string) => `support:${userId}`;
 
@@ -82,9 +86,11 @@ export type NewTicketInput = {
 	pin?: unknown;
 	quizId?: unknown;
 	tech?: unknown;
+	/** Id obrazka zapisanego przez saveUpload; musi należeć do zgłaszającego. */
+	screenshotMediaId?: unknown;
 };
 
-export type TicketError = 'author' | 'kind' | 'title' | 'body' | 'onBehalfOfPlayer' | 'pin' | 'quiz';
+export type TicketError = 'author' | 'kind' | 'title' | 'body' | 'onBehalfOfPlayer' | 'pin' | 'quiz' | 'screenshot';
 export type CreateTicketResult =
 	| { ok: true; id: number }
 	| { ok: false; error: TicketError }
@@ -124,6 +130,14 @@ export function createTicket(authorId: string, input: NewTicketInput): CreateTic
 
 	const tech = sanitizeTech(i.tech);
 
+	let screenshotMediaId: string | null = null;
+	if (!isBlank(i.screenshotMediaId)) {
+		if (typeof i.screenshotMediaId !== 'string') return { ok: false, error: 'screenshot' };
+		const m = db.select().from(schema.media).where(eq(schema.media.id, i.screenshotMediaId)).get();
+		if (!m || m.kind !== 'image' || m.ownerId !== authorId) return { ok: false, error: 'screenshot' };
+		screenshotMediaId = m.id;
+	}
+
 	// Rezerwacja limitu – synchronicznie, przed zapisem i przed każdą operacją asynchroniczną (np. e-mailem).
 	const key = rateKey(authorId);
 	const wait = consume(key, SUPPORT_RATE.max, SUPPORT_RATE.windowMs);
@@ -133,7 +147,7 @@ export function createTicket(authorId: string, input: NewTicketInput): CreateTic
 		const id = db.transaction((tx) => {
 			const row = tx
 				.insert(t)
-				.values({ authorId, kind, title, body, onBehalfOfPlayer, pin, quizId, tech })
+				.values({ authorId, kind, title, body, onBehalfOfPlayer, pin, quizId, tech, screenshotMediaId })
 				.returning({ id: t.id })
 				.get();
 			tx.insert(ev).values({ ticketId: row.id, actorId: authorId, action: 'created' }).run();
@@ -166,6 +180,7 @@ export function listTickets(opts: { status?: unknown; authorId?: string } = {}) 
 			onBehalfOfPlayer: t.onBehalfOfPlayer,
 			pin: t.pin,
 			quizId: t.quizId,
+			screenshotMediaId: t.screenshotMediaId,
 			createdAt: t.createdAt,
 			updatedAt: t.updatedAt,
 			closedAt: t.closedAt
@@ -324,9 +339,13 @@ export function countNewTickets(): number {
 	return db.select({ n: count() }).from(t).where(eq(t.status, 'new')).get()?.n ?? 0;
 }
 
-/** Usuwa zgłoszenie razem z historią (ON DELETE CASCADE). */
+/** Usuwa zgłoszenie razem z historią (ON DELETE CASCADE) i zrzutem ekranu. */
 export function deleteTicket(idRaw: unknown): boolean {
 	const id = parseTicketId(idRaw);
 	if (id === null) return false;
-	return db.delete(t).where(eq(t.id, id)).run().changes > 0;
+	const row = db.delete(t).where(eq(t.id, id)).returning({ shot: t.screenshotMediaId }).get();
+	if (!row) return false;
+	// Wiersz media znika od razu (synchronicznie, przed pierwszym await), plik – chwilę później.
+	if (row.shot) void deleteMedia(row.shot).catch(() => {});
+	return true;
 }

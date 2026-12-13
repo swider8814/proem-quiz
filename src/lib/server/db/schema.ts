@@ -394,6 +394,8 @@ export const supportTickets = sqliteTable(
 		pin: text('pin'),
 		quizId: text('quiz_id').references(() => quizzes.id, { onDelete: 'set null' }),
 		tech: text('tech', { mode: 'json' }).$type<SupportTech>(),
+		// Zrzut ekranu (opcjonalny); plik usuwany razem ze zgłoszeniem.
+		screenshotMediaId: text('screenshot_media_id').references(() => media.id, { onDelete: 'set null' }),
 		createdAt: createdAt(),
 		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull().default(now),
 		closedAt: integer('closed_at', { mode: 'timestamp_ms' })

@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 import { deleteTicket, getTicket, parseTicketId, updateTicket } from '#lib/server/support.js';
 import { db, schema } from '#lib/server/db/index.js';
+import { mediaUrl } from '#lib/server/media.js';
 import { panelDict } from '#lib/i18n/panel.js';
 
 // Jedno zgłoszenie – tylko admin. Logowanie i 2FA sprawdza hooks.server.ts (po event.route.id, jak cały /panel).
@@ -27,6 +28,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
 			authorEmail: author?.email ?? null,
 			onBehalfOfPlayer: t.onBehalfOfPlayer,
 			pin: t.pin,
+			shot: mediaUrl(t.screenshotMediaId),
 			quiz: quiz ? { id: quiz.id, title: quiz.title } : null,
 			quizGone: !!t.quizId && !quiz,
 			tech: t.tech ? Object.entries(t.tech).map(([k, v]) => ({ k, v: v === null ? '' : typeof v === 'string' ? v : JSON.stringify(v) })) : [],

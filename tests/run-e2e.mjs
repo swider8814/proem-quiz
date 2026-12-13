@@ -15,6 +15,7 @@ export const E2E_TESTS = [
 	'revisions.test.mjs',
 	'support-form.test.mjs',
 	'support-admin.test.mjs',
+	'support-shot.test.mjs',
 	'tours.test.mjs'
 ];
 
