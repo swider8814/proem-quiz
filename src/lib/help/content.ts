@@ -285,7 +285,7 @@ export const HELP: HelpSection[] = [
 				'**Nie słychać dźwięku** – kliknij dowolny przycisk na stronie prowadzącego (przeglądarka wymaga kliknięcia), sprawdź głośność urządzenia i głośników, użyj **Test dźwięku**.',
 				'**Okno dla widzów się nie otwiera** – zezwól w przeglądarce na wyskakujące okna dla quiz.proem.pl.',
 				'**Plik jest za duży** – audio do 30 MB, obrazki do 20 MB. Długą piosenkę skróć albo zapisz w niższej jakości.',
-				'Nadal nie działa? Napisz do administratora i podaj wersję ze stopki panelu.'
+				'Nadal nie działa? Kliknij **Zgłoś problem** w menu i opisz, co się dzieje.'
 			]
 		},
 		en: {
@@ -297,7 +297,7 @@ export const HELP: HelpSection[] = [
 				'**No sound** – click any button on the host page (browsers require a click), check the device and speaker volume, use **Sound test**.',
 				'**The audience window does not open** – allow pop-ups for quiz.proem.pl in the browser.',
 				'**The file is too large** – audio up to 30 MB, images up to 20 MB. Shorten a long song or save it in lower quality.',
-				'Still not working? Contact the administrator and give the version from the panel footer.'
+				'Still not working? Click **Report a problem** in the menu and describe what happens.'
 			]
 		},
 		uk: {
@@ -309,7 +309,55 @@ export const HELP: HelpSection[] = [
 				'**Немає звуку** – натисніть будь-яку кнопку на сторінці ведучого (браузер вимагає натискання), перевірте гучність пристрою та колонок, скористайтеся **Тест звуку**.',
 				'**Вікно для глядачів не відкривається** – дозвольте в браузері спливні вікна для quiz.proem.pl.',
 				'**Файл завеликий** – аудіо до 30 МБ, зображення до 20 МБ. Довгу пісню скоротіть або збережіть у нижчій якості.',
-				'Досі не працює? Напишіть адміністраторові й вкажіть версію з нижнього колонтитула панелі.'
+				'Досі не працює? Натисніть **Повідомити про проблему** в меню й опишіть, що відбувається.'
+			]
+		}
+	},
+	{
+		id: 'feedback',
+		pl: {
+			title: 'Zgłaszanie problemów',
+			summary: 'Błąd, pomysł albo pytanie wyślesz administratorom prosto z panelu.',
+			steps: [
+				'Kliknij **Zgłoś problem** w menu, pod **Pomoc**.',
+				'Wybierz **Rodzaj**: **Błąd**, **Pomysł** albo **Pytanie**. Wpisz **Tytuł** i **Opis**: co robiłeś, co się stało i czego się spodziewałeś.',
+				'Problem z gry? Rozwiń **Dotyczy gry** i podaj **PIN** albo wybierz **Quiz**. Jeśli piszesz za gracza, zaznacz **Zgłaszam w imieniu gracza**.',
+				'Kliknij **Wyślij zgłoszenie**. Zobaczysz numer zgłoszenia, a administratorzy dostaną e-mail.'
+			],
+			tips: [
+				'Dopóki nie wyślesz zgłoszenia, tekst czeka w tej przeglądarce. Wylogowanie go usuwa.',
+				'Razem ze zgłoszeniem wysyłamy dane techniczne: przeglądarkę i system, stronę, z której przechodzisz, język panelu, rozdzielczość ekranu i wersję aplikacji.',
+				'Nie wpisuj imion i nazwisk graczy. Wystarczy nick.'
+			]
+		},
+		en: {
+			title: 'Reporting problems',
+			summary: 'Send a bug, an idea or a question to the administrators straight from the panel.',
+			steps: [
+				'Click **Report a problem** in the menu, below **Help**.',
+				'Choose the **Type**: **Bug**, **Idea** or **Question**. Enter a **Title** and a **Description**: what you were doing, what happened and what you expected.',
+				'A problem during a game? Expand **About a game** and enter the **PIN** or choose the **Quiz**. If you write for a player, tick **I’m reporting on behalf of a player**.',
+				'Click **Send report**. You will see the report number, and the administrators will get an e-mail.'
+			],
+			tips: [
+				'Until you send the report, the text is kept in this browser. Signing out deletes it.',
+				'Along with the report we send technical details: browser and system, the page you came from, panel language, screen resolution and app version.',
+				'Do not enter players’ first or last names. A nickname is enough.'
+			]
+		},
+		uk: {
+			title: 'Повідомлення про проблеми',
+			summary: 'Помилку, ідею чи питання можна надіслати адміністраторам просто з панелі.',
+			steps: [
+				'Натисніть **Повідомити про проблему** в меню, під **Допомога**.',
+				'Виберіть **Тип**: **Помилка**, **Ідея** або **Питання**. Введіть **Заголовок** і **Опис**: що ви робили, що сталося і чого ви очікували.',
+				'Проблема під час гри? Розгорніть **Стосується гри** і вкажіть **PIN** або виберіть **Вікторина**. Якщо пишете за гравця, позначте **Повідомляю від імені гравця**.',
+				'Натисніть **Надіслати**. Ви побачите номер повідомлення, а адміністратори отримають e-mail.'
+			],
+			tips: [
+				'Доки ви не надішлете повідомлення, текст зберігається в цьому браузері. Вихід із системи його видаляє.',
+				'Разом із повідомленням ми надсилаємо технічні дані: браузер і систему, сторінку, з якої ви перейшли, мову панелі, роздільну здатність екрана й версію застосунку.',
+				'Не вводьте імена й прізвища гравців. Достатньо нікнейму.'
 			]
 		}
 	},

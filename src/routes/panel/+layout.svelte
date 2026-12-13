@@ -23,7 +23,8 @@
 				]
 			: []),
 		{ href: '/panel/security', label: t.nav.security, icon: 'user' as const },
-		{ href: '/panel/help', label: t.nav.help, icon: 'help' as const }
+		{ href: '/panel/help', label: t.nav.help, icon: 'help' as const },
+		{ href: '/panel/support/new', label: t.nav.report, icon: 'alertCircle' as const }
 	]);
 
 	// Edytor quizu ma własny pasek (← Quizy, tytuł, zapis) i całą szerokość okna – bez menu bocznego.

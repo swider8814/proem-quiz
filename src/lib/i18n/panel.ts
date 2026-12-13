@@ -75,6 +75,7 @@ const pl = {
 		settings: 'Ustawienia',
 		security: 'Moje konto',
 		help: 'Pomoc',
+		report: 'Zgłoś problem',
 		logout: 'Wyloguj',
 		admin: 'admin',
 		simulator: 'Symulator graczy'
@@ -689,6 +690,31 @@ const pl = {
 		diskFree: 'Wolne miejsce na serwerze',
 		dateLocale: 'pl-PL'
 	},
+	support: {
+		title: 'Zgłoś problem',
+		intro: 'Napisz, co nie działa, czego brakuje albo o co chcesz zapytać. Zgłoszenie dostaną administratorzy.',
+		kind: 'Rodzaj',
+		kinds: { bug: 'Błąd', idea: 'Pomysł', question: 'Pytanie' },
+		subject: 'Tytuł',
+		body: 'Opis',
+		bodyHint: 'Co robiłeś, co się stało i czego się spodziewałeś?',
+		game: 'Dotyczy gry',
+		gameHint: 'Wypełnij, jeśli problem pojawił się w czasie gry.',
+		pin: 'PIN',
+		quiz: 'Quiz',
+		noQuiz: 'Bez quizu',
+		forPlayer: 'Zgłaszam w imieniu gracza',
+		tech: 'Razem ze zgłoszeniem wyślemy dane techniczne: przeglądarkę i system, stronę, z której tu przechodzisz, język panelu, rozdzielczość ekranu i wersję aplikacji.',
+		submit: 'Wyślij zgłoszenie',
+		sent: (n: number) => `Zgłoszenie #${n} wysłane.`,
+		fix: 'Popraw zaznaczone pola.',
+		errKind: 'Wybierz rodzaj.',
+		errTitle: 'Wpisz tytuł (do 120 znaków).',
+		errBody: 'Opisz problem (do 5000 znaków).',
+		errPin: 'PIN ma 6 cyfr.',
+		errQuiz: 'Wybierz quiz z listy.',
+		errRate: (min: number) => `Za dużo zgłoszeń w krótkim czasie. Spróbuj ponownie za ${min} min.`
+	},
 	mail: {
 		footer: 'Proem Quiz · wiadomość wysłana automatycznie, nie odpowiadaj na nią.',
 		fallback: 'Jeśli przycisk nie działa, skopiuj adres:',
@@ -700,7 +726,15 @@ const pl = {
 		resetTitle: 'Reset hasła',
 		resetText: 'Ktoś (pewnie Ty) poprosił o reset hasła do Proem Quiz. Link jest ważny 1 godzinę i działa raz.',
 		resetButton: 'Ustaw nowe hasło',
-		resetIgnore: 'Jeśli to nie Ty – zignoruj tę wiadomość, hasło się nie zmieni. Weryfikacja dwuetapowa (jeśli ją masz) nadal będzie wymagana.'
+		resetIgnore: 'Jeśli to nie Ty – zignoruj tę wiadomość, hasło się nie zmieni. Weryfikacja dwuetapowa (jeśli ją masz) nadal będzie wymagana.',
+		ticketSubject: (id: number, title: string) => `Zgłoszenie #${id}: ${title}`,
+		ticketIntro: 'Nowe zgłoszenie w Proem Quiz.',
+		ticketKind: 'Rodzaj',
+		ticketFrom: 'Od',
+		ticketPin: 'PIN gry',
+		ticketQuiz: 'Quiz',
+		ticketForPlayer: 'W imieniu gracza',
+		yes: 'tak'
 	},
 	// Komunikaty błędów z serwera (klucze zwracają moduły w src/lib/server).
 	err: {
@@ -858,6 +892,7 @@ const en: PanelDict = {
 		settings: 'Settings',
 		security: 'My account',
 		help: 'Help',
+		report: 'Report a problem',
 		logout: 'Sign out',
 		admin: 'admin',
 		simulator: 'Player simulator'
@@ -1471,6 +1506,31 @@ const en: PanelDict = {
 		diskFree: 'Free space on the server',
 		dateLocale: 'en-GB'
 	},
+	support: {
+		title: 'Report a problem',
+		intro: 'Tell us what doesn’t work, what’s missing or what you want to ask. Administrators will get your report.',
+		kind: 'Type',
+		kinds: { bug: 'Bug', idea: 'Idea', question: 'Question' },
+		subject: 'Title',
+		body: 'Description',
+		bodyHint: 'What were you doing, what happened and what did you expect?',
+		game: 'About a game',
+		gameHint: 'Fill in if the problem happened during a game.',
+		pin: 'PIN',
+		quiz: 'Quiz',
+		noQuiz: 'No quiz',
+		forPlayer: 'I’m reporting on behalf of a player',
+		tech: 'Along with your report we send technical details: browser and system, the page you came from, panel language, screen resolution and app version.',
+		submit: 'Send report',
+		sent: (n: number) => `Report #${n} sent.`,
+		fix: 'Correct the marked fields.',
+		errKind: 'Choose a type.',
+		errTitle: 'Enter a title (up to 120 characters).',
+		errBody: 'Describe the problem (up to 5000 characters).',
+		errPin: 'The PIN has 6 digits.',
+		errQuiz: 'Choose a quiz from the list.',
+		errRate: (min: number) => `Too many reports in a short time. Try again in ${min} min.`
+	},
 	mail: {
 		footer: 'Proem Quiz · automated message, please do not reply.',
 		fallback: 'If the button doesn’t work, copy this address:',
@@ -1482,7 +1542,15 @@ const en: PanelDict = {
 		resetTitle: 'Password reset',
 		resetText: 'Someone (probably you) asked to reset the Proem Quiz password. The link is valid for 1 hour and works once.',
 		resetButton: 'Set a new password',
-		resetIgnore: 'If it wasn’t you, ignore this message – your password won’t change. Two-step verification (if you use it) will still be required.'
+		resetIgnore: 'If it wasn’t you, ignore this message – your password won’t change. Two-step verification (if you use it) will still be required.',
+		ticketSubject: (id: number, title: string) => `Report #${id}: ${title}`,
+		ticketIntro: 'New report in Proem Quiz.',
+		ticketKind: 'Type',
+		ticketFrom: 'From',
+		ticketPin: 'Game PIN',
+		ticketQuiz: 'Quiz',
+		ticketForPlayer: 'On behalf of a player',
+		yes: 'yes'
 	},
 	err: {
 		invalid: 'Invalid data.',
@@ -1642,6 +1710,7 @@ const uk: PanelDict = {
 		settings: 'Налаштування',
 		security: 'Мій обліковий запис',
 		help: 'Допомога',
+		report: 'Повідомити про проблему',
 		logout: 'Вийти',
 		admin: 'адмін',
 		simulator: 'Симулятор гравців'
@@ -2257,6 +2326,31 @@ const uk: PanelDict = {
 		diskFree: 'Вільне місце на сервері',
 		dateLocale: 'uk-UA'
 	},
+	support: {
+		title: 'Повідомити про проблему',
+		intro: 'Напишіть, що не працює, чого бракує або про що хочете запитати. Повідомлення отримають адміністратори.',
+		kind: 'Тип',
+		kinds: { bug: 'Помилка', idea: 'Ідея', question: 'Питання' },
+		subject: 'Заголовок',
+		body: 'Опис',
+		bodyHint: 'Що ви робили, що сталося і чого ви очікували?',
+		game: 'Стосується гри',
+		gameHint: 'Заповніть, якщо проблема виникла під час гри.',
+		pin: 'PIN',
+		quiz: 'Вікторина',
+		noQuiz: 'Без вікторини',
+		forPlayer: 'Повідомляю від імені гравця',
+		tech: 'Разом із повідомленням ми надішлемо технічні дані: браузер і систему, сторінку, з якої ви сюди перейшли, мову панелі, роздільну здатність екрана й версію застосунку.',
+		submit: 'Надіслати',
+		sent: (n: number) => `Повідомлення #${n} надіслано.`,
+		fix: 'Виправте позначені поля.',
+		errKind: 'Виберіть тип.',
+		errTitle: 'Введіть заголовок (до 120 символів).',
+		errBody: 'Опишіть проблему (до 5000 символів).',
+		errPin: 'PIN має 6 цифр.',
+		errQuiz: 'Виберіть вікторину зі списку.',
+		errRate: (min: number) => `Забагато повідомлень за короткий час. Спробуйте ще раз через ${min} хв.`
+	},
 	mail: {
 		footer: 'Proem Quiz · автоматичне повідомлення, не відповідайте на нього.',
 		fallback: 'Якщо кнопка не працює, скопіюйте цю адресу:',
@@ -2268,7 +2362,15 @@ const uk: PanelDict = {
 		resetTitle: 'Скидання пароля',
 		resetText: 'Хтось (імовірно, ви) попросив скинути пароль до Proem Quiz. Посилання дійсне 1 годину й діє один раз.',
 		resetButton: 'Встановити новий пароль',
-		resetIgnore: 'Якщо це були не ви, проігноруйте цей лист – пароль не зміниться. Двоетапна перевірка (якщо ви її використовуєте) і далі буде потрібна.'
+		resetIgnore: 'Якщо це були не ви, проігноруйте цей лист – пароль не зміниться. Двоетапна перевірка (якщо ви її використовуєте) і далі буде потрібна.',
+		ticketSubject: (id: number, title: string) => `Повідомлення #${id}: ${title}`,
+		ticketIntro: 'Нове повідомлення в Proem Quiz.',
+		ticketKind: 'Тип',
+		ticketFrom: 'Від',
+		ticketPin: 'PIN гри',
+		ticketQuiz: 'Вікторина',
+		ticketForPlayer: 'Від імені гравця',
+		yes: 'так'
 	},
 	err: {
 		invalid: 'Неправильні дані.',

@@ -85,6 +85,44 @@ export function inviteMail(to: string, name: string, inviter: string, url: strin
 	};
 }
 
+export type TicketMailInfo = {
+	id: number;
+	kind: 'bug' | 'idea' | 'question';
+	title: string;
+	body: string;
+	from: string;
+	pin: string | null;
+	quiz: string | null;
+	onBehalfOfPlayer: boolean;
+};
+
+/** Nowe zgłoszenie – do admina, w języku jego panelu. Tytuł, opis, autor i nazwa quizu pochodzą od użytkowników: tylko escapowane. */
+export function newTicketMail(to: string, t: TicketMailInfo, lang: Lang = 'pl'): Mail {
+	const d = dictFor(lang);
+	const m = d.mail;
+	const subject = m.ticketSubject(t.id, t.title);
+	const rows: [string, string][] = [
+		[m.ticketKind, d.support.kinds[t.kind]],
+		[m.ticketFrom, t.from],
+		...(t.pin ? [[m.ticketPin, t.pin] as [string, string]] : []),
+		...(t.quiz ? [[m.ticketQuiz, t.quiz] as [string, string]] : []),
+		...(t.onBehalfOfPlayer ? [[m.ticketForPlayer, m.yes] as [string, string]] : [])
+	];
+	const table = rows
+		.map(([k, v]) => `<tr><td style="color:#666a7a;padding:2px 12px 2px 0;vertical-align:top">${esc(k)}</td><td style="padding:2px 0">${esc(v)}</td></tr>`)
+		.join('');
+	return {
+		to,
+		subject,
+		text: `${m.ticketIntro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${t.title}\n\n${t.body}\n`,
+		html: layout(
+			lang,
+			subject,
+			`<p>${esc(m.ticketIntro)}</p><table style="border-collapse:collapse;font-size:14px;margin:0 0 16px">${table}</table><p style="white-space:pre-wrap;border-left:3px solid #e3e4ea;padding-left:12px">${esc(t.body)}</p>`
+		)
+	};
+}
+
 export function resetMail(to: string, name: string, url: string, lang: Lang = 'pl'): Mail {
 	const m = dictFor(lang).mail;
 	return {
