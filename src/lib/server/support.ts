@@ -1,0 +1,277 @@
+// Zgłoszenia do admina (błąd, pomysł, pytanie): zapis, lista z licznikami, zmiana statusu i odpowiedzi, historia.
+// Tu tylko baza i walidacja – widoki i kontrola dostępu (event.route.id) dochodzą w kolejnych etapach.
+// Wszystkie dane wejściowe traktujemy jak niezaufane: sprawdzamy typ, długość i dozwolone wartości, bez String().
+import { and, asc, count, desc, eq, getTableColumns } from 'drizzle-orm';
+import { db, schema } from './db/index.js';
+import { consume, refund } from './auth/rate-limit.js';
+import { SUPPORT_KINDS, SUPPORT_STATUSES, type SupportKind, type SupportStatus, type SupportTech } from './db/schema.js';
+
+export const SUPPORT_LIMITS = {
+	title: 120,
+	body: 5000,
+	reply: 5000,
+	recipient: 254,
+	techKeys: 20,
+	techValue: 300
+} as const;
+
+/** 10 zgłoszeń na godzinę na użytkownika. */
+export const SUPPORT_RATE = { max: 10, windowMs: 60 * 60 * 1000 } as const;
+const rateKey = (userId: string) => `support:${userId}`;
+
+const t = schema.supportTickets;
+const ev = schema.supportTicketEvents;
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> => {
+	if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+	const proto = Object.getPrototypeOf(v);
+	return proto === Object.prototype || proto === null;
+};
+
+const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null =>
+	typeof v === 'string' && (list as readonly string[]).includes(v) ? (v as T) : null;
+
+/**
+ * Tekst od użytkownika: tylko string, bez znaków sterujących, przycięte spacje, 1..max znaków.
+ * Tytuł (multiline = false) ma jedną linię; w opisie zostają nowe linie i tabulatory.
+ */
+function cleanText(v: unknown, max: number, multiline: boolean): string | null {
+	if (typeof v !== 'string' || v.length > max * 2 + 100) return null; // bez obróbki megabajtowych napisów
+	let s = v.replace(/\r\n?/g, '\n');
+	s = multiline ? s.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '') : s.replace(/[\u0000-\u001F\u007F\s]+/g, ' ');
+	s = s.trim();
+	return s && s.length <= max ? s : null;
+}
+
+/** Brak wartości w polu opcjonalnym: undefined, null albo pusty napis. */
+const isBlank = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+
+/** Numer zgłoszenia z adresu albo formularza: dodatnia liczba całkowita. */
+export function parseTicketId(v: unknown): number | null {
+	if (typeof v === 'number') return Number.isSafeInteger(v) && v > 0 ? v : null;
+	if (typeof v === 'string' && /^[1-9]\d{0,14}$/.test(v)) return Number(v);
+	return null;
+}
+
+/**
+ * Dane techniczne (przeglądarka, strona, wersja…): płaski obiekt, najwyżej 20 kluczy o prostych nazwach,
+ * wartości tylko string (przycięty do 300 znaków), skończona liczba, boolean albo null. Reszta jest pomijana.
+ */
+export function sanitizeTech(v: unknown): SupportTech | null {
+	if (!isPlainObject(v)) return null;
+	const out: SupportTech = {};
+	let n = 0;
+	for (const key of Object.keys(v)) {
+		if (n >= SUPPORT_LIMITS.techKeys) break;
+		if (!/^[A-Za-z][A-Za-z0-9_.-]{0,39}$/.test(key)) continue;
+		const val = v[key];
+		if (typeof val === 'string') out[key] = val.replace(/[\u0000-\u001F\u007F]+/g, ' ').slice(0, SUPPORT_LIMITS.techValue);
+		else if (typeof val === 'number' && Number.isFinite(val)) out[key] = val;
+		else if (typeof val === 'boolean' || val === null) out[key] = val;
+		else continue;
+		n++;
+	}
+	return n ? out : null;
+}
+
+export type NewTicketInput = {
+	kind?: unknown;
+	title?: unknown;
+	body?: unknown;
+	onBehalfOfPlayer?: unknown;
+	pin?: unknown;
+	quizId?: unknown;
+	tech?: unknown;
+};
+
+export type TicketError = 'author' | 'kind' | 'title' | 'body' | 'onBehalfOfPlayer' | 'pin' | 'quiz';
+export type CreateTicketResult =
+	| { ok: true; id: number }
+	| { ok: false; error: TicketError }
+	| { ok: false; error: 'rate'; retryAfter: number };
+
+/**
+ * Nowe zgłoszenie. Najpierw walidacja (błędne dane nie zużywają limitu), potem synchroniczna rezerwacja
+ * limitu 10/h, potem zapis. Całość jest synchroniczna – równoległe żądania nie przekroczą limitu.
+ */
+export function createTicket(authorId: string, input: NewTicketInput): CreateTicketResult {
+	if (typeof authorId !== 'string' || !authorId) return { ok: false, error: 'author' };
+	const i: Record<string, unknown> = isPlainObject(input) ? input : {};
+
+	const kind = oneOf<SupportKind>(SUPPORT_KINDS, i.kind);
+	if (!kind) return { ok: false, error: 'kind' };
+	const title = cleanText(i.title, SUPPORT_LIMITS.title, false);
+	if (!title) return { ok: false, error: 'title' };
+	const body = cleanText(i.body, SUPPORT_LIMITS.body, true);
+	if (!body) return { ok: false, error: 'body' };
+
+	if (i.onBehalfOfPlayer !== undefined && typeof i.onBehalfOfPlayer !== 'boolean') return { ok: false, error: 'onBehalfOfPlayer' };
+	const onBehalfOfPlayer = i.onBehalfOfPlayer === true;
+
+	let pin: string | null = null;
+	if (!isBlank(i.pin)) {
+		if (typeof i.pin !== 'string' || !/^\d{6}$/.test(i.pin.trim())) return { ok: false, error: 'pin' };
+		pin = i.pin.trim();
+	}
+
+	let quizId: string | null = null;
+	if (!isBlank(i.quizId)) {
+		if (typeof i.quizId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(i.quizId)) return { ok: false, error: 'quiz' };
+		const quiz = db.select({ id: schema.quizzes.id }).from(schema.quizzes).where(eq(schema.quizzes.id, i.quizId)).get();
+		if (!quiz) return { ok: false, error: 'quiz' };
+		quizId = quiz.id;
+	}
+
+	const tech = sanitizeTech(i.tech);
+
+	// Rezerwacja limitu – synchronicznie, przed zapisem i przed każdą operacją asynchroniczną (np. e-mailem).
+	const key = rateKey(authorId);
+	const wait = consume(key, SUPPORT_RATE.max, SUPPORT_RATE.windowMs);
+	if (wait) return { ok: false, error: 'rate', retryAfter: wait };
+
+	try {
+		const id = db.transaction((tx) => {
+			const row = tx
+				.insert(t)
+				.values({ authorId, kind, title, body, onBehalfOfPlayer, pin, quizId, tech })
+				.returning({ id: t.id })
+				.get();
+			tx.insert(ev).values({ ticketId: row.id, actorId: authorId, action: 'created' }).run();
+			return row.id;
+		});
+		return { ok: true, id };
+	} catch (e) {
+		refund(key); // nieudany zapis nie zużywa limitu
+		throw e;
+	}
+}
+
+export type TicketCounts = Record<SupportStatus | 'all', number>;
+
+/**
+ * Lista zgłoszeń (najnowsze na górze) z licznikami statusów. Nieznany filtr statusu = wszystkie.
+ * authorId zawęża listę i liczniki do zgłoszeń jednej osoby. authorName = null: konto usunięte.
+ */
+export function listTickets(opts: { status?: unknown; authorId?: string } = {}) {
+	const status = oneOf<SupportStatus>(SUPPORT_STATUSES, opts.status);
+	const byAuthor = opts.authorId !== undefined ? eq(t.authorId, opts.authorId) : undefined;
+	const items = db
+		.select({
+			id: t.id,
+			kind: t.kind,
+			title: t.title,
+			status: t.status,
+			authorId: t.authorId,
+			authorName: schema.users.name,
+			onBehalfOfPlayer: t.onBehalfOfPlayer,
+			pin: t.pin,
+			quizId: t.quizId,
+			createdAt: t.createdAt,
+			updatedAt: t.updatedAt,
+			closedAt: t.closedAt
+		})
+		.from(t)
+		.leftJoin(schema.users, eq(schema.users.id, t.authorId))
+		.where(and(byAuthor, status ? eq(t.status, status) : undefined))
+		.orderBy(desc(t.id))
+		.all();
+	const counts: TicketCounts = { all: 0, new: 0, in_progress: 0, closed: 0 };
+	for (const r of db.select({ status: t.status, n: count() }).from(t).where(byAuthor).groupBy(t.status).all()) {
+		counts[r.status] = r.n;
+		counts.all += r.n;
+	}
+	return { items, counts };
+}
+
+/** Jedno zgłoszenie z historią (od najstarszego wpisu). null = brak albo błędny numer. */
+export function getTicket(idRaw: unknown) {
+	const id = parseTicketId(idRaw);
+	if (id === null) return null;
+	const ticket = db
+		.select({ ...getTableColumns(t), authorName: schema.users.name })
+		.from(t)
+		.leftJoin(schema.users, eq(schema.users.id, t.authorId))
+		.where(eq(t.id, id))
+		.get();
+	if (!ticket) return null;
+	const history = db
+		.select({ id: ev.id, action: ev.action, detail: ev.detail, actorId: ev.actorId, actorName: schema.users.name, createdAt: ev.createdAt })
+		.from(ev)
+		.leftJoin(schema.users, eq(schema.users.id, ev.actorId))
+		.where(eq(ev.ticketId, id))
+		.orderBy(asc(ev.id))
+		.all();
+	return { ...ticket, history };
+}
+
+export type UpdateTicketResult = { ok: true; changed: boolean } | { ok: false; error: 'not_found' | 'status' | 'reply' | 'empty' };
+
+/**
+ * Zmiana statusu i/lub odpowiedzi admina. Każda zmiana trafia do historii. Zamknięcie ustawia closedAt,
+ * ponowne otwarcie je czyści. Pusta odpowiedź (null albo same spacje) usuwa odpowiedź.
+ */
+export function updateTicket(idRaw: unknown, actorId: string | null, patch: { status?: unknown; reply?: unknown }): UpdateTicketResult {
+	const id = parseTicketId(idRaw);
+	if (id === null) return { ok: false, error: 'not_found' };
+	const p: Record<string, unknown> = isPlainObject(patch) ? patch : {};
+
+	let status: SupportStatus | undefined;
+	if (p.status !== undefined) {
+		const s = oneOf<SupportStatus>(SUPPORT_STATUSES, p.status);
+		if (!s) return { ok: false, error: 'status' };
+		status = s;
+	}
+	let reply: string | null | undefined;
+	if (p.reply !== undefined) {
+		if (isBlank(p.reply)) reply = null;
+		else {
+			const r = cleanText(p.reply, SUPPORT_LIMITS.reply, true);
+			if (!r) return { ok: false, error: 'reply' };
+			reply = r;
+		}
+	}
+	if (status === undefined && reply === undefined) return { ok: false, error: 'empty' };
+
+	return db.transaction((tx): UpdateTicketResult => {
+		const cur = tx.select({ status: t.status, adminReply: t.adminReply }).from(t).where(eq(t.id, id)).get();
+		if (!cur) return { ok: false, error: 'not_found' };
+		const now = new Date();
+		const set: Partial<typeof t.$inferInsert> = {};
+		if (status !== undefined && status !== cur.status) {
+			set.status = status;
+			set.closedAt = status === 'closed' ? now : null;
+			tx.insert(ev).values({ ticketId: id, actorId, action: 'status', detail: status }).run();
+		}
+		if (reply !== undefined && reply !== cur.adminReply) {
+			set.adminReply = reply;
+			tx.insert(ev).values({ ticketId: id, actorId, action: 'reply' }).run();
+		}
+		if (!Object.keys(set).length) return { ok: true, changed: false };
+		tx.update(t).set({ ...set, updatedAt: now }).where(eq(t.id, id)).run();
+		return { ok: true, changed: true };
+	});
+}
+
+/** Wpis w historii „wysłano e-mail do …”. false = brak zgłoszenia albo błędny adres. */
+export function logTicketMail(idRaw: unknown, actorId: string | null, recipient: unknown): boolean {
+	const id = parseTicketId(idRaw);
+	if (id === null || typeof recipient !== 'string') return false;
+	const to = recipient.trim();
+	if (!to || to.length > SUPPORT_LIMITS.recipient || /[\u0000-\u001F\u007F\s]/.test(to) || !/^[^@]+@[^@]+$/.test(to)) return false;
+	const exists = db.select({ id: t.id }).from(t).where(eq(t.id, id)).get();
+	if (!exists) return false;
+	db.insert(ev).values({ ticketId: id, actorId, action: 'mail', detail: to }).run();
+	return true;
+}
+
+/** Liczba nowych zgłoszeń (licznik przy pozycji w menu admina). */
+export function countNewTickets(): number {
+	return db.select({ n: count() }).from(t).where(eq(t.status, 'new')).get()?.n ?? 0;
+}
+
+/** Usuwa zgłoszenie razem z historią (ON DELETE CASCADE). */
+export function deleteTicket(idRaw: unknown): boolean {
+	const id = parseTicketId(idRaw);
+	if (id === null) return false;
+	return db.delete(t).where(eq(t.id, id)).run().changes > 0;
+}
