@@ -497,8 +497,13 @@ t('Codex: ponawianie po limicie – 60, 120, 240, 240 min, potem człowiek po 24
 	st.update((d) => {
 		d.attempts[233] = 2;
 	});
+	const exhausted = humanNoticeKey(233, 2, exhaustedReason({ maxAutoAttempts: 2 }));
+	assert.equal(st.once(exhausted), true);
+	assert.equal(st.once('issue:2330:try:2:human:abc'), true);
 	assert.equal(st.resetAttempts(233), 2);
 	assert.equal(st.data.attempts[233], undefined);
+	assert.equal(st.once(exhausted), true, 'po wznowieniu kolejne wyczerpanie znów dostaje komentarz');
+	assert.equal(st.once('issue:2330:try:2:human:abc'), false, 'powiadomienia innego zgłoszenia (wspólny początek numeru) zostają');
 	assert.equal(st.data.attempts[5], 1, 'inne zgłoszenia bez zmian');
 	assert.equal(DEFAULTS.maxOpenPrs, 1);
 	assert.equal(exhaustedReason({ maxAutoAttempts: 2 }), 'wyczerpane próby (2)');

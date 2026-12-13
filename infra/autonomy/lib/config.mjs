@@ -207,11 +207,17 @@ export class State {
 		}
 	}
 
-	/** Zeruje licznik prób zgłoszenia (ręczne wznowienie po „wyczerpane próby”). Zwraca poprzednią wartość. */
+	/**
+	 * Zeruje licznik prób zgłoszenia (ręczne wznowienie po „wyczerpane próby”) i zaczyna nowy cykl powiadomień:
+	 * klucze „oddaję człowiekowi” zależą od numeru próby, więc bez ich usunięcia kolejne wyczerpanie po wznowieniu
+	 * nie dostałoby komentarza (uwaga Codexa w #239). Zwraca poprzednią wartość licznika.
+	 */
 	resetAttempts(issue) {
 		return this.update((d) => {
 			const before = d.attempts[issue] ?? 0;
 			delete d.attempts[issue];
+			const prefix = `issue:${issue}:try:`;
+			for (const k of Object.keys(d.notices)) if (k.startsWith(prefix)) delete d.notices[k];
 			return before;
 		});
 	}
