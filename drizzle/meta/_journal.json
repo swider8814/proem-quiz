@@ -85,6 +85,13 @@
       "when": 1797180464300,
       "tag": "0011_support_tickets",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797192718711,
+      "tag": "0012_user_seen_tours",
+      "breakpoints": true
     }
   ]
 }

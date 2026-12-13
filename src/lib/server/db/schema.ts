@@ -21,6 +21,8 @@ export const users = sqliteTable('users', {
 	// zapisywana najwyżej raz na 15 min (hooks.server.ts); lastLoginAt: ostatnie pełne logowanie (po 2FA).
 	lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' }),
 	lastLoginAt: integer('last_login_at', { mode: 'timestamp_ms' }),
+	// Identyfikatory przewodników (TOUR_IDS), które użytkownik już zobaczył albo pominął.
+	seenTours: text('seen_tours', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
 	createdAt: createdAt()
 });
 
