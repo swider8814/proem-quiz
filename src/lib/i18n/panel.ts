@@ -715,6 +715,16 @@ const pl = {
 		errQuiz: 'Wybierz quiz z listy.',
 		errRate: (min: number) => `Za dużo zgłoszeń w krótkim czasie. Spróbuj ponownie za ${min} min.`
 	},
+	tour: {
+		label: 'Przewodnik',
+		step: (n: number, total: number) => `Krok ${n} z ${total}`,
+		close: 'Zamknij przewodnik',
+		skip: 'Pomiń',
+		skipLong: 'Pomiń przewodnik',
+		back: 'Wstecz',
+		next: 'Dalej',
+		done: 'Gotowe'
+	},
 	mail: {
 		footer: 'Proem Quiz · wiadomość wysłana automatycznie, nie odpowiadaj na nią.',
 		fallback: 'Jeśli przycisk nie działa, skopiuj adres:',
@@ -1530,6 +1540,16 @@ const en: PanelDict = {
 		errPin: 'The PIN has 6 digits.',
 		errQuiz: 'Choose a quiz from the list.',
 		errRate: (min: number) => `Too many reports in a short time. Try again in ${min} min.`
+	},
+	tour: {
+		label: 'Guide',
+		step: (n: number, total: number) => `Step ${n} of ${total}`,
+		close: 'Close guide',
+		skip: 'Skip',
+		skipLong: 'Skip guide',
+		back: 'Back',
+		next: 'Next',
+		done: 'Done'
 	},
 	mail: {
 		footer: 'Proem Quiz · automated message, please do not reply.',
@@ -2350,6 +2370,16 @@ const uk: PanelDict = {
 		errPin: 'PIN має 6 цифр.',
 		errQuiz: 'Виберіть вікторину зі списку.',
 		errRate: (min: number) => `Забагато повідомлень за короткий час. Спробуйте ще раз через ${min} хв.`
+	},
+	tour: {
+		label: 'Путівник',
+		step: (n: number, total: number) => `Крок ${n} з ${total}`,
+		close: 'Закрити путівник',
+		skip: 'Пропустити',
+		skipLong: 'Пропустити путівник',
+		back: 'Назад',
+		next: 'Далі',
+		done: 'Готово'
 	},
 	mail: {
 		footer: 'Proem Quiz · автоматичне повідомлення, не відповідайте на нього.',

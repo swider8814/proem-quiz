@@ -13,7 +13,8 @@ export const E2E_TESTS = [
 	'version.test.mjs',
 	'users-delete.test.mjs',
 	'revisions.test.mjs',
-	'support-form.test.mjs'
+	'support-form.test.mjs',
+	'tours.test.mjs'
 ];
 
 if (isMain(import.meta.url)) {

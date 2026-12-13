@@ -64,6 +64,7 @@ export async function startServer(extraEnv = {}, opts = {}) {
 		DATA_DIR: dataDir,
 		TOTP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
 		BODY_SIZE_LIMIT: '36M', // jak w Dockerfile
+		TOURS_DISABLED: '1', // bez dymków przewodników w testach; test przewodników nadpisuje: startServer({ TOURS_DISABLED: '' })
 		...extraEnv
 	};
 	const proc = spawn(process.execPath, ['server/index.js'], { env, stdio: ['ignore', 'pipe', 'pipe'] });

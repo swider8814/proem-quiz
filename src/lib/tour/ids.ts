@@ -1,0 +1,9 @@
+// Identyfikatory przewodników (dymków dla nowych osób). Wspólne dla serwera (zapis „widziane” na koncie)
+// i przeglądarki. Nowy przewodnik = nowy identyfikator tutaj; endpoint przyjmuje tylko te z listy.
+export const TOUR_IDS = ['panel', 'editor', 'host'] as const;
+export type TourId = (typeof TOUR_IDS)[number];
+
+export const isTourId = (v: unknown): v is TourId => typeof v === 'string' && (TOUR_IDS as readonly string[]).includes(v);
+
+/** Lista „widziane” z bazy albo od klienta: tylko znane identyfikatory, bez powtórzeń, w stałej kolejności. */
+export const normalizeSeen = (v: unknown): TourId[] => (Array.isArray(v) ? TOUR_IDS.filter((id) => v.includes(id)) : []);
