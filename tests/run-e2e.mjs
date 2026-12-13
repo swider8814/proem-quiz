@@ -14,6 +14,7 @@ export const E2E_TESTS = [
 	'users-delete.test.mjs',
 	'revisions.test.mjs',
 	'support-form.test.mjs',
+	'support-admin.test.mjs',
 	'tours.test.mjs'
 ];
 
