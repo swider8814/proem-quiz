@@ -42,19 +42,24 @@
 		fetch('/panel/api/tours', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => {});
 	}
 
-	const present = (s: TourStep) => {
+	/** Pierwszy widoczny element kroku. Ten sam data-tour może być na kilku elementach (np. inny przycisk
+	 *  na telefonie i na komputerze) – wskazujemy ten, który widać. */
+	const target = (s: TourStep): Element | null => {
 		try {
-			const el = document.querySelector(s.selector);
-			return !!el && el.getClientRects().length > 0;
+			for (const el of document.querySelectorAll(s.selector)) if (el.getClientRects().length > 0) return el;
 		} catch {
-			return false; // błędny selektor – pomijamy krok
+			// błędny selektor – pomijamy krok
 		}
+		return null;
 	};
 
 	/** Uruchamia przewodnik (także ręcznie, np. „Pokaż przewodnik”). Zwraca false, jeśli nie ma czego pokazać. */
 	export async function start(): Promise<boolean> {
 		if (!enabled || running) return false;
-		const list = steps.filter(present);
+		const list = steps.flatMap((s) => {
+			const el = target(s);
+			return el ? [{ ...s, el }] : [];
+		});
 		if (!list.length) return false;
 		running = true;
 		const { driver } = await import('driver.js');
@@ -67,7 +72,7 @@
 		};
 
 		const d = driver({
-			steps: list.map((s) => ({ element: s.selector, popover: { title: esc(s.title), description: esc(s.text) } })),
+			steps: list.map((s) => ({ element: s.el, popover: { title: esc(s.title), description: esc(s.text) } })),
 			popoverClass: 'pq-tour',
 			showButtons: [], // przyciski i licznik kroków rysujemy sami (onPopoverRender)
 			showProgress: false,
@@ -201,8 +206,8 @@
 	}
 	:global(.pq-tour .pq-tour-close) {
 		flex: none;
-		width: 2.75rem;
-		height: 2.75rem;
+		width: 44px; /* nie 2.75rem – root panelu ma 15 px (= 41,25 px) */
+		height: 44px;
 		padding: 0;
 		background: none;
 		color: var(--muted);
@@ -258,7 +263,7 @@
 	}
 	/* Cele dotyku ≥ 44 px (panel.css daje button.link tylko 36 px). */
 	:global(.pq-tour .pq-tour-skip) {
-		min-height: 2.75rem;
+		min-height: 44px;
 		margin-left: -0.65rem;
 	}
 	:global(.pq-tour .pq-tour-narrow) {

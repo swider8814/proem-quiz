@@ -19,7 +19,10 @@ export const HELP: HelpSection[] = [
 				'Kody zapasowe zapisz w bezpiecznym miejscu – pozwolą wejść, gdy zgubisz telefon.',
 				'Język panelu zmienisz w menu języka (przycisk z kodem języka, np. **PL**): Polski, English albo Українська.'
 			],
-			tips: ['Zapomniane hasło: na stronie logowania kliknij „Nie pamiętasz hasła?” – link przyjdzie e-mailem.']
+			tips: [
+				'Zapomniane hasło: na stronie logowania kliknij „Nie pamiętasz hasła?” – link przyjdzie e-mailem.',
+				'Przy pierwszym wejściu do panelu przewodnik pokaże listę quizów, przycisk **Utwórz quiz** i Pomoc. Gdy go zamkniesz albo klikniesz **Pomiń**, sam już nie wróci. Chcesz go zobaczyć jeszcze raz? Kliknij **Pokaż przewodnik jeszcze raz** na górze Pomocy.'
+			]
 		},
 		en: {
 			title: 'Getting started',
@@ -31,7 +34,10 @@ export const HELP: HelpSection[] = [
 				'Keep the backup codes somewhere safe – they let you in if you lose your phone.',
 				'Change the panel language in the language menu (the button with the language code, e.g. **EN**): Polski, English or Українська.'
 			],
-			tips: ['Forgot your password? On the sign-in page click “Forgot your password?” – the link arrives by e-mail.']
+			tips: [
+				'Forgot your password? On the sign-in page click “Forgot your password?” – the link arrives by e-mail.',
+				'The first time you open the panel, a guide shows the quiz list, the **Create quiz** button and Help. Once you close it or click **Skip**, it won’t come back on its own. Want to see it again? Click **Show the guide again** at the top of Help.'
+			]
 		},
 		uk: {
 			title: 'Перші кроки',
@@ -43,7 +49,10 @@ export const HELP: HelpSection[] = [
 				'Збережіть резервні коди в надійному місці – вони дадуть змогу увійти, якщо ви загубите телефон.',
 				'Мову панелі змінюйте в меню мови (кнопка з кодом мови, напр. **UK**): Polski, English або Українська.'
 			],
-			tips: ['Забули пароль? На сторінці входу натисніть «Забули пароль?» – посилання прийде ел. поштою.']
+			tips: [
+				'Забули пароль? На сторінці входу натисніть «Забули пароль?» – посилання прийде ел. поштою.',
+				'Коли ви вперше відкриєте панель, путівник покаже список вікторин, кнопку **Створити вікторину** і Допомогу. Якщо ви закриєте його або натиснете **Пропустити**, сам він більше не з’явиться. Хочете побачити його ще раз? Натисніть **Показати путівник ще раз** угорі Допомоги.'
+			]
 		}
 	},
 	{

@@ -161,8 +161,10 @@ const pl = {
 		title: 'Quizy',
 		newTitle: 'Tytuł nowego quizu',
 		create: 'Utwórz quiz',
-		empty: 'Nie masz jeszcze żadnego quizu.',
-		emptyHint: 'Wpisz tytuł powyżej i kliknij „Utwórz quiz”.',
+		empty: 'Nie masz jeszcze quizów',
+		emptyHint: 'Zacznij od tytułu. Pytania, obrazki i fragmenty piosenek dodasz potem w edytorze.',
+		createFirst: 'Utwórz pierwszy quiz',
+		showTour: 'Pokaż przewodnik po panelu',
 		search: 'Szukaj po tytule lub autorze…',
 		questions: (n: number) => `${n} ${plPlural(n, 'pytanie', 'pytania', 'pytań')}`,
 		defaultTheme: 'motyw domyślny',
@@ -723,7 +725,14 @@ const pl = {
 		skipLong: 'Pomiń przewodnik',
 		back: 'Wstecz',
 		next: 'Dalej',
-		done: 'Gotowe'
+		done: 'Gotowe',
+		// Przewodnik „panel” – kolejność kroków: PANEL_TOUR w #lib/tour/ids.ts.
+		panel: {
+			quizzes: { title: 'Twoje quizy', text: 'Tu zobaczysz swoje quizy. Z karty quizu przejdziesz do edycji albo uruchomisz grę.' },
+			create: { title: 'Nowy quiz', text: 'Tu zaczynasz nowy quiz. Podajesz tytuł, a pytania dodajesz potem w edytorze.' },
+			help: { title: 'Pomoc i zgłoszenia', text: 'W menu jest Pomoc z instrukcjami krok po kroku. Gdy coś nie działa, wybierz „Zgłoś problem”.' }
+		},
+		again: 'Pokaż przewodnik jeszcze raz'
 	},
 	mail: {
 		footer: 'Proem Quiz · wiadomość wysłana automatycznie, nie odpowiadaj na nią.',
@@ -988,8 +997,10 @@ const en: PanelDict = {
 		title: 'Quizzes',
 		newTitle: 'New quiz title',
 		create: 'Create quiz',
-		empty: 'You don’t have any quizzes yet.',
-		emptyHint: 'Type a title above and click “Create quiz”.',
+		empty: 'You don’t have any quizzes yet',
+		emptyHint: 'Start with a title. You’ll add questions, images and song clips in the editor.',
+		createFirst: 'Create your first quiz',
+		showTour: 'Show the panel guide',
 		search: 'Search by title or author…',
 		questions: (n: number) => `${n} ${n === 1 ? 'question' : 'questions'}`,
 		defaultTheme: 'default theme',
@@ -1549,7 +1560,13 @@ const en: PanelDict = {
 		skipLong: 'Skip guide',
 		back: 'Back',
 		next: 'Next',
-		done: 'Done'
+		done: 'Done',
+		panel: {
+			quizzes: { title: 'Your quizzes', text: 'Your quizzes are listed here. From a quiz card you can edit it or start a game.' },
+			create: { title: 'New quiz', text: 'Start a new quiz here. Give it a title, then add questions in the editor.' },
+			help: { title: 'Help and reports', text: 'The menu has Help with step-by-step instructions. If something doesn’t work, choose “Report a problem”.' }
+		},
+		again: 'Show the guide again'
 	},
 	mail: {
 		footer: 'Proem Quiz · automated message, please do not reply.',
@@ -1816,8 +1833,10 @@ const uk: PanelDict = {
 		title: 'Вікторини',
 		newTitle: 'Назва нової вікторини',
 		create: 'Створити вікторину',
-		empty: 'У вас ще немає вікторин.',
-		emptyHint: 'Введіть назву вище й натисніть «Створити вікторину».',
+		empty: 'У вас ще немає вікторин',
+		emptyHint: 'Почніть із назви. Питання, зображення й фрагменти пісень додасте потім у редакторі.',
+		createFirst: 'Створити першу вікторину',
+		showTour: 'Показати путівник по панелі',
 		search: 'Пошук за назвою або автором…',
 		questions: (n: number) => `${n} ${ukPlural(n, 'питання', 'питання', 'питань')}`,
 		defaultTheme: 'тема за замовчуванням',
@@ -2379,7 +2398,13 @@ const uk: PanelDict = {
 		skipLong: 'Пропустити путівник',
 		back: 'Назад',
 		next: 'Далі',
-		done: 'Готово'
+		done: 'Готово',
+		panel: {
+			quizzes: { title: 'Ваші вікторини', text: 'Тут ви побачите свої вікторини. З картки вікторини можна перейти до редагування або запустити гру.' },
+			create: { title: 'Нова вікторина', text: 'Тут починається нова вікторина. Вкажіть назву, а питання додасте потім у редакторі.' },
+			help: { title: 'Допомога й повідомлення', text: 'У меню є Допомога з покроковими інструкціями. Якщо щось не працює, виберіть «Повідомити про проблему».' }
+		},
+		again: 'Показати путівник ще раз'
 	},
 	mail: {
 		footer: 'Proem Quiz · автоматичне повідомлення, не відповідайте на нього.',
