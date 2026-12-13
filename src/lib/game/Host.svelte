@@ -99,6 +99,8 @@
 		return remaining(hs?.deadline, offset);
 	});
 	const q = $derived(hs?.question);
+	/** Ekran widzów, Ranking i Zwycięzcy (#215): tytuł w rzędzie z PIN-em, a nie w osobnym rzędzie nad tablicą. */
+	const barTitle = $derived(isScreen && (hs?.state === 'leaderboard' || hs?.state === 'ended') ? (hs.state === 'ended' ? L.podium : L.leaderboard) : null);
 	/** Start stopniowego odsłaniania obrazka w czasie lokalnym (= otwarcie pytania); po odświeżeniu liczony z terminu serwera. */
 	const revealStart = $derived(hs?.state === 'question' && hs.deadline && q?.imageReveal ? hs.deadline - offset - q.timeLimit * 1000 : null);
 	// Obrazek do odsłaniania wczytany już przy odliczaniu – nie doczytuje się w trakcie odsłaniania.
@@ -893,10 +895,13 @@
 			<p class="center big">{PH.connecting}</p>
 		{/if}
 	{:else}
-		<header class="bar">
+		<header class="bar" class:titled={!!barTitle}>
 			<span class="brand">{#if logoFor(theme)}<img src={logoFor(theme)} alt="" />{/if}</span>
-			{#if q && hs.state !== 'lobby' && q.type !== 'slide'}<span class="g-chip">{L.question} {q.index + 1} {L.of} {q.total}</span>{/if}
-			<span class="g-chip pinchip" class:dim={hs.state === 'lobby' && hs.joinOpen === false}>PIN {pinFmt(hs.pin)}</span>
+			{#if barTitle}<h1 class="bar-title">{barTitle}</h1>{/if}
+			<span class="bar-end">
+				{#if q && hs.state !== 'lobby' && q.type !== 'slide'}<span class="g-chip">{L.question} {q.index + 1} {L.of} {q.total}</span>{/if}
+				<span class="g-chip pinchip" class:dim={hs.state === 'lobby' && hs.joinOpen === false}>PIN {pinFmt(hs.pin)}</span>
+			</span>
 		</header>
 
 		<div class="main">
@@ -1062,7 +1067,7 @@
 		{:else if hs.state === 'leaderboard' || hs.state === 'ended'}
 			<!-- „Tylko podium” (ustawienie quizu): bez listy 4–10, podium większe i wyśrodkowane w pionie. -->
 			<section class="board" class:ended={hs.state === 'ended'} class:only={hs.state === 'ended' && hs.settings?.podiumPlaces === 3} bind:this={boardEl}>
-				<h1>{hs.state === 'ended' ? L.podium : L.leaderboard}</h1>
+				{#if !barTitle}<h1>{hs.state === 'ended' ? L.podium : L.leaderboard}</h1>{/if}
 				{#if hs.state === 'ended' && hs.ranking?.length}
 					<div class="podium" bind:this={podiumEl} style:--pk={pk}>
 						{#each [1, 0, 2] as idx}
@@ -1367,6 +1372,14 @@
 	.bar { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
 	.brand { font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; }
 	.brand img { max-height: 3em; display: block; }
+	/* Licznik pytań i PIN – w zwykłym pasku jak dawniej osobne elementy paska. */
+	.bar-end { display: contents; }
+	/* Ekran widzów, Ranking i Zwycięzcy (#215): tytuł na środku rzędu z PIN-em, logo z lewej – lista dostaje miejsce
+	   po osobnym rzędzie. Boczne kolumny nie są węższe niż ich treść, a tytuł dostaje resztę i najwyżej się zawija,
+	   więc dłuższy tytuł nie nachodzi na PIN ani logo. Nad konfetti (canvas ma z-index 5). */
+	.bar.titled { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr); position: relative; z-index: 6; }
+	.bar.titled .bar-end { display: flex; align-items: center; justify-content: flex-end; gap: 1em; }
+	.bar-title { margin: 0; min-width: 0; font-size: 2.5em; line-height: 1.1; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 	.pinchip { font-size: 1.1em; letter-spacing: 0.06em; }
 	.lobby { display: flex; gap: 2vw; }
 	.join { flex: 1; display: flex; align-items: center; gap: 2vw; padding: 2vh 2vw; }
@@ -1647,6 +1660,8 @@
 		.players { overflow: visible; }
 		.controls { flex-wrap: wrap; gap: 0.5em; }
 		.controls .spacer { display: none; }
+		.bar.titled { grid-template-columns: auto minmax(0, 1fr); }
+		.bar.titled .bar-title { grid-row: 2; grid-column: 1 / -1; }
 		.rank, .rank.rest { width: 100%; }
 		.rank.rest { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
 		.rank.rest > li, .rank.rest:not(.single) > li:last-child:nth-child(odd) { grid-column: auto; }

@@ -117,22 +117,33 @@ try {
 					odd = { off: Math.abs((last.left + last.right) / 2 - (listBox.left + listBox.right) / 2), dw: Math.abs(last.width - first.width) };
 				}
 				const rowsOrder = lis.length >= 4 ? lis[0].getBoundingClientRect().top === lis[1].getBoundingClientRect().top : true;
-				const h1 = g('.board > h1');
+				// #215: na ekranie widzów tytuł „Zwycięzcy” w rzędzie z PIN-em (na środku), bez osobnego rzędu nad planszą.
+				const h1 = g('.bar.titled > .bar-title');
 				// Obszar bezpieczeństwa ekranu widzów: 4,5vh od góry i dołu, 4vw od boków.
 				const chip = g('.pinchip');
+				const title = h1 ? {
+					inBoard: !!document.querySelector('.board > h1'),
+					sameRow: h1.top < chip.bottom && chip.top < h1.bottom,
+					beforePin: h1.right <= chip.left + 0.5,
+					offCenter: Math.abs((h1.left + h1.right) / 2 - innerWidth / 2),
+					boardTop: b.top - h1.bottom
+				} : null;
 				const content = [p, list, sum].filter(Boolean);
 				const safe = { top: Math.min(chip.top, h1.top) >= innerHeight * 0.045 - 1, bottom: Math.max(...content.map((x) => x.bottom)) <= innerHeight * 0.955 + 1, right: chip.right <= innerWidth * 0.96 + 1, left: Math.min(...content.map((x) => x.left)) >= innerWidth * 0.04 - 1 };
-				const only = document.querySelector('.board.only') ? { ratio: p.height / b.height, above: p.top - h1.bottom, below: (sum ? sum.top : b.bottom) - p.bottom } : null;
+				const only = document.querySelector('.board.only') ? { ratio: p.height / b.height, above: p.top - b.top, below: (sum ? sum.top : b.bottom) - p.bottom } : null;
 				const textFits = [cell, document.querySelector('.board .summary:not(.gone)')].filter(Boolean).every((el) => el.scrollWidth <= el.clientWidth + 1);
 				const namesFit = [...document.querySelectorAll('.rank.rest li')].every((li) => { const n = li.querySelector('.nm')?.getBoundingClientRect(), sc = li.querySelector('.sc')?.getBoundingClientRect(); return !n || !sc || n.right <= sc.left + 1; });
 				return {
 					namesFit,
 					fits: (!list || p.bottom <= list.top + 1) && (!sum || !list || list.bottom <= sum.top + 1) && (!sum || p.bottom <= sum.top + 1) && Math.max(p.bottom, list?.bottom ?? 0, sum?.bottom ?? 0) <= b.bottom + 1,
 					rows: document.querySelectorAll('.rank.rest li:not(.sum-cell)').length,
-					cell: !!cell, bar: !!sum, blocks, medals, medalsOnBlock, textFits, odd, rowsOrder, only, safe
+					cell: !!cell, bar: !!sum, blocks, medals, medalsOnBlock, textFits, odd, rowsOrder, only, safe, title
 				};
 			});
 			const tag = `${N} graczy, ${w}×${h}:`;
+			const t = r.title;
+			ok(t && !t.inBoard && t.sameRow && t.beforePin && t.offCenter <= 2 && t.boardTop <= 0.03 * h,
+				`${tag} tytuł w rzędzie z PIN-em, na środku, nie nachodzi na PIN; plansza zaraz pod nim (${JSON.stringify(t)})`);
 			ok(r.fits, `${tag} podium, lista i podsumowanie nie nachodzą na siebie i mieszczą się na ekranie`);
 			ok(Object.values(r.safe).every(Boolean), `${tag} obszar bezpieczeństwa: PIN i treść z dala od krawędzi (${JSON.stringify(r.safe)})`);
 			ok(r.rows === rest, `${tag} lista miejsc 4–${3 + rest} (${r.rows})`);

@@ -19,7 +19,7 @@ const emit = (s, ev, arg) => new Promise((r) => s.timeout(10000).emit(ev, arg, (
 // Fikcyjne drużyny. Indeks 5 bez członków – po drugim pytaniu wskakuje na 1. miejsce.
 const TEAMS = ['Szybkie Lisy', 'Wesołe Sowy', 'Zielone Żaby', 'Mądre Jeże', 'Dzielne Bobry', 'Skaczące Pingwiny', 'Rude Wiewiórki', 'Ciche Kuny', 'Złote Pszczoły', 'Leśne Borsuki'];
 const MEMBERS = [['Ala', 'Ola'], ['Kuba'], ['Ewa', 'Jan', 'Iga'], ['Tola'], ['Staś', 'Zosia'], [], ['Maja', 'Leon'], ['Hela'], ['Igor', 'Nina'], ['Bartek']];
-const VIEWPORTS = [['tv', 1920, 1080], ['ipad', 1180, 820], ['ipad-pion', 820, 1180], ['telefon', 390, 844]];
+const VIEWPORTS = [['tv', 1920, 1080], ['laptop', 1280, 800], ['projektor', 1024, 768], ['ipad', 1180, 820], ['ipad-pion', 820, 1180], ['telefon', 390, 844]];
 
 try {
 	const { browser: admin } = await makeAdmin(srv, 'tablica@proem.pl');
@@ -127,7 +127,22 @@ try {
 					// Ostatni wiersz nie może być ucięty przez `.board { overflow: hidden }` ani przez dolną krawędź okna.
 					lastBottom: rect(rows[rows.length - 1]).bottom,
 					boardBottom: rect(document.querySelector('.board')).bottom,
-					winH: window.innerHeight
+					winH: window.innerHeight,
+					// #215: tytuł „Ranking” w rzędzie z PIN-em, na środku; bez osobnego rzędu nad tablicą.
+					title: (() => {
+						const t = document.querySelector('.bar.titled > .bar-title'), pin = document.querySelector('.pinchip');
+						if (!t || !pin) return null;
+						const a = rect(t), p = rect(pin), chips = [...document.querySelectorAll('.bar-end > *')].map(rect);
+						return {
+							text: t.textContent.trim(), inBoard: !!document.querySelector('.board > h1'),
+							sameRow: a.top < p.bottom && p.top < a.bottom,
+							clear: chips.every((c) => a.right <= c.left + 0.5),
+							offCenter: Math.round(Math.abs((a.left + a.right) / 2 - innerWidth / 2)),
+							// Poza środkiem tylko wtedy, gdy plakietki z prawej nie mieszczą się w połowie paska – tytuł stoi tuż przy nich.
+							pushed: Math.min(...chips.map((c) => c.left)) - a.right <= parseFloat(getComputedStyle(document.querySelector('.bar')).columnGap) + 2,
+							listGap: Math.round(rect(rows[0]).top - a.bottom)
+						};
+					})()
 				};
 			});
 			const tag = `${styleName}, ${vpName} ${w}×${h}:`;
@@ -139,6 +154,13 @@ try {
 			if (vpName !== 'telefon') ok(r.lastBottom <= r.winH + 0.5, `${tag} 10. miejsce widoczne bez przewijania (${Math.round(r.lastBottom)} ≤ ${r.winH})`);
 			// #189: wyraźny dolny margines (ok. 4,5vh, na 1080p ok. 49 px), lista nie kończy się tuż przy krawędzi.
 			if (vpName !== 'telefon') ok(r.winH - r.lastBottom >= 0.04 * r.winH, `${tag} dolny margines tablicy min. 4vh (${Math.round(r.winH - r.lastBottom)} px)`);
+			const t = r.title;
+			ok(t && t.text === 'Ranking' && !t.inBoard, `${tag} tytuł „Ranking” w pasku z PIN-em, nie nad tablicą (${JSON.stringify(t)})`);
+			if (vpName !== 'telefon' && t) {
+				ok(t.sameRow && t.clear, `${tag} tytuł w jednym rzędzie z PIN-em i nie nachodzi na plakietki (${JSON.stringify(t)})`);
+				ok(t.offCenter <= 2 || t.pushed, `${tag} tytuł na środku ekranu (odchylenie ${t.offCenter} px)`);
+				ok(t.listGap >= 0 && t.listGap <= 0.03 * h, `${tag} lista zaczyna się zaraz pod rzędem tytułu i PIN-u (${t.listGap} px)`);
+			}
 			ok(r.depth === (styleName === 'kolorowy' ? 6 : 0), `${tag} pasek 3D jako dolna ramka tylko w stylu kolorowym (${r.depth} px)`);
 			ok(r.offCenter <= 1, `${tag} treść karty wyśrodkowana względem jasnej części (odchylenie ${r.offCenter.toFixed(1)} px)`);
 			ok(spread(r.heights) <= 1,`${tag} wszystkie karty tej samej wysokości (${r.heights.map(Math.round)})`);
