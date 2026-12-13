@@ -342,6 +342,7 @@ export const HELP: HelpSection[] = [
 				'Dopóki nie wyślesz zgłoszenia, tekst czeka w tej przeglądarce. Wylogowanie go usuwa.',
 				'Razem ze zgłoszeniem wysyłamy dane techniczne: przeglądarkę i system, stronę, z której przechodzisz, język panelu, rozdzielczość ekranu i wersję aplikacji.',
 				'Nie wpisuj imion i nazwisk graczy. Wystarczy nick.',
+				'Gdy administrator odpowie albo zamknie zgłoszenie, możesz dostać e-mail z odpowiedzią i linkiem do zgłoszenia.',
 				'Administrator ma w menu **Zgłoszenia** zamiast **Zgłoś problem**. Własny problem zgłasza przyciskiem **Zgłoś problem** na tej stronie.'
 			]
 		},
@@ -360,6 +361,7 @@ export const HELP: HelpSection[] = [
 				'Until you send the report, the text is kept in this browser. Signing out deletes it.',
 				'Along with the report we send technical details: browser and system, the page you came from, panel language, screen resolution and app version.',
 				'Do not enter players’ first or last names. A nickname is enough.',
+				'When an administrator replies to or closes your report, you may get an email with the reply and a link to the report.',
 				'Administrators have **Reports** in the menu instead of **Report a problem**. To report a problem themselves, they use the **Report a problem** button on that page.'
 			]
 		},
@@ -378,6 +380,7 @@ export const HELP: HelpSection[] = [
 				'Доки ви не надішлете повідомлення, текст зберігається в цьому браузері. Вихід із системи його видаляє.',
 				'Разом із повідомленням ми надсилаємо технічні дані: браузер і систему, сторінку, з якої ви перейшли, мову панелі, роздільну здатність екрана й версію застосунку.',
 				'Не вводьте імена й прізвища гравців. Достатньо нікнейму.',
+				'Коли адміністратор відповість або закриє повідомлення, ви можете отримати e-mail з відповіддю та посиланням на повідомлення.',
 				'Адміністратор має в меню **Повідомлення** замість **Повідомити про проблему**. Власну проблему він надсилає кнопкою **Повідомити про проблему** на цій сторінці.'
 			]
 		}
@@ -431,7 +434,7 @@ export const HELP: HelpSection[] = [
 				'**Symulator graczy** to próba gry z botami przed wydarzeniem. Uruchom grę na tablecie, a symulator otwórz na drugim urządzeniu. Wybierz grę albo wpisz PIN, ustaw **Liczbę botów** (do 300) i kliknij **Start**.',
 				'Boty dołączają jak telefony graczy i odpowiadają na każdy typ pytania. Czasem się mylą albo nie odpowiadają, kilka rozłącza się na chwilę i wraca. Gdy połączenie zerwie się samo, bot też wraca. W kolumnie **Stan** widać, kiedy i dlaczego bot się rozłączył. **Zatrzymaj** rozłącza wszystkie boty. Boty rozłączą się też, gdy wybierzesz inną grę. Nie chowaj karty symulatora w trakcie gry. Po próbie usuń raport z tej gry: **Raporty** przy quizie, potem **Usuń raport**.',
 				'Gdy żadne okno prowadzącego nie jest połączone z grą, lista w symulatorze pokazuje przy niej „Prowadzący rozłączony od … min”. Taka gra znika sama po 15 minutach, a powrót prowadzącego wcześniej ją zostawia. Żeby usunąć ją od razu, kliknij **Zakończ grę** – serwer rozłączy telefony graczy.',
-				'**Zgłoszenia**: liczba przy tej pozycji w menu to nowe zgłoszenia. Filtr na górze pokazuje **Otwarte** (nowe i w toku), **Nowe**, **W toku**, **Zamknięte**, **Moje** (wysłane przez ciebie) albo **Wszystkie**. W zgłoszeniu ustaw **Status**, wpisz **Odpowiedź dla zgłaszającego** i kliknij **Zapisz** albo **Zamknij zgłoszenie**. Zrzut ekranu otworzysz w pełnym rozmiarze kliknięciem. Każda zmiana trafia do **Historia**. **Usuń** kasuje zgłoszenie razem z historią i zrzutem.'
+				'**Zgłoszenia**: liczba przy tej pozycji w menu to nowe zgłoszenia. Filtr na górze pokazuje **Otwarte** (nowe i w toku), **Nowe**, **W toku**, **Zamknięte**, **Moje** (wysłane przez ciebie) albo **Wszystkie**. W zgłoszeniu ustaw **Status**, wpisz **Odpowiedź dla zgłaszającego** i kliknij **Zapisz** albo **Zamknij zgłoszenie**. Przy zaznaczonym polu **Powiadom zgłaszającego mailem** zgłaszający dostanie e-mail ze statusem i odpowiedzią (tylko gdy coś zmieniłeś). Zrzut ekranu otworzysz w pełnym rozmiarze kliknięciem. Każda zmiana trafia do **Historia**. **Usuń** kasuje zgłoszenie razem z historią i zrzutem.'
 			]
 		},
 		en: {
@@ -447,7 +450,7 @@ export const HELP: HelpSection[] = [
 				'**Player simulator** is a rehearsal with bots before an event. Start the game on the tablet and open the simulator on a second device. Choose the game or enter the PIN, set the **Number of bots** (up to 300) and click **Start**.',
 				'Bots join like players’ phones and answer every question type. Sometimes they are wrong or do not answer, and a few disconnect for a moment and come back. If the connection drops on its own, the bot comes back too. The **Status** column shows when and why a bot disconnected. **Stop** disconnects all bots. They also disconnect when you choose another game. Do not hide the simulator tab during the game. After the rehearsal delete the report of this game: **Reports** next to the quiz, then **Delete report**.',
 				'When no host window is connected to a game, the simulator list shows “Host disconnected for … min” next to it. Such a game disappears on its own after 15 minutes; if the host comes back earlier, it stays. To remove it right away, click **End game** – the server disconnects the players’ phones.',
-				'**Reports**: the number next to this menu item shows new reports. The filter at the top shows **Open** (new and in progress), **New**, **In progress**, **Closed**, **Mine** (sent by you) or **All**. In a report, set the **Status**, type a **Reply to the reporter** and click **Save** or **Close report**. Click the screenshot to open it at full size. Every change goes into the **History**. **Delete** removes the report together with its history and screenshot.'
+				'**Reports**: the number next to this menu item shows new reports. The filter at the top shows **Open** (new and in progress), **New**, **In progress**, **Closed**, **Mine** (sent by you) or **All**. In a report, set the **Status**, type a **Reply to the reporter** and click **Save** or **Close report**. With **Email the reporter** ticked, the reporter gets an email with the status and your reply (only when something changed). Click the screenshot to open it at full size. Every change goes into the **History**. **Delete** removes the report together with its history and screenshot.'
 			]
 		},
 		uk: {
@@ -463,7 +466,7 @@ export const HELP: HelpSection[] = [
 				'**Симулятор гравців** – це репетиція гри з ботами перед заходом. Запустіть гру на планшеті, а симулятор відкрийте на другому пристрої. Виберіть гру або введіть PIN, вкажіть **Кількість ботів** (до 300) і натисніть **Старт**.',
 				'Боти приєднуються як телефони гравців і відповідають на всі типи питань. Іноді вони помиляються або не відповідають, кілька ботів на хвилинку від’єднуються й повертаються. Якщо з’єднання обірветься само, бот теж повернеться. У стовпці **Стан** видно, коли і чому бот від’єднався. **Зупинити** від’єднує всіх ботів. Боти від’єднуються також, коли ви вибираєте іншу гру. Не ховайте вкладку симулятора під час гри. Після репетиції видаліть звіт цієї гри: **Звіти** біля вікторини, потім **Видалити звіт**.',
 				'Коли до гри не під’єднане жодне вікно ведучого, список у симуляторі показує біля неї «Ведучий від’єднаний уже … хв». Така гра зникає сама через 15 хвилин; якщо ведучий повернеться раніше, вона залишається. Щоб видалити її одразу, натисніть **Завершити гру** – сервер від’єднає телефони гравців.',
-				'**Повідомлення**: число біля цього пункту меню – це нові повідомлення. Фільтр угорі показує **Відкриті** (нові й у роботі), **Нові**, **У роботі**, **Закриті**, **Мої** (надіслані вами) або **Усі**. У повідомленні виберіть **Статус**, напишіть **Відповідь автору** і натисніть **Зберегти** або **Закрити повідомлення**. Знімок екрана відкривається в повному розмірі після натискання. Кожна зміна потрапляє в **Історія**. **Видалити** стирає повідомлення разом з історією та знімком.'
+				'**Повідомлення**: число біля цього пункту меню – це нові повідомлення. Фільтр угорі показує **Відкриті** (нові й у роботі), **Нові**, **У роботі**, **Закриті**, **Мої** (надіслані вами) або **Усі**. У повідомленні виберіть **Статус**, напишіть **Відповідь автору** і натисніть **Зберегти** або **Закрити повідомлення**. Якщо позначено **Повідомити автора електронною поштою**, автор отримає e-mail зі статусом і відповіддю (лише коли щось змінилося). Знімок екрана відкривається в повному розмірі після натискання. Кожна зміна потрапляє в **Історія**. **Видалити** стирає повідомлення разом з історією та знімком.'
 			]
 		}
 	}

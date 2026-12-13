@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
-import { deleteTicket, getTicket, parseTicketId, updateTicket } from '#lib/server/support.js';
+import { deleteTicket, getTicket, notifyReporter, parseTicketId, updateTicket } from '#lib/server/support.js';
 import { db, schema } from '#lib/server/db/index.js';
 import { mediaUrl } from '#lib/server/media.js';
 import { panelDict } from '#lib/i18n/panel.js';
@@ -39,7 +39,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
 };
 
 /** Zapis statusu i odpowiedzi; `status` z formularza albo narzucony przyciskiem (zamknij / otwórz ponownie). */
-async function save(request: Request, locals: App.Locals, id: string, force?: 'closed' | 'in_progress') {
+async function save(request: Request, locals: App.Locals, origin: string, id: string, force?: 'closed' | 'in_progress') {
 	if (!isAdmin(locals.user)) error(403, panelDict(locals.lang).err.invalid);
 	const T = panelDict(locals.lang).tickets;
 	const f = await request.formData().catch(() => null);
@@ -50,13 +50,19 @@ async function save(request: Request, locals: App.Locals, id: string, force?: 'c
 		if (res.error === 'not_found') error(404, T.notFound);
 		return fail(400, { error: res.error === 'reply' ? T.errReply : panelDict(locals.lang).err.invalid, reply });
 	}
-	return { saved: force === 'closed' ? T.closed : force === 'in_progress' ? T.reopened : T.saved };
+	const saved = force === 'closed' ? T.closed : force === 'in_progress' ? T.reopened : T.saved;
+	// Mail do zgłaszającego tylko przy zaznaczonym polu i tylko wtedy, gdy coś się zmieniło.
+	if (f.get('notify') === 'on' && res.changed) {
+		const sent = await notifyReporter(id, locals.user!.id, origin);
+		return { saved: `${saved} ${sent ? T.notified : T.notifyFailed}` };
+	}
+	return { saved };
 }
 
 export const actions: Actions = {
-	save: ({ request, locals, params }) => save(request, locals, params.id),
-	close: ({ request, locals, params }) => save(request, locals, params.id, 'closed'),
-	reopen: ({ request, locals, params }) => save(request, locals, params.id, 'in_progress'),
+	save: ({ request, locals, params, url }) => save(request, locals, url.origin, params.id),
+	close: ({ request, locals, params, url }) => save(request, locals, url.origin, params.id, 'closed'),
+	reopen: ({ request, locals, params, url }) => save(request, locals, url.origin, params.id, 'in_progress'),
 	delete: ({ locals, params }) => {
 		if (!isAdmin(locals.user)) error(403, panelDict(locals.lang).err.invalid);
 		if (parseTicketId(params.id) === null || !deleteTicket(params.id)) error(404, panelDict(locals.lang).tickets.notFound);
