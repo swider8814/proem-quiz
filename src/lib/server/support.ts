@@ -195,6 +195,7 @@ export function listTickets(opts: { status?: unknown; authorId?: string } = {}) 
 			screenshotMediaId: t.screenshotMediaId,
 			createdAt: t.createdAt,
 			updatedAt: t.updatedAt,
+			adminReply: t.adminReply,
 			closedAt: t.closedAt
 		})
 		.from(t)

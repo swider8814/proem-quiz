@@ -159,6 +159,10 @@
 			: ''
 	);
 
+	const T = $derived(D.tickets);
+	const locale = $derived(data.lang === 'en' ? 'en-GB' : data.lang === 'uk' ? 'uk-UA' : 'pl-PL');
+	const fmtDate = (ms: number) => new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(ms));
+
 	const errs = $derived<Partial<Record<'kind' | 'title' | 'body' | 'pin' | 'quiz' | 'screenshot', string>>>(form?.errors ?? {});
 	const shotError = $derived(shotErr || errs.screenshot || '');
 	const after = async (r: { type: string }) => {
@@ -273,6 +277,34 @@
 	<p class="muted tech">{S.tech}</p>
 </form>
 
+<section class="mine" aria-labelledby="mine-title">
+	<h2 id="mine-title">{S.mine}</h2>
+	{#if data.mine.length === 0}
+		<p class="muted">{S.mineEmpty}</p>
+	{:else}
+		<ul class="card mine-list">
+			{#each data.mine as tk (tk.id)}
+				<li>
+					<details>
+						<summary>
+							<span class="no">#{tk.id}</span>
+							<span class="t">{tk.title}</span>
+							<span class="st st-{tk.status}"><span class="dot" aria-hidden="true"></span>{T.statuses[tk.status]}</span>
+							<span class="d muted">{fmtDate(tk.createdAt)}</span>
+							<Icon name="chevronDown" size="1.1em" weight={2} />
+						</summary>
+						<div class="more">
+							<p class="lbl">{S.mineReply}</p>
+							<p class="reply" class:none={!tk.reply}>{tk.reply || S.mineNoReply}</p>
+							<a href="/panel/support/mine/{tk.id}">{S.mineOpen}</a>
+						</div>
+					</details>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+</section>
+
 <style>
 	h1 { margin-bottom: 0.4rem; }
 	.intro { margin: 0 0 1rem; color: var(--muted); max-width: 40rem; }
@@ -312,4 +344,28 @@
 	.game .check { margin-top: 0.5rem; }
 	.submit { margin-top: 1.5rem; }
 	.tech { margin: 1rem 0 0; }
+	.mine { max-width: 40rem; margin-top: 2rem; }
+	.mine h2 { font-size: 1.15rem; margin: 0 0 0.6rem; }
+	.mine-list { list-style: none; margin: 0; padding: 0 1rem; }
+	.mine-list li + li { border-top: 1px solid var(--line); }
+	.mine-list summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: 'no t st ic' '. d d .'; align-items: center; gap: 0.15rem 0.6rem; padding: 0.65rem 0; min-height: 44px; font-weight: 400; }
+	.mine-list .no { grid-area: no; color: var(--muted); font-variant-numeric: tabular-nums; }
+	.mine-list .t { grid-area: t; font-weight: 600; overflow-wrap: anywhere; }
+	.mine-list .st { grid-area: st; }
+	.mine-list .d { grid-area: d; font-size: 0.85rem; }
+	.mine-list summary :global(.icon) { grid-area: ic; }
+	.mine-list details[open] summary :global(.icon) { transform: rotate(180deg); }
+	.more { padding: 0 0 0.9rem; }
+	.more .lbl { margin: 0 0 0.2rem; font-size: 0.85rem; font-weight: 600; }
+	.reply { margin: 0 0 0.5rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+	.reply.none { color: var(--muted); }
+	.more a { display: inline-flex; align-items: center; min-height: 44px; }
+	.st { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.65rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+	.st .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; }
+	.st-new { background: var(--accent); color: var(--accent-text); }
+	.st-new .dot { background: var(--accent-text); }
+	.st-in_progress { background: var(--surface); color: var(--text); border-color: var(--text); }
+	.st-in_progress .dot { background: var(--text); }
+	.st-closed { background: var(--soft); color: var(--muted); }
+	.st-closed .dot { background: var(--muted); }
 </style>

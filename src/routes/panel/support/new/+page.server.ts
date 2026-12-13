@@ -1,7 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { listQuizzes, quizAccess } from '#lib/server/quizzes.js';
-import { SUPPORT_LIMITS, SUPPORT_SHOT, createTicket, notifyAdminsAboutTicket, releaseTicketSlot, reserveTicketSlot, sanitizeTech } from '#lib/server/support.js';
+import { SUPPORT_LIMITS, SUPPORT_SHOT, createTicket, listTickets, notifyAdminsAboutTicket, releaseTicketSlot, reserveTicketSlot, sanitizeTech } from '#lib/server/support.js';
 import { UPLOAD_LIMIT, consume } from '#lib/server/auth/rate-limit.js';
 import { SUPPORT_KINDS } from '#lib/server/db/schema.js';
 import { panelDict } from '#lib/i18n/panel.js';
@@ -22,9 +22,14 @@ const MAX_BODY = SUPPORT_SHOT.maxBytes + 256 * 1024;
 /** Wartość pola formularza: tylko napis (plik albo brak pola = pusty napis), bez String(). */
 const str = (v: FormDataEntryValue | null) => (typeof v === 'string' ? v : '');
 
+/** „Moje zgłoszenia”: tylko zgłoszenia tej osoby i tylko to, co ją dotyczy (bez historii adminów). */
+function myTickets(userId: string) {
+	return listTickets({ authorId: userId }).items.map((i) => ({ id: i.id, kind: i.kind, title: i.title, status: i.status, reply: i.adminReply, createdAt: i.createdAt.getTime() }));
+}
+
 export const load: PageServerLoad = ({ locals }) => {
 	if (!allowed(locals.user)) error(403, panelDict(locals.lang).err.invalid);
-	return { quizzes: listQuizzes(locals.user!).map((q) => ({ id: q.id, title: q.title })) };
+	return { quizzes: listQuizzes(locals.user!).map((q) => ({ id: q.id, title: q.title })), mine: myTickets(locals.user!.id) };
 };
 
 export const actions: Actions = {
