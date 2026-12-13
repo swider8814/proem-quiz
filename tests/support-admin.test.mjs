@@ -1,0 +1,72 @@
+// Zgłoszenia 3/8 (#226): lista i widok zgłoszenia dla admina, licznik w menu, status, odpowiedź, historia, usuwanie.
+//   node tests/run-e2e.mjs support-admin.test.mjs   (wymaga npm run build)
+// Dane fikcyjne.
+import { finish, makeAdmin, makeAuthor, ok, startServer } from './_helpers.mjs';
+
+const srv = await startServer({ MAIL_TEST_OUTBOX: '1' });
+const NEW = '/panel/support/new';
+const LIST = '/panel/support';
+const rows = (html) => [...html.matchAll(/<a href="\/panel\/support\/(\d+)"/g)].map((m) => Number(m[1]));
+const chip = (html, label) => html.match(new RegExp(`>${label}<span[^>]*>(\\d+)</span>`))?.[1];
+
+try {
+	const { browser: admin } = await makeAdmin(srv, 'admin-lista@example.test');
+	const author = await makeAuthor(srv, admin, 'autor-lista@example.test');
+	for (const [kind, title] of [['bug', 'Brak dźwięku w drugim pytaniu'], ['idea', 'Ciemny motyw panelu'], ['question', 'Jak udostępnić quiz?']]) {
+		const r = await author.req(NEW, { method: 'POST', form: { kind, title, body: `Opis: ${title}`, pin: kind === 'bug' ? '135790' : '', quiz: '' } });
+		ok(r.status === 200, `autor wysyła zgłoszenie „${title}”`);
+	}
+
+	// ── Dostęp ──────────────────────────────────────────────────────────
+	ok((await author.req(LIST)).status === 403, 'autor: lista zgłoszeń → 403');
+	ok((await author.req(`${LIST}/1`)).status === 403, 'autor: widok zgłoszenia → 403');
+	ok((await author.req(`${LIST}/1?/close`, { method: 'POST', form: { reply: '' } })).status === 403, 'autor: zamknięcie zgłoszenia → 403');
+	ok((await author.req(`${LIST}/1?/delete`, { method: 'POST', form: {} })).status === 403, 'autor: usunięcie zgłoszenia → 403');
+	ok((await author.req('/panel')).text.includes(`href="${NEW}"`), 'autor: w menu dalej „Zgłoś problem”');
+
+	// ── Menu admina i lista ─────────────────────────────────────────────
+	const panel = (await admin.req('/panel')).text;
+	ok(panel.includes('aria-label="Zgłoszenia, nowe: 3"') && panel.includes(`href="${LIST}"`), 'admin: „Zgłoszenia” z licznikiem 3 w menu');
+	const list = (await admin.req(LIST)).text;
+	ok(JSON.stringify(rows(list)) === '[3,2,1]', `lista: najnowsze na górze (${rows(list)})`);
+	ok(chip(list, 'Otwarte') === '3' && chip(list, 'Zamknięte') === '0' && chip(list, 'Wszystkie') === '3', 'liczniki filtrów');
+	ok(list.includes(`href="${NEW}"`), 'na liście przycisk „Zgłoś problem” dla admina');
+	ok(list.includes('Pytanie') && list.includes('Pomysł') && list.includes('Błąd'), 'rodzaj przy tytule');
+
+	// ── Widok, status, odpowiedź, historia ──────────────────────────────
+	const view = (await admin.req(`${LIST}/1`)).text;
+	ok(view.includes('Opis: Brak dźwięku w drugim pytaniu') && view.includes('135790'), 'widok: opis i PIN');
+	ok(view.includes('Zgłoszenie utworzone') && view.includes('E-mail do admin-lista@example.test'), 'historia: utworzenie i mail do admina');
+	const saved = await admin.req(`${LIST}/1?/save`, { method: 'POST', form: { status: 'in_progress', reply: 'Sprawdzamy na projektorze.' } });
+	ok(saved.status === 200, 'zapis statusu i odpowiedzi');
+	const v2 = (await admin.req(`${LIST}/1`)).text;
+	ok(v2.includes('Status: W toku') && v2.includes('Odpowiedź zapisana') && v2.includes('Sprawdzamy na projektorze.'), 'historia: zmiana statusu i odpowiedź');
+	ok(rows((await admin.req(`${LIST}?status=new`)).text).join() === '3,2', 'filtr „Nowe”');
+	ok(rows((await admin.req(`${LIST}?status=in_progress`)).text).join() === '1', 'filtr „W toku”');
+
+	ok((await admin.req(`${LIST}/1?/close`, { method: 'POST', form: { reply: 'Poprawione.' } })).status === 200, 'zamknięcie zgłoszenia');
+	const closedList = (await admin.req(LIST)).text;
+	ok(!rows(closedList).includes(1) && rows((await admin.req(`${LIST}?status=closed`)).text).join() === '1', 'zamknięte znika z „Otwarte”, jest w „Zamknięte”');
+	ok((await admin.req(`${LIST}/1`)).text.includes('Otwórz ponownie'), 'zamknięte: przycisk „Otwórz ponownie”');
+	await admin.req(`${LIST}/1?/reopen`, { method: 'POST', form: { reply: 'Poprawione.' } });
+	ok((await admin.req(`${LIST}/1`)).text.includes('Status: W toku'), 'ponowne otwarcie → „W toku”');
+
+	const bad = await admin.req(`${LIST}/1?/save`, { method: 'POST', form: { status: 'archived', reply: '' } });
+	ok(bad.status === 400, 'nieznany status → 400');
+	// Przeglądarka wysyła końce linii jako CRLF – odpowiedź z 5000 znaków (po normalizacji) musi przejść.
+	const crlf = ('a'.repeat(99) + '\r\n').repeat(50).slice(0, -2);
+	ok((await admin.req(`${LIST}/1?/save`, { method: 'POST', form: { status: 'in_progress', reply: crlf } })).status === 200, 'odpowiedź 5000 znaków z CRLF → zapisana');
+	ok((await admin.req(`${LIST}/1?/save`, { method: 'POST', form: { status: 'in_progress', reply: 'a'.repeat(5001) } })).status === 400, 'odpowiedź ponad limit → 400');
+	ok((await admin.req(`${LIST}/999`)).status === 404 && (await admin.req(`${LIST}/abc`)).status === 404, 'brak zgłoszenia / zły numer → 404');
+
+	// ── Usuwanie ────────────────────────────────────────────────────────
+	const del = await admin.req(`${LIST}/2?/delete`, { method: 'POST', form: {} });
+	ok(del.status === 303 && del.loc === LIST, 'usunięcie → powrót do listy');
+	ok((await admin.req(`${LIST}/2`)).status === 404, 'usunięte zgłoszenie → 404');
+	ok((await admin.req('/panel')).text.includes('aria-label="Zgłoszenia, nowe: 1"'), 'licznik po zmianach: 1 nowe');
+} catch (e) {
+	ok(false, `wyjątek: ${e.stack}`);
+} finally {
+	srv.stop();
+}
+process.exit(finish() ? 1 : 0);

@@ -32,7 +32,8 @@ try {
 
 	// ── Menu i dostęp ─────────────────────────────────────────────────────
 	ok((await author.req('/panel')).text.includes(`href="${URL_NEW}"`), 'autor: pozycja „Zgłoś problem” w menu');
-	ok((await admin.req('/panel')).text.includes(`href="${URL_NEW}"`), 'admin: pozycja „Zgłoś problem” w menu');
+	const adminPanel = (await admin.req('/panel')).text;
+	ok(adminPanel.includes('href="/panel/support"') && !adminPanel.includes(`href="${URL_NEW}"`), 'admin: w menu „Zgłoszenia” zamiast „Zgłoś problem”');
 	const anon = await new Browser(srv.base).req(URL_NEW);
 	ok(anon.status === 303 && /^\/login/.test(anon.loc ?? ''), `bez logowania: przekierowanie do logowania (${anon.status} ${anon.loc})`);
 	const anonPost = await new Browser(srv.base).req(URL_NEW, { method: 'POST', form: { kind: 'bug', title: 'x', body: 'y' } });
