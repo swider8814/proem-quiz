@@ -2,14 +2,33 @@
 	import { smoothDetails } from '#lib/motion.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { invalidateAll } from '$app/navigation';
 	import { isPanelLang, panelDict } from '#lib/i18n/panel.js';
 	import { HELP, helpHtml, type HelpLang } from '#lib/help/content.js';
+	import { forgetTour } from '#lib/tour/Tour.svelte';
 
 	const lang = $derived<HelpLang>(isPanelLang(page.data.lang) ? page.data.lang : 'pl');
 	const t = $derived(panelDict(page.data.lang));
 	const isAdmin = $derived(page.data.user?.role === 'admin');
 	let query = $state('');
 	let open = $state<Record<string, boolean>>({});
+
+	// Przewodnik po edytorze od nowa: reset „widziane” na koncie; pokaże się sam przy następnym wejściu do edytora.
+	// invalidateAll – dane layoutu (tours.seen) nie odświeżają się same przy przejściach w panelu.
+	let editorTour = $state<'idle' | 'busy' | 'done' | 'error'>('idle');
+	async function resetEditorTour() {
+		if (editorTour === 'busy') return;
+		editorTour = 'busy';
+		try {
+			const r = await fetch('/panel/api/tours', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'editor' }) });
+			if (!r.ok) throw new Error(String(r.status));
+			forgetTour('editor');
+			await invalidateAll();
+			editorTour = 'done';
+		} catch {
+			editorTour = 'error';
+		}
+	}
 
 	const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/\*\*/g, '');
 	const sections = $derived(
@@ -36,7 +55,14 @@
 <h1>{t.help.title}</h1>
 <p class="muted">{t.help.intro}</p>
 <!-- Przewodnik po panelu od nowa: lista quizów uruchamia go po ?tour=panel. -->
-{#if page.data.tours?.enabled}<p><a class="btn secondary tour-again" href="/panel?tour=panel" data-sveltekit-preload-data="off">{t.tour.again}</a></p>{/if}
+<!-- Przewodnik po edytorze od nowa: reset na koncie, startuje przy następnym otwarciu edytora. -->
+{#if page.data.tours?.enabled}
+	<div class="tours">
+		<a class="btn secondary tour-again" href="/panel?tour=panel" data-sveltekit-preload-data="off">{t.tour.again}</a>
+		<button type="button" class="secondary tour-again" onclick={resetEditorTour} disabled={editorTour === 'busy'}>{t.tour.againEditor}</button>
+	</div>
+	<p class="tour-msg" class:error={editorTour === 'error'} role="status">{editorTour === 'done' ? t.tour.againEditorDone : editorTour === 'error' ? t.tour.againError : ''}</p>
+{/if}
 
 <input class="search" type="search" bind:value={query} placeholder={t.help.search} aria-label={t.help.search} />
 
@@ -68,6 +94,9 @@
 <style>
 	.search { width: 100%; max-width: 28rem; margin: 0.5rem 0 1.25rem; }
 	.tour-again { min-height: 44px; }
+	.tours { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; }
+	.tour-msg { margin: 0.4rem 0 0; color: var(--muted); }
+	.tour-msg.error { color: var(--danger); }
 	.sections { display: grid; gap: 0.75rem; }
 	.sec { padding: 0; overflow: hidden; scroll-margin-top: 1rem; }
 	summary { display: flex; gap: 0.9rem; align-items: center; padding: 1rem 1.25rem; cursor: pointer; list-style: none; }

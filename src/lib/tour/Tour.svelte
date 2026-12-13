@@ -9,6 +9,11 @@
 	const seenHere = new Set<TourId>();
 	let running = false;
 
+	/** Po resecie na koncie (DELETE /panel/api/tours, np. z Pomocy) – przewodnik znowu może wystartować sam w tej karcie. */
+	export function forgetTour(id: TourId) {
+		seenHere.delete(id);
+	}
+
 	const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 </script>
 
