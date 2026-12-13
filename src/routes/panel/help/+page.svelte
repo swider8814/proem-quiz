@@ -35,6 +35,8 @@
 
 <h1>{t.help.title}</h1>
 <p class="muted">{t.help.intro}</p>
+<!-- Przewodnik po panelu od nowa: lista quizów uruchamia go po ?tour=panel. -->
+{#if page.data.tours?.enabled}<p><a class="btn secondary tour-again" href="/panel?tour=panel" data-sveltekit-preload-data="off">{t.tour.again}</a></p>{/if}
 
 <input class="search" type="search" bind:value={query} placeholder={t.help.search} aria-label={t.help.search} />
 
@@ -65,6 +67,7 @@
 
 <style>
 	.search { width: 100%; max-width: 28rem; margin: 0.5rem 0 1.25rem; }
+	.tour-again { min-height: 44px; }
 	.sections { display: grid; gap: 0.75rem; }
 	.sec { padding: 0; overflow: hidden; scroll-margin-top: 1rem; }
 	summary { display: flex; gap: 0.9rem; align-items: center; padding: 1rem 1.25rem; cursor: pointer; list-style: none; }

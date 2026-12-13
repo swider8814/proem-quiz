@@ -57,14 +57,15 @@
 				{/if}
 				<span class="app">Quiz</span>
 			</a>
-			<button class="burger" type="button" aria-expanded={open} aria-controls="panel-menu" aria-label={t.nav.menu} onclick={() => (open = !open)}>
+			<!-- data-tour="help": krok przewodnika po panelu – na telefonie Pomoc jest pod tym przyciskiem (Tour wybiera widoczny element). -->
+			<button class="burger" type="button" data-tour="help" aria-expanded={open} aria-controls="panel-menu" aria-label={t.nav.menu} onclick={() => (open = !open)}>
 				<span></span><span></span><span></span>
 			</button>
 			<div class="menu" id="panel-menu" class:open bind:this={menuEl}>
 				{#if !setupOnly}
 					<nav>
 						{#each links as l}
-							<a href={l.href} aria-label={l.badge ? t.nav.ticketsNew(l.badge) : undefined} aria-current={(l.href === '/panel' ? page.url.pathname === l.href || page.url.pathname.startsWith('/panel/quizzes') : page.url.pathname.startsWith(l.href)) ? 'page' : undefined}><Icon name={l.icon} size="1.15em" weight={2} /><span>{l.label}</span>{#if l.badge}<span class="badge" aria-hidden="true">{l.badge > 99 ? '99+' : l.badge}</span>{/if}</a>
+							<a href={l.href} data-tour={l.href === '/panel/help' ? 'help' : undefined} aria-label={l.badge ? t.nav.ticketsNew(l.badge) : undefined} aria-current={(l.href === '/panel' ? page.url.pathname === l.href || page.url.pathname.startsWith('/panel/quizzes') : page.url.pathname.startsWith(l.href)) ? 'page' : undefined}><Icon name={l.icon} size="1.15em" weight={2} /><span>{l.label}</span>{#if l.badge}<span class="badge" aria-hidden="true">{l.badge > 99 ? '99+' : l.badge}</span>{/if}</a>
 						{/each}
 					</nav>
 				{/if}
