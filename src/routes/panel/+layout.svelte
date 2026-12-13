@@ -24,7 +24,10 @@
 			: []),
 		{ href: '/panel/security', label: t.nav.security, icon: 'user' as const },
 		{ href: '/panel/help', label: t.nav.help, icon: 'help' as const },
-		{ href: '/panel/support/new', label: t.nav.report, icon: 'alertCircle' as const }
+		// Admin: „Zgłoszenia” z licznikiem nowych zamiast „Zgłoś problem” (własny problem zgłasza przyciskiem na liście).
+		data.user.role === 'admin'
+			? { href: '/panel/support', label: t.nav.tickets, icon: 'inbox' as const, badge: data.newTickets }
+			: { href: '/panel/support/new', label: t.nav.report, icon: 'alertCircle' as const }
 	]);
 
 	// Edytor quizu ma własny pasek (← Quizy, tytuł, zapis) i całą szerokość okna – bez menu bocznego.
@@ -61,7 +64,7 @@
 				{#if !setupOnly}
 					<nav>
 						{#each links as l}
-							<a href={l.href} aria-current={(l.href === '/panel' ? page.url.pathname === l.href || page.url.pathname.startsWith('/panel/quizzes') : page.url.pathname.startsWith(l.href)) ? 'page' : undefined}><Icon name={l.icon} size="1.15em" weight={2} /><span>{l.label}</span></a>
+							<a href={l.href} aria-label={l.badge ? t.nav.ticketsNew(l.badge) : undefined} aria-current={(l.href === '/panel' ? page.url.pathname === l.href || page.url.pathname.startsWith('/panel/quizzes') : page.url.pathname.startsWith(l.href)) ? 'page' : undefined}><Icon name={l.icon} size="1.15em" weight={2} /><span>{l.label}</span>{#if l.badge}<span class="badge" aria-hidden="true">{l.badge > 99 ? '99+' : l.badge}</span>{/if}</a>
 						{/each}
 					</nav>
 				{/if}
@@ -119,6 +122,7 @@
 	nav a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; border-radius: var(--radius-s); color: #4b5064; text-decoration: none; gap: 0.65rem; }
 	/* Ikony szare, przy aktywnej pozycji w kolorze tekstu – nie konkurują z kolorowymi odpowiedziami. */
 	nav a :global(.icon) { color: #8a8fa3; }
+	nav a .badge { margin-left: auto; min-width: 1.5em; height: 1.5em; padding: 0 0.4em; border-radius: 999px; background: var(--text); color: var(--surface); font-size: 0.78em; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
 	nav a[aria-current='page'] :global(.icon) { color: var(--text); }
 	@media (hover: hover) { nav a:hover { background: var(--bg); } }
 	nav a[aria-current='page'] { background: var(--soft); color: var(--text); font-weight: 600; }
