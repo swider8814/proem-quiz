@@ -1,7 +1,8 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { listQuizzes, quizAccess } from '#lib/server/quizzes.js';
-import { SUPPORT_LIMITS, SUPPORT_SHOT, createTicket, notifyAdminsAboutTicket, sanitizeTech } from '#lib/server/support.js';
+import { SUPPORT_LIMITS, SUPPORT_SHOT, createTicket, notifyAdminsAboutTicket, releaseTicketSlot, reserveTicketSlot, sanitizeTech } from '#lib/server/support.js';
+import { UPLOAD_LIMIT, consume } from '#lib/server/auth/rate-limit.js';
 import { SUPPORT_KINDS } from '#lib/server/db/schema.js';
 import { panelDict } from '#lib/i18n/panel.js';
 import { appVersion } from '#lib/server/version.js';
@@ -12,6 +13,11 @@ const allowed = (u: App.Locals['user']) => u?.role === 'admin' || u?.role === 'a
 
 type Field = 'kind' | 'title' | 'body' | 'pin' | 'quiz' | 'screenshot';
 type Errors = Partial<Record<Field, string>>;
+
+// Zrzut ekranu idzie przez ffmpeg: jedno przetwarzanie naraz na osobę (jak w /panel/api/media).
+const shotInFlight = new Set<string>();
+// Cały formularz: plik + tekst (opis 5000 znaków, dane techniczne 8000) + narzut multipart.
+const MAX_BODY = SUPPORT_SHOT.maxBytes + 256 * 1024;
 
 /** Wartość pola formularza: tylko napis (plik albo brak pola = pusty napis), bez String(). */
 const str = (v: FormDataEntryValue | null) => (typeof v === 'string' ? v : '');
@@ -26,6 +32,8 @@ export const actions: Actions = {
 		const user = locals.user;
 		if (!user || !allowed(user)) error(403, panelDict(locals.lang).err.invalid);
 		const S = panelDict(locals.lang).support;
+		const len = Number(request.headers.get('content-length'));
+		if (Number.isFinite(len) && len > MAX_BODY) return fail(413, { errors: { screenshot: S.errShotSize } as Errors, formError: S.fix, values: null });
 		const f = await request.formData().catch(() => null);
 		if (!f) return fail(400, { errors: {} as Errors, formError: panelDict(locals.lang).err.invalid, values: null });
 
@@ -76,27 +84,50 @@ export const actions: Actions = {
 		delete client.version;
 		const tech = { lang: locals.lang, version: appVersion().label, ...client };
 
+		// Ze zrzutem: limit zgłoszeń rezerwujemy PRZED konwersją pliku (synchronicznie), żeby po wyczerpaniu
+		// limitu nikt nie zajmował kolejki ffmpeg; do tego limit uploadów i jedno przetwarzanie naraz na osobę.
 		let screenshotMediaId: string | undefined;
+		const reserved = !!shot;
 		if (shot) {
+			const T = panelDict(locals.lang).err;
+			const wait = reserveTicketSlot(user.id);
+			if (wait) return fail(429, { errors: {} as Errors, formError: S.errRate(Math.max(1, Math.ceil(wait / 60))), values });
+			const busy = shotInFlight.has(user.id) ? T.waitUpload : consume(`upload:${user.id}`, UPLOAD_LIMIT.max, UPLOAD_LIMIT.windowMs) ? T.tooManyUploads : null;
+			if (busy) {
+				releaseTicketSlot(user.id);
+				return fail(429, { errors: { screenshot: busy } as Errors, formError: S.fix, values });
+			}
+			shotInFlight.add(user.id);
 			try {
 				screenshotMediaId = (await saveUpload(user.id, (shotFile as File).name || 'zrzut', shot)).id;
 			} catch (e) {
+				releaseTicketSlot(user.id);
 				if (!(e instanceof MediaError)) throw e;
-				return fail(e.status === 503 ? 503 : 400, { errors: { screenshot: e.status === 503 ? panelDict(locals.lang).err[e.key] : S.errShotType } as Errors, formError: S.fix, values });
+				return fail(e.status === 503 ? 503 : 400, { errors: { screenshot: e.status === 503 ? T[e.key] : S.errShotType } as Errors, formError: S.fix, values });
+			} finally {
+				shotInFlight.delete(user.id);
 			}
 		}
 
-		const res = createTicket(user.id, {
-			kind: values.kind,
-			title: values.title,
-			body: body,
-			onBehalfOfPlayer: values.forPlayer,
-			pin: values.pin,
-			quizId: values.quiz || undefined,
-			tech,
-			screenshotMediaId
-		});
+		let res: ReturnType<typeof createTicket>;
+		try {
+			res = createTicket(user.id, {
+				kind: values.kind,
+				title: values.title,
+				body: body,
+				onBehalfOfPlayer: values.forPlayer,
+				pin: values.pin,
+				quizId: values.quiz || undefined,
+				tech,
+				screenshotMediaId
+			}, { reserved });
+		} catch (e) {
+			if (reserved) releaseTicketSlot(user.id);
+			if (screenshotMediaId) await deleteMedia(screenshotMediaId);
+			throw e;
+		}
 		if (!res.ok) {
+			if (reserved) releaseTicketSlot(user.id);
 			if (screenshotMediaId) await deleteMedia(screenshotMediaId); // zgłoszenie nie powstało – plik zbędny
 			if (res.error === 'rate') return fail(429, { errors: {} as Errors, formError: S.errRate(Math.max(1, Math.ceil(res.retryAfter / 60))), values });
 			const field: Record<string, Field> = { kind: 'kind', title: 'title', body: 'body', pin: 'pin', quiz: 'quiz', screenshot: 'screenshot' };

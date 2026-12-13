@@ -100,7 +100,19 @@ export type CreateTicketResult =
  * Nowe zgłoszenie. Najpierw walidacja (błędne dane nie zużywają limitu), potem synchroniczna rezerwacja
  * limitu 10/h, potem zapis. Całość jest synchroniczna – równoległe żądania nie przekroczą limitu.
  */
-export function createTicket(authorId: string, input: NewTicketInput): CreateTicketResult {
+/**
+ * Rezerwacja miejsca w limicie zgłoszeń przed kosztowną pracą (np. konwersją zrzutu ekranu).
+ * Zwraca 0 (zarezerwowano) albo liczbę sekund do odczekania. Zwrot rezerwacji: releaseTicketSlot.
+ */
+export function reserveTicketSlot(authorId: string): number {
+	return consume(rateKey(authorId), SUPPORT_RATE.max, SUPPORT_RATE.windowMs);
+}
+export function releaseTicketSlot(authorId: string) {
+	refund(rateKey(authorId));
+}
+
+/** opts.reserved: limit zarezerwował już wywołujący (reserveTicketSlot) i on go zwraca, gdy zapis się nie uda. */
+export function createTicket(authorId: string, input: NewTicketInput, opts: { reserved?: boolean } = {}): CreateTicketResult {
 	if (typeof authorId !== 'string' || !authorId) return { ok: false, error: 'author' };
 	const i: Record<string, unknown> = isPlainObject(input) ? input : {};
 
@@ -140,7 +152,7 @@ export function createTicket(authorId: string, input: NewTicketInput): CreateTic
 
 	// Rezerwacja limitu – synchronicznie, przed zapisem i przed każdą operacją asynchroniczną (np. e-mailem).
 	const key = rateKey(authorId);
-	const wait = consume(key, SUPPORT_RATE.max, SUPPORT_RATE.windowMs);
+	const wait = opts.reserved ? 0 : consume(key, SUPPORT_RATE.max, SUPPORT_RATE.windowMs);
 	if (wait) return { ok: false, error: 'rate', retryAfter: wait };
 
 	try {
@@ -155,7 +167,7 @@ export function createTicket(authorId: string, input: NewTicketInput): CreateTic
 		});
 		return { ok: true, id };
 	} catch (e) {
-		refund(key); // nieudany zapis nie zużywa limitu
+		if (!opts.reserved) refund(key); // nieudany zapis nie zużywa limitu
 		throw e;
 	}
 }

@@ -48,6 +48,8 @@ try {
 	const big = Buffer.concat([makeImage('png'), Buffer.alloc(5 * 1024 * 1024)]);
 	const tooBig = await sendTicket(author, 'Za duży', { data: big, name: 'duzy.png', type: 'image/png' });
 	ok(tooBig.status === 400 && tooBig.text.includes('Plik jest za duży. Limit to 5 MB.'), 'ponad 5 MB → 400');
+	const huge = await sendTicket(author, 'Bardzo duży', { data: Buffer.concat([makeImage('png'), Buffer.alloc(6 * 1024 * 1024)]), name: 'ogromny.png', type: 'image/png' });
+	ok(huge.status === 413 && huge.text.includes('Plik jest za duży. Limit to 5 MB.'), 'żądanie ponad limit (6 MB) → 413 przed odczytem formularza');
 	ok(mediaFiles().length === before, 'odrzucone pliki nie zostają na dysku');
 	ok(!/Zły typ|Za duży|GIF/.test((await admin.req('/panel/support?status=all')).text), 'odrzucone zgłoszenia nie powstały');
 
@@ -76,6 +78,14 @@ try {
 	ok(st === 403 || st === 404, `inny autor: brak dostępu (${st})`);
 	const anon = await fetch(srv.base + src, { redirect: 'manual' });
 	ok(anon.status === 403 || anon.status === 404 || anon.status === 303, `bez logowania: brak dostępu (${anon.status})`);
+
+	// ── Limit zgłoszeń sprawdzany PRZED konwersją zrzutu (uwaga Codexa P1 do #243) ──
+	const busy = await makeAuthor(srv, admin, 'limit.zrzuty@example.test');
+	for (let i = 0; i < 10; i++) await sendTicket(busy, `Limit ${i}`);
+	const filesBefore = mediaFiles().length;
+	const overLimit = await sendTicket(busy, 'Ponad limit ze zrzutem', { data: makeImage('png'), name: 'zrzut.png', type: 'image/png' });
+	ok(overLimit.status === 429 && overLimit.text.includes('Za dużo zgłoszeń'), `po wyczerpaniu limitu: zrzut → 429 (${overLimit.status})`);
+	ok(mediaFiles().length === filesBefore, 'po wyczerpaniu limitu plik nie został przetworzony ani zapisany');
 
 	// Zrzutu nie da się podpiąć cudzego: id pliku innej osoby w formularzu nie istnieje jako pole, a createTicket sprawdza właściciela (support.test.ts).
 
