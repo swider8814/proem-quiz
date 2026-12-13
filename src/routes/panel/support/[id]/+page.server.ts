@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
-import { SUPPORT_LIMITS, deleteTicket, getTicket, parseTicketId, updateTicket } from '#lib/server/support.js';
+import { deleteTicket, getTicket, parseTicketId, updateTicket } from '#lib/server/support.js';
 import { db, schema } from '#lib/server/db/index.js';
 import { panelDict } from '#lib/i18n/panel.js';
 
@@ -43,7 +43,6 @@ async function save(request: Request, locals: App.Locals, id: string, force?: 'c
 	const f = await request.formData().catch(() => null);
 	if (!f) return fail(400, { error: panelDict(locals.lang).err.invalid });
 	const reply = str(f.get('reply'));
-	if (reply.trim().length > SUPPORT_LIMITS.reply) return fail(400, { error: T.errReply, reply });
 	const res = updateTicket(id, locals.user!.id, { status: force ?? str(f.get('status')), reply });
 	if (!res.ok) {
 		if (res.error === 'not_found') error(404, T.notFound);

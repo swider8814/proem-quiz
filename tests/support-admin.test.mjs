@@ -53,6 +53,10 @@ try {
 
 	const bad = await admin.req(`${LIST}/1?/save`, { method: 'POST', form: { status: 'archived', reply: '' } });
 	ok(bad.status === 400, 'nieznany status → 400');
+	// Przeglądarka wysyła końce linii jako CRLF – odpowiedź z 5000 znaków (po normalizacji) musi przejść.
+	const crlf = ('a'.repeat(99) + '\r\n').repeat(50).slice(0, -2);
+	ok((await admin.req(`${LIST}/1?/save`, { method: 'POST', form: { status: 'in_progress', reply: crlf } })).status === 200, 'odpowiedź 5000 znaków z CRLF → zapisana');
+	ok((await admin.req(`${LIST}/1?/save`, { method: 'POST', form: { status: 'in_progress', reply: 'a'.repeat(5001) } })).status === 400, 'odpowiedź ponad limit → 400');
 	ok((await admin.req(`${LIST}/999`)).status === 404 && (await admin.req(`${LIST}/abc`)).status === 404, 'brak zgłoszenia / zły numer → 404');
 
 	// ── Usuwanie ────────────────────────────────────────────────────────
