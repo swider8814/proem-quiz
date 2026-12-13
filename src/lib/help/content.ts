@@ -76,7 +76,8 @@ export const HELP: HelpSection[] = [
 				'Typy pytań: **Wybór (ABCD)**, **Prawda / fałsz**, **Audio**, **Wpisywana odpowiedź**, **Ułóż w kolejności**, **Ankieta** (bez punktów), **Suwak** (liczba) i **Slajd** (sam tekst, bez pytania).',
 				'Pole **Tłumaczenie / drugi wiersz** pokazuje się pod pytaniem mniejszą czcionką – np. wersja angielska dla lekcji.',
 				'**Suwak**: w polu **Położenie jednostki** wybierasz, czy jednostka stoi przed liczbą, czy po niej, ze spacją albo bez (np. „850 $” albo „$850”).',
-				'Limity plików: audio do 30 MB, obrazki do 20 MB.'
+				'Limity plików: audio do 30 MB, obrazki do 20 MB.',
+				'Przy pierwszym otwarciu edytora przewodnik pokaże listę pytań, rodzaj pytania, czas i punkty oraz przycisk **Uruchom grę**. Chcesz go zobaczyć jeszcze raz? Na górze Pomocy kliknij **Pokaż przewodnik po edytorze jeszcze raz**. Przewodnik pokaże się, gdy znowu otworzysz edytor.'
 			]
 		},
 		en: {
@@ -98,7 +99,8 @@ export const HELP: HelpSection[] = [
 				'Question types: **Multiple choice (ABCD)**, **True / false**, **Audio**, **Type the answer**, **Put in order**, **Poll** (no points), **Slider** (a number) and **Slide** (text only, no question).',
 				'The **Translation / second line** field appears under the question in a smaller font – e.g. a Polish version for a lesson.',
 				'**Slider**: in **Unit position** you choose whether the unit goes before or after the number, with or without a space (e.g. “850 $” or “$850”).',
-				'File limits: audio up to 30 MB, images up to 20 MB.'
+				'File limits: audio up to 30 MB, images up to 20 MB.',
+				'The first time you open the editor, a guide shows the question list, the question type, time and points, and the **Start game** button. Want to see it again? At the top of Help click **Show the editor guide again**. The guide appears the next time you open the editor.'
 			]
 		},
 		uk: {
@@ -120,7 +122,8 @@ export const HELP: HelpSection[] = [
 				'Типи питань: **Вибір відповіді (ABCD)**, **Правда / неправда**, **Аудіо**, **Введи відповідь**, **Розстав по порядку**, **Опитування** (без балів), **Повзунок** (число) і **Слайд** (лише текст, без питання).',
 				'Поле **Переклад / другий рядок** з’являється під питанням меншим шрифтом – напр. український переклад для уроку англійської.',
 				'**Повзунок**: у полі **Розташування одиниці** ви вибираєте, чи одиниця стоїть перед числом чи після нього, з пробілом чи без (напр. «850 $» або «$850»).',
-				'Обмеження файлів: аудіо до 30 МБ, зображення до 20 МБ.'
+				'Обмеження файлів: аудіо до 30 МБ, зображення до 20 МБ.',
+				'Коли ви вперше відкриєте редактор, путівник покаже список питань, тип питання, час і бали та кнопку **Почати гру**. Хочете побачити його ще раз? Угорі Допомоги натисніть **Показати путівник по редактору ще раз**. Путівник з’явиться, коли ви знову відкриєте редактор.'
 			]
 		}
 	},

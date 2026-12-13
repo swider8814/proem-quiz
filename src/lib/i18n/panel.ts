@@ -783,7 +783,17 @@ const pl = {
 			create: { title: 'Nowy quiz', text: 'Tu zaczynasz nowy quiz. Podajesz tytuł, a pytania dodajesz potem w edytorze.' },
 			help: { title: 'Pomoc i zgłoszenia', text: 'W menu jest Pomoc z instrukcjami krok po kroku. Gdy coś nie działa, wybierz „Zgłoś problem”.' }
 		},
-		again: 'Pokaż przewodnik jeszcze raz'
+		// Przewodnik „editor” – kolejność kroków: EDITOR_TOUR w #lib/tour/ids.ts.
+		editor: {
+			questions: { title: 'Lista pytań', text: 'Tu widzisz pytania quizu. Kolejne dodasz przyciskiem „Dodaj pytanie”.' },
+			type: { title: 'Rodzaj pytania', text: 'Tu wybierasz rodzaj pytania, np. wybór ABCD, audio z fragmentem piosenki albo slajd z samym tekstem.' },
+			time: { title: 'Czas i punkty', text: 'Przy każdym pytaniu ustawiasz czas na odpowiedź i punkty: bez punktów, zwykłe albo podwójne.' },
+			start: { title: 'Uruchom grę', text: 'Gdy quiz jest gotowy, kliknij „Uruchom grę”. Zmiany zapisują się same po chwili.' }
+		},
+		again: 'Pokaż przewodnik jeszcze raz',
+		againEditor: 'Pokaż przewodnik po edytorze jeszcze raz',
+		againEditorDone: 'Gotowe. Przewodnik pokaże się, gdy znowu otworzysz edytor quizu.',
+		againError: 'Nie udało się. Spróbuj jeszcze raz.'
 	},
 	mail: {
 		footer: 'Proem Quiz · wiadomość wysłana automatycznie, nie odpowiadaj na nią.',
@@ -1668,7 +1678,16 @@ const en: PanelDict = {
 			create: { title: 'New quiz', text: 'Start a new quiz here. Give it a title, then add questions in the editor.' },
 			help: { title: 'Help and reports', text: 'The menu has Help with step-by-step instructions. If something doesn’t work, choose “Report a problem”.' }
 		},
-		again: 'Show the guide again'
+		editor: {
+			questions: { title: 'Question list', text: 'Your quiz questions are listed here. Add more with “Add question”.' },
+			type: { title: 'Question type', text: 'Choose the question type here, e.g. ABCD choice, audio with a song clip or a slide with text only.' },
+			time: { title: 'Time and points', text: 'For each question you set the time to answer and the points: none, standard or double.' },
+			start: { title: 'Start game', text: 'When the quiz is ready, click “Start game”. Changes are saved automatically after a moment.' }
+		},
+		again: 'Show the guide again',
+		againEditor: 'Show the editor guide again',
+		againEditorDone: 'Done. The guide will appear the next time you open the quiz editor.',
+		againError: 'That didn’t work. Please try again.'
 	},
 	mail: {
 		footer: 'Proem Quiz · automated message, please do not reply.',
@@ -2557,7 +2576,16 @@ const uk: PanelDict = {
 			create: { title: 'Нова вікторина', text: 'Тут починається нова вікторина. Вкажіть назву, а питання додасте потім у редакторі.' },
 			help: { title: 'Допомога й повідомлення', text: 'У меню є Допомога з покроковими інструкціями. Якщо щось не працює, виберіть «Повідомити про проблему».' }
 		},
-		again: 'Показати путівник ще раз'
+		editor: {
+			questions: { title: 'Список питань', text: 'Тут ви бачите питання вікторини. Нові додасте кнопкою «Додати питання».' },
+			type: { title: 'Тип питання', text: 'Тут ви вибираєте тип питання, напр. вибір ABCD, аудіо з фрагментом пісні або слайд лише з текстом.' },
+			time: { title: 'Час і бали', text: 'Для кожного питання ви встановлюєте час на відповідь і бали: без балів, звичайні або подвійні.' },
+			start: { title: 'Почати гру', text: 'Коли вікторина готова, натисніть «Почати гру». Зміни зберігаються самі за мить.' }
+		},
+		again: 'Показати путівник ще раз',
+		againEditor: 'Показати путівник по редактору ще раз',
+		againEditorDone: 'Готово. Путівник з’явиться, коли ви знову відкриєте редактор вікторини.',
+		againError: 'Не вдалося. Спробуйте ще раз.'
 	},
 	mail: {
 		footer: 'Proem Quiz · автоматичне повідомлення, не відповідайте на нього.',

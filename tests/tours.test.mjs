@@ -9,7 +9,10 @@ import { Browser, finish, makeAdmin, makeAuthor, ok, startServer } from './_help
 const PANEL_TOUR = JSON.parse(
 	fs.readFileSync('src/lib/tour/ids.ts', 'utf8').match(/PANEL_TOUR = (\[[^\]]*\])/)[1].replace(/'/g, '"')
 );
-const hasTour = (html, key) => html.includes(`data-tour="${key}"`);
+const EDITOR_TOUR = JSON.parse(
+	fs.readFileSync('src/lib/tour/ids.ts', 'utf8').match(/EDITOR_TOUR = (\[[^\]]*\])/)[1].replace(/'/g, '"')
+);
+const hasTour =(html, key) => html.includes(`data-tour="${key}"`);
 
 const API = '/panel/api/tours';
 const call = async (b, method, body) => {
@@ -57,12 +60,32 @@ try {
 	for (const k of PANEL_TOUR) ok(hasTour(emptyList, k), `pusta lista: jest element data-tour="${k}"`);
 	ok(emptyList.includes('Nie masz jeszcze quizów') && emptyList.includes('Utwórz pierwszy quiz'), 'pusta lista: nagłówek i przycisk „Utwórz pierwszy quiz”');
 	ok(emptyList.includes('Pokaż przewodnik po panelu'), 'pusta lista: link „Pokaż przewodnik po panelu”');
-	await fresh.req('/panel?/create', { method: 'POST', form: { title: 'Quiz o planetach' } });
+	const created = await fresh.req('/panel?/create', { method: 'POST', form: { title: 'Quiz o planetach' } });
+	const quizId = created.loc?.split('/').pop();
 	const fullList = (await fresh.req('/panel')).text;
 	for (const k of PANEL_TOUR) ok(hasTour(fullList, k), `lista z quizem: jest element data-tour="${k}"`);
 	ok(!fullList.includes('Nie masz jeszcze quizów'), 'lista z quizem: bez pustego stanu');
 	const help = (await fresh.req('/panel/help')).text;
 	ok(help.includes('href="/panel?tour=panel"') && help.includes('Pokaż przewodnik jeszcze raz'), 'Pomoc: przycisk „Pokaż przewodnik jeszcze raz”');
+
+	// ── Przewodnik „editor” (#235): elementy kroków w pustym quizie i w quizie z pytaniem, przycisk w Pomocy ──
+	ok(EDITOR_TOUR.length === 4, `przewodnik „editor” ma 4 kroki (${EDITOR_TOUR.join(', ')})`);
+	ok(!!quizId, `nowy quiz ma identyfikator (${created.loc})`);
+	const emptyEditor = (await fresh.req(`/panel/quizzes/${quizId}`)).text;
+	for (const k of EDITOR_TOUR) ok(hasTour(emptyEditor, k), `edytor bez pytań: jest element data-tour="${k}"`);
+	const saved = await fresh.req(`/panel/api/quizzes/${quizId}`, {
+		method: 'PUT',
+		headers: { 'content-type': 'application/json', accept: 'application/json' },
+		body: JSON.stringify({
+			title: 'Quiz o planetach', description: null, themeId: null, locale: 'pl',
+			settings: { defaultTimeLimit: 20, streakBonus: true, nicknameMode: 'random-or-custom', teamMode: false, lateJoin: true, phoneAnswerText: true },
+			questions: [{ type: 'truefalse', prompt: 'Mars jest czerwony?', promptTranslation: null, imageMediaId: null, timeLimit: 20, pointsMultiplier: 1, data: { type: 'truefalse', correct: true } }]
+		})
+	});
+	ok(saved.status === 200, `zapis pytania w quizie (${saved.status} ${saved.text.slice(0, 200)})`);
+	const fullEditor = (await fresh.req(`/panel/quizzes/${quizId}`)).text;
+	for (const k of EDITOR_TOUR) ok(hasTour(fullEditor, k), `edytor z pytaniem: jest element data-tour="${k}"`);
+	ok(help.includes('Pokaż przewodnik po edytorze jeszcze raz'), 'Pomoc: przycisk „Pokaż przewodnik po edytorze jeszcze raz”');
 
 	// ── Tylko znane identyfikatory ────────────────────────────────────────
 	for (const [name, body] of [

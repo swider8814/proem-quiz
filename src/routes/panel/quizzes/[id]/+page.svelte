@@ -17,9 +17,15 @@
 	import { onMount, tick } from 'svelte';
 	import { DRAFT_PREFIX, draftsAllowed } from '#lib/editor/model.js';
 	import { UNIT_POSITIONS, withUnit, type UnitPosition } from '#lib/game/slider.js';
+	import Tour from '#lib/tour/Tour.svelte';
+	import { EDITOR_TOUR } from '#lib/tour/ids.js';
 
 	let { data } = $props();
 	const t = $derived(panelDict(data.lang));
+	// Przewodnik po edytorze: sam przy pierwszym otwarciu edytora (nie w trybie tylko do odczytu). Kroki wskazują
+	// elementy z data-tour; Tour wybiera pierwszy widoczny (telefon: pasek „Pytanie 1 z 3” zamiast listy).
+	// Quiz bez pytań: rodzaj – pole typu nowego pytania, czas i punkty – karta „brak pytań”.
+	const tourSteps = $derived(EDITOR_TOUR.map((k) => ({ selector: `[data-tour="${k}"]`, ...t.tour.editor[k] })));
 	const S = $derived(t.editor.set);
 	const E = $derived(t.editor);
 	const problemText = (q: EditorQuestion) => problems(q).map((p) => E.problems[p]).join('. ');
@@ -656,6 +662,7 @@
 
 <svelte:window onkeydown={onKey} />
 <HistoryDialog bind:this={historyDlg} {quizId} lang={data.lang} onrestore={restore} />
+<Tour id="editor" steps={tourSteps} lang={data.lang} enabled={data.tours.enabled && !ro} seen={data.tours.seen} />
 <svelte:head><title>{quiz.title} · {E.title} · Proem Quiz</title></svelte:head>
 
 
@@ -691,7 +698,7 @@
 				{:else}<Icon name="check" weight={2.5} />{E.saved}{/if}
 			</button>
 		{/if}
-		<a class="btn start" href="/panel/quizzes/{data.quiz.id}/host" onclick={startGame} class:disabled={questions.length === 0} aria-disabled={questions.length === 0}>
+		<a class="btn start" data-tour="start" href="/panel/quizzes/{data.quiz.id}/host" onclick={startGame} class:disabled={questions.length === 0} aria-disabled={questions.length === 0}>
 			<Icon name="play" weight={2} />{E.start}
 		</a>
 	</div>
@@ -890,7 +897,7 @@
 {/if}
 
 {#if questions.length}
-	<div class="qnav">
+	<div class="qnav" data-tour="questions">
 		<button type="button" class="secondary" onclick={() => (selected = Math.max(0, selected - 1))} disabled={selected === 0} aria-label={E.prevQ}><Icon name="back" /></button>
 		<button type="button" class="secondary grow" onclick={() => (listOpen = !listOpen)} aria-expanded={listOpen} aria-controls="q-list">{listOpen ? E.hideList : E.listToggle(selected + 1, questions.length)}</button>
 		<button type="button" class="secondary" onclick={() => (selected = Math.min(questions.length - 1, selected + 1))} disabled={selected === questions.length - 1} aria-label={E.nextQ}><Icon name="next" /></button>
@@ -899,7 +906,7 @@
 {/if}
 
 <div class="layout">
-	<aside class="list" id="q-list" class:open={listOpen || questions.length === 0}>
+	<aside class="list" id="q-list" data-tour="questions" class:open={listOpen || questions.length === 0}>
 		<div class="list-in">
 		<p class="list-head"><strong>{E.questionsCount(questions.length)}</strong>{#if !ro && questions.length > 1}<span>{E.dragHint}</span>{/if}</p>
 		<ol>
@@ -936,7 +943,7 @@
 			{/each}
 		</ol>
 		{#if !ro}
-			<div class="add">
+			<div class="add" data-tour={current ? undefined : 'type'}>
 				<select bind:value={addType} aria-label={E.newType}>
 					{#each QTYPES as qt}<option value={qt}>{E.types[qt]}</option>{/each}
 				</select>
@@ -948,7 +955,7 @@
 
 	{#if !current}
 		<section class="editor">
-			<div class="card empty">
+			<div class="card empty" data-tour="time">
 				<p><strong>{E.noQuestions}</strong></p>
 				<p class="muted">{E.noQuestionsHint}</p>
 			</div>
@@ -1134,13 +1141,13 @@
 		<aside class="props-wrap">
 			<fieldset class="props" disabled={ro}>
 				<legend class="sr">{E.question(selected + 1)}</legend>
-				<label>{E.type}
+				<label data-tour="type">{E.type}
 					<select value={current.type} onchange={(e) => setType((e.currentTarget as HTMLSelectElement).value as QType)}>
 						{#each QTYPES as qt}<option value={qt}>{E.types[qt]}</option>{/each}
 					</select>
 				</label>
 				{#if current.type !== 'slide'}
-					<div class="field">
+					<div class="field" data-tour="time">
 						<label for="q-time">{E.time}</label>
 						<div class="time">
 							<div class="seg" role="group" aria-label={E.time}>
