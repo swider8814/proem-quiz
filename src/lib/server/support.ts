@@ -1,7 +1,7 @@
 // Zgłoszenia do admina (błąd, pomysł, pytanie): zapis, lista z licznikami, zmiana statusu i odpowiedzi, historia.
-// Tu tylko baza i walidacja – widoki i kontrola dostępu (event.route.id) dochodzą w kolejnych etapach.
+// Tu baza, walidacja i mail do adminów o nowym zgłoszeniu. Formularz: src/routes/panel/support/new.
 // Wszystkie dane wejściowe traktujemy jak niezaufane: sprawdzamy typ, długość i dozwolone wartości, bez String().
-import { and, asc, count, desc, eq, getTableColumns } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, isNotNull } from 'drizzle-orm';
 import { db, schema } from './db/index.js';
 import { consume, refund } from './auth/rate-limit.js';
 import { SUPPORT_KINDS, SUPPORT_STATUSES, type SupportKind, type SupportStatus, type SupportTech } from './db/schema.js';
@@ -262,6 +262,61 @@ export function logTicketMail(idRaw: unknown, actorId: string | null, recipient:
 	if (!exists) return false;
 	db.insert(ev).values({ ticketId: id, actorId, action: 'mail', detail: to }).run();
 	return true;
+}
+
+/** Aktywni admini: zaproszenie przyjęte (jest hasło), konto niezablokowane. */
+export function activeAdmins() {
+	const u = schema.users;
+	return db
+		.select({ id: u.id, email: u.email, locale: u.locale })
+		.from(u)
+		.where(and(eq(u.role, 'admin'), eq(u.disabled, false), isNotNull(u.passwordHash)))
+		.orderBy(asc(u.email))
+		.all();
+}
+
+/**
+ * Mail o nowym zgłoszeniu do wszystkich aktywnych adminów, każdy w języku swojego panelu.
+ * Udana wysyłka = wpis „mail” w historii. Nie rzuca: błąd wysyłki ani zapisu historii nie cofa zgłoszenia.
+ * Zwraca liczbę wysłanych maili.
+ */
+export async function notifyAdminsAboutTicket(idRaw: unknown): Promise<number> {
+	let sent = 0;
+	try {
+		// Import na żądanie: zapis i walidacja zgłoszeń (i ich testy) nie ładują modułu maili ani słowników panelu.
+		const { newTicketMail, sendMail } = await import('./mail.js');
+		const ticket = getTicket(idRaw);
+		if (!ticket) return 0;
+		const quiz = ticket.quizId
+			? db.select({ title: schema.quizzes.title }).from(schema.quizzes).where(eq(schema.quizzes.id, ticket.quizId)).get()
+			: undefined;
+		const author = ticket.authorId
+			? db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, ticket.authorId)).get()
+			: undefined;
+		const info = {
+			id: ticket.id,
+			kind: ticket.kind,
+			title: ticket.title,
+			body: ticket.body,
+			from: author ? `${ticket.authorName ?? ''} <${author.email}>`.trim() : '—',
+			pin: ticket.pin,
+			quiz: quiz?.title ?? null,
+			onBehalfOfPlayer: ticket.onBehalfOfPlayer
+		};
+		for (const admin of activeAdmins()) {
+			try {
+				if (await sendMail(newTicketMail(admin.email, info, admin.locale))) {
+					sent++;
+					logTicketMail(ticket.id, ticket.authorId, admin.email);
+				}
+			} catch (e) {
+				console.error('[zgłoszenia] mail do admina nie poszedł', (e as Error).message);
+			}
+		}
+	} catch (e) {
+		console.error('[zgłoszenia] powiadomienie adminów nie powiodło się', (e as Error).message);
+	}
+	return sent;
 }
 
 /** Liczba nowych zgłoszeń (licznik przy pozycji w menu admina). */

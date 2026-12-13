@@ -12,7 +12,8 @@ export const E2E_TESTS = [
 	'backup.test.mjs',
 	'version.test.mjs',
 	'users-delete.test.mjs',
-	'revisions.test.mjs'
+	'revisions.test.mjs',
+	'support-form.test.mjs'
 ];
 
 if (isMain(import.meta.url)) {
