@@ -438,15 +438,16 @@ try {
 	await sleep(6500); // 3. → 2. → 1. miejsce, konfetti, reszta listy
 	await snap(screen, '12b-ekran-widzow-podium');
 	ok(true, 'ekran widzów pokazuje podium');
-	// Tytuł „Zwycięzcy” nad konfetti: ustawiony (nie static) i z wyższym z-index niż canvas (zgłoszenie #102)
+	// Tytuł „Zwycięzcy” nad konfetti: ustawiony (nie static) i z wyższym z-index niż canvas (zgłoszenie #102).
+	// Ekran widzów (#215): tytuł w pasku z PIN-em – nad konfetti jest cały pasek.
 	for (const [name, page] of [['prowadzący', host], ['ekran widzów', screen]]) {
-		const z = await page.evaluate(() => {
-			const h = document.querySelector('.board.ended > h1');
+		const z = await page.evaluate((onScreen) => {
+			const h = onScreen ? document.querySelector('.bar.titled') : document.querySelector('.board.ended > h1');
 			const c = document.querySelector('canvas.confetti');
-			if (!h || !c) return null;
+			if (!h || !c || (onScreen && (!h.querySelector('.bar-title') || document.querySelector('.board.ended > h1')))) return null;
 			const hs = getComputedStyle(h), cs = getComputedStyle(c);
-			return { pos: hs.position, title: Number(hs.zIndex), confetti: Number(cs.zIndex), same: c.parentElement === h.parentElement };
-		});
+			return { pos: hs.position, title: Number(hs.zIndex), confetti: Number(cs.zIndex), same: onScreen || c.parentElement === h.parentElement };
+		}, page === screen);
 		ok(z && z.pos !== 'static' && z.same && Number.isFinite(z.title) && Number.isFinite(z.confetti) && z.title > z.confetti,
 			`${name}: tytuł podium nad konfetti (${JSON.stringify(z)})`);
 	}
