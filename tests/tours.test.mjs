@@ -2,7 +2,14 @@
 // dostęp tylko z panelu, wyłączenie w testach automatycznych (TOURS_DISABLED w startServer).
 //   node tests/run-e2e.mjs tours.test.mjs   (wymaga npm run build)
 // Dane fikcyjne.
+import fs from 'node:fs';
 import { Browser, finish, makeAdmin, makeAuthor, ok, startServer } from './_helpers.mjs';
+
+// Kroki przewodnika „panel” prosto ze źródła (PANEL_TOUR w src/lib/tour/ids.ts).
+const PANEL_TOUR = JSON.parse(
+	fs.readFileSync('src/lib/tour/ids.ts', 'utf8').match(/PANEL_TOUR = (\[[^\]]*\])/)[1].replace(/'/g, '"')
+);
+const hasTour = (html, key) => html.includes(`data-tour="${key}"`);
 
 const API = '/panel/api/tours';
 const call = async (b, method, body) => {
@@ -42,6 +49,20 @@ try {
 	const d1 = await call(author, 'DELETE', { id: 'panel' });
 	ok(d1.status === 200 && same(d1.data?.seen, ['editor']), `reset „panel”, „editor” zostaje (${d1.status} ${d1.text})`);
 	ok(same((await call(author, 'DELETE', { id: 'host' })).data?.seen, ['editor']), 'reset niewidzianego przewodnika nic nie psuje');
+
+	// ── Przewodnik „panel” (#234): elementy kroków, pusta lista, przycisk w Pomocy ──
+	ok(PANEL_TOUR.length === 3, `przewodnik „panel” ma 3 kroki (${PANEL_TOUR.join(', ')})`);
+	const fresh = await makeAuthor(srv, admin, 'autor.pusta.lista@example.test');
+	const emptyList = (await fresh.req('/panel')).text;
+	for (const k of PANEL_TOUR) ok(hasTour(emptyList, k), `pusta lista: jest element data-tour="${k}"`);
+	ok(emptyList.includes('Nie masz jeszcze quizów') && emptyList.includes('Utwórz pierwszy quiz'), 'pusta lista: nagłówek i przycisk „Utwórz pierwszy quiz”');
+	ok(emptyList.includes('Pokaż przewodnik po panelu'), 'pusta lista: link „Pokaż przewodnik po panelu”');
+	await fresh.req('/panel?/create', { method: 'POST', form: { title: 'Quiz o planetach' } });
+	const fullList = (await fresh.req('/panel')).text;
+	for (const k of PANEL_TOUR) ok(hasTour(fullList, k), `lista z quizem: jest element data-tour="${k}"`);
+	ok(!fullList.includes('Nie masz jeszcze quizów'), 'lista z quizem: bez pustego stanu');
+	const help = (await fresh.req('/panel/help')).text;
+	ok(help.includes('href="/panel?tour=panel"') && help.includes('Pokaż przewodnik jeszcze raz'), 'Pomoc: przycisk „Pokaż przewodnik jeszcze raz”');
 
 	// ── Tylko znane identyfikatory ────────────────────────────────────────
 	for (const [name, body] of [
@@ -84,6 +105,7 @@ try {
 	const page = (await admin.req('/panel')).text;
 	ok(/tours:\{enabled:false,/.test(page), 'dane panelu: przewodniki wyłączone – komponent nie pokaże dymków');
 	ok(!page.includes('pq-tour'), 'w HTML panelu nie ma dymka');
+	ok(!(await admin.req('/panel/help')).text.includes('tour=panel'), 'Pomoc bez przycisku przewodnika, gdy dymki są wyłączone');
 	ok((await call(admin, 'POST', { id: 'panel' })).status === 200, 'zapis „widziane” działa także przy wyłączonych dymkach');
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);

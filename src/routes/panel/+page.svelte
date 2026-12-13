@@ -1,12 +1,35 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { flushSync } from 'svelte';
+	import { flushSync, onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { replaceState } from '$app/navigation';
 	import { send } from '#lib/forms.js';
 	import Icon from '#lib/Icon.svelte';
 	import RowMenu from '#lib/RowMenu.svelte';
+	import Tour from '#lib/tour/Tour.svelte';
+	import { PANEL_TOUR } from '#lib/tour/ids.js';
 	import { panelDict } from '#lib/i18n/panel.js';
 	let { data, form } = $props();
 	const t = $derived(panelDict(data.lang));
+
+	// Przewodnik po panelu: sam przy pierwszym wejściu, ręcznie z pustej listy albo z Pomocy (/panel?tour=panel).
+	// Kroki wskazują elementy z data-tour (lista, „Utwórz quiz”, Pomoc w menu – na telefonie przycisk menu).
+	let tour: ReturnType<typeof Tour> | undefined = $state();
+	const tourSteps = $derived(PANEL_TOUR.map((k) => ({ selector: `[data-tour="${k}"]`, ...t.tour.panel[k] })));
+	onMount(() => {
+		if (page.url.searchParams.get('tour') !== 'panel') return;
+		const url = new URL(page.url.href);
+		url.searchParams.delete('tour');
+		replaceState(url, page.state); // po odświeżeniu przewodnik nie startuje drugi raz
+		const timer = setTimeout(() => void tour?.start(), 300);
+		return () => clearTimeout(timer);
+	});
+	/** „Utwórz pierwszy quiz”: z wpisanym tytułem tworzy quiz, bez tytułu stawia kursor w polu (synchronicznie – iOS). */
+	function createFirst() {
+		const f = newTitle?.form;
+		if (newTitle?.value.trim() && f) f.requestSubmit();
+		else newTitle?.focus();
+	}
 	const fmt = (d: Date | string) => new Date(d).toLocaleDateString(t.list.dateLocale, { day: 'numeric', month: 'short', year: 'numeric' });
 	const current = $derived(data.folders.find((f) => f.id === data.folder) ?? null);
 	/** Adres listy z zachowaniem filtra i wyszukiwania. Filtr zawsze jawnie: samo /panel otwiera zapamiętany albo domyślny. */
@@ -63,22 +86,28 @@
 		{#if !empty}
 			<button type="button" class="secondary" class:on={searchOpen} aria-label={t.list.search} title={t.list.search} aria-expanded={searchOpen} aria-controls="list-search" onclick={() => reveal('search')}><Icon name="search" weight={2} /></button>
 		{/if}
-		{#if !empty}<button type="button" class:on={createOpen} aria-label={t.list.create} title={t.list.create} aria-expanded={createOpen} aria-controls="list-new" onclick={() => reveal('create')}><Icon name="plus" weight={2.25} /></button>{/if}
+		{#if !empty}<button type="button" data-tour="create" class:on={createOpen} aria-label={t.list.create} title={t.list.create} aria-expanded={createOpen} aria-controls="list-new" onclick={() => reveal('create')}><Icon name="plus" weight={2.25} /></button>{/if}
 	</div>
 	<form method="POST" action="?/create" class="new" class:open={createOpen || empty} id="list-new" use:enhance={send()}>
 		{#if current}<input type="hidden" name="folder" value={current.id} />{/if}
 		<input bind:this={newTitle} name="title" type="text" placeholder={t.list.newTitle} aria-label={t.list.newTitle} required maxlength="120" />
-		<button><Icon name="plus" weight={2} />{t.list.create}</button>
+		<button data-tour="create"><Icon name="plus" weight={2} />{t.list.create}</button>
 	</form>
 </div>
+
+<Tour bind:this={tour} id="panel" steps={tourSteps} lang={data.lang} enabled={data.tours.enabled} seen={data.tours.seen} />
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 {#if form?.message}<p class="success">{form.message}</p>{/if}
 
 {#if data.total === 0 && data.folders.length === 0}
-	<div class="card empty">
-		<p><strong>{t.list.empty}</strong></p>
+	<div class="card empty" data-tour="quizzes">
+		<h2>{t.list.empty}</h2>
 		<p class="muted">{t.list.emptyHint}</p>
+		<div class="empty-acts">
+			<button type="button" onclick={createFirst}><Icon name="plus" weight={2} />{t.list.createFirst}</button>
+			{#if data.tours.enabled}<button type="button" class="link" onclick={() => void tour?.start()}>{t.list.showTour}</button>{/if}
+		</div>
 	</div>
 {:else}
 	<!-- Bez wstępnego pobierania po najechaniu: `load` zapamiętuje filtr z linku, więc liczy się tylko kliknięcie. -->
@@ -135,7 +164,7 @@
 		<p class="muted">{t.list.noResults}</p>
 	{:else}
 		{#if data.query || data.pages > 1}<p class="muted count">{t.list.found(data.found)}</p>{/if}
-		<ul class="list">
+		<ul class="list" data-tour="quizzes">
 			{#each data.quizzes as q (q.id)}
 				<li class="card" class:draft={q.questionCount === 0}>
 					<a class="cover" href="/panel/quizzes/{q.id}" tabindex="-1" aria-hidden="true" style:background={q.cover?.background ?? '#eef0f6'}>
@@ -240,6 +269,12 @@
 	.folder-bar .link { display: inline-flex; align-items: center; gap: 0.35rem; }
 	.move-lbl { display: flex; align-items: center; gap: 0.65rem; font-weight: 500; }
 	.empty { text-align: center; padding: 2.5rem; }
+	.empty h2 { margin: 0 0 0.5rem; }
+	.empty p { margin: 0 auto; max-width: 32rem; }
+	.empty-acts { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin-top: 1.5rem; }
+	/* Cele dotyku ≥ 44 px (panel.css daje button.link 36 px). */
+	.empty-acts button { min-height: 44px; }
+	@media (max-width: 720px) { .empty { padding: 2rem 1.25rem; } .empty-acts > button:not(.link) { align-self: stretch; } }
 	.pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.5rem; flex-wrap: wrap; }
 	.head-tools { display: none; }
 	/* Telefon: „Quizy” + lupa + plus w jednym rzędzie; pola rozwijane; filtry w jednym rzędzie przewijanym w bok. */

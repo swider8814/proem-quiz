@@ -5,5 +5,8 @@ export type TourId = (typeof TOUR_IDS)[number];
 
 export const isTourId = (v: unknown): v is TourId => typeof v === 'string' && (TOUR_IDS as readonly string[]).includes(v);
 
+/** Kroki przewodnika „panel” po kolei – wartości atrybutu data-tour na liście quizów i w menu (teksty: panelDict().tour.panel). */
+export const PANEL_TOUR = ['quizzes', 'create', 'help'] as const;
+
 /** Lista „widziane” z bazy albo od klienta: tylko znane identyfikatory, bez powtórzeń, w stałej kolejności. */
 export const normalizeSeen = (v: unknown): TourId[] => (Array.isArray(v) ? TOUR_IDS.filter((id) => v.includes(id)) : []);

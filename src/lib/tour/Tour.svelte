@@ -37,27 +37,47 @@
 
 	const t = $derived(panelDict(lang).tour);
 
+	// Przewodnik tego komponentu. Dymek i nakładka są w <body>, więc przy opuszczeniu strony trzeba je usunąć.
+	let active: { destroy: () => void } | null = null;
+	let gone = false; // komponent odmontowany (np. Wstecz w przeglądarce)
+
 	function markSeen() {
 		seenHere.add(id);
 		fetch('/panel/api/tours', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => {});
 	}
 
-	const present = (s: TourStep) => {
+	/** Pierwszy widoczny element kroku. Ten sam data-tour może być na kilku elementach (np. inny przycisk
+	 *  na telefonie i na komputerze) – wskazujemy ten, który widać. */
+	const target = (s: TourStep): Element | null => {
 		try {
-			const el = document.querySelector(s.selector);
-			return !!el && el.getClientRects().length > 0;
+			for (const el of document.querySelectorAll(s.selector)) if (el.getClientRects().length > 0) return el;
 		} catch {
-			return false; // błędny selektor – pomijamy krok
+			// błędny selektor – pomijamy krok
 		}
+		return null;
 	};
 
 	/** Uruchamia przewodnik (także ręcznie, np. „Pokaż przewodnik”). Zwraca false, jeśli nie ma czego pokazać. */
 	export async function start(): Promise<boolean> {
-		if (!enabled || running) return false;
-		const list = steps.filter(present);
+		if (!enabled || running || gone) return false;
+		const list = steps.flatMap((s) => {
+			const el = target(s);
+			return el ? [{ ...s, el }] : [];
+		});
 		if (!list.length) return false;
 		running = true;
-		const { driver } = await import('driver.js');
+		let driver: typeof import('driver.js').driver;
+		try {
+			({ driver } = await import('driver.js'));
+		} catch {
+			running = false;
+			return false;
+		}
+		// Strona zmieniła się w trakcie ładowania biblioteki – nie pokazujemy dymka na innym widoku.
+		if (gone) {
+			running = false;
+			return false;
+		}
 		const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		let icons: ReturnType<typeof mount>[] = [];
@@ -67,7 +87,7 @@
 		};
 
 		const d = driver({
-			steps: list.map((s) => ({ element: s.selector, popover: { title: esc(s.title), description: esc(s.text) } })),
+			steps: list.map((s) => ({ element: s.el, popover: { title: esc(s.title), description: esc(s.text) } })),
 			popoverClass: 'pq-tour',
 			showButtons: [], // przyciski i licznik kroków rysujemy sami (onPopoverRender)
 			showProgress: false,
@@ -148,20 +168,33 @@
 			onDestroyed: () => {
 				dropIcons();
 				running = false;
+				if (active === d) active = null;
+				// Wyjście ze strony to nie zamknięcie przez użytkownika – nie zapisujemy „widziane”.
+				if (gone) return;
 				markSeen();
 				if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
 			}
 		});
+		active = d;
 		d.drive();
 		return true;
 	}
 
 	onMount(() => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		if (autostart && enabled && !seen.includes(id) && !seenHere.has(id)) {
 			// Po narysowaniu strony – elementy z data-tour muszą już być w DOM.
-			const timer = setTimeout(() => void start(), 300);
-			return () => clearTimeout(timer);
+			timer = setTimeout(() => void start(), 300);
 		}
+		return () => {
+			gone = true;
+			clearTimeout(timer);
+			if (active) {
+				active.destroy();
+				active = null;
+				running = false;
+			}
+		};
 	});
 </script>
 
@@ -201,8 +234,8 @@
 	}
 	:global(.pq-tour .pq-tour-close) {
 		flex: none;
-		width: 2.75rem;
-		height: 2.75rem;
+		width: 44px; /* nie 2.75rem – root panelu ma 15 px (= 41,25 px) */
+		height: 44px;
 		padding: 0;
 		background: none;
 		color: var(--muted);
@@ -258,7 +291,7 @@
 	}
 	/* Cele dotyku ≥ 44 px (panel.css daje button.link tylko 36 px). */
 	:global(.pq-tour .pq-tour-skip) {
-		min-height: 2.75rem;
+		min-height: 44px;
 		margin-left: -0.65rem;
 	}
 	:global(.pq-tour .pq-tour-narrow) {
