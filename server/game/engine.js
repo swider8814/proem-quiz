@@ -73,6 +73,8 @@ export const LOBBY_SETTINGS = new Map([
 ]);
 const IDLE_TTL_MS = 2 * 60 * 60 * 1000;
 const ENDED_TTL_MS = 15 * 60 * 1000;
+/** Porzucona gra: tyle czasu bez żadnego okna prowadzącego (ekran widzów dostaje stan przez to okno) – #219. */
+export const HOST_GONE_TTL_MS = 15 * 60 * 1000;
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
 const shaHex = (s) => createHash('sha256').update(String(s)).digest('hex');
@@ -167,6 +169,12 @@ export class Game {
 		 */
 		this.fixPasses = new Map();
 		this.lastActivity = Date.now();
+		/**
+		 * Okna prowadzącego połączone z grą i chwila, od której nie ma żadnego (0 = prowadzący jest).
+		 * Liczymy od utworzenia gry – gra, do której okno prowadzącego nigdy się nie połączyło, też jest porzucona.
+		 */
+		this.hostSockets = 0;
+		this.hostGoneAt = Date.now();
 		this.endedAt = 0;
 		this.startedAt = 0;
 		/** Wywoływane raz po zakończeniu rozegranej gry z raportem (zapis do bazy po stronie aplikacji). */
@@ -235,6 +243,18 @@ export class Game {
 	get playerRoom() { return `p:${this.pin}`; }
 	get question() { return this.quiz.questions[this.index]; }
 	touch() { this.lastActivity = Date.now(); }
+
+	/** Połączyło się okno prowadzącego – gra nie jest porzucona. */
+	hostJoined() {
+		this.hostSockets++;
+		this.hostGoneAt = 0;
+	}
+
+	/** Rozłączyło się okno prowadzącego; po ostatnim zaczyna się odliczanie do usunięcia gry (sweep). */
+	hostLeft() {
+		this.hostSockets = Math.max(0, this.hostSockets - 1);
+		if (this.hostSockets === 0) this.hostGoneAt = Date.now();
+	}
 
 	// ── Gracze ──────────────────────────────────────────────────────────
 
@@ -992,6 +1012,8 @@ export class GameRegistry {
 		/** @type {Map<string, Game>} */
 		this.games = new Map();
 		this.io = null; // ustawiane w realtime.js
+		/** Czas bez okna prowadzącego, po którym sweep() usuwa grę (testy go skracają). */
+		this.hostGoneTtl = HOST_GONE_TTL_MS;
 		setInterval(() => this.sweep(), 60_000).unref();
 	}
 
@@ -1033,7 +1055,8 @@ export class GameRegistry {
 	sweep() {
 		const now = Date.now();
 		for (const g of this.games.values()) {
-			if ((g.state === 'ended' && now - g.endedAt > ENDED_TTL_MS) || now - g.lastActivity > IDLE_TTL_MS) {
+			const abandoned = g.hostGoneAt > 0 && now - g.hostGoneAt > this.hostGoneTtl;
+			if ((g.state === 'ended' && now - g.endedAt > ENDED_TTL_MS) || now - g.lastActivity > IDLE_TTL_MS || abandoned) {
 				this.remove(g.pin);
 			}
 		}

@@ -67,6 +67,11 @@ try {
 	ok((await author.req('/panel/simulator')).status === 403 && (await author.req('/panel/simulator?pin=123456')).status === 403, 'autor nie ma dostępu do symulatora graczy');
 	ok((await B().req('/panel/simulator')).status === 303, 'symulator bez logowania → logowanie');
 	ok((await adm2.req('/panel/simulator')).status === 200, 'admin otwiera symulator graczy');
+	// „Zakończ grę” w symulatorze (#219) – tylko administrator.
+	ok((await author.req('/panel/simulator?/end', { method: 'POST', form: { pin: '123456' } })).status === 403, 'autor nie zakończy gry z symulatora (403)');
+	ok((await B().req('/panel/simulator?/end', { method: 'POST', form: { pin: '123456' } })).status !== 200, 'bez logowania nie da się zakończyć gry');
+	ok((await adm2.req('/panel/simulator?/end', { method: 'POST', form: { pin: '000000' } })).status === 404, 'admin: nieznany PIN – 404');
+	ok((await adm2.req('/panel/simulator?/end', { method: 'POST', form: { pin: '12x' } })).status === 400, 'admin: zły PIN – 400');
 
 	const c = await adm2.req('/panel/themes?/create', { method: 'POST', form: { name: 'Proem Zako – obozy', style: 'poster' } });
 	ok(c.status === 303 && c.loc.startsWith('/panel/themes/theme_'), 'admin tworzy motyw');
