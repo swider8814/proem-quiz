@@ -582,7 +582,7 @@
 	});
 
 	/** Zmiana jednego ustawienia; przy odmowie serwera przełącznik wraca do poprzedniej wartości. */
-	async function setSetting(key: LobbyToggle | 'teamMode' | 'teamTalk', value: boolean | number, el: HTMLInputElement | HTMLSelectElement) {
+	async function setSetting(key: LobbyToggle | 'teamMode' | 'teamTalk' | 'podiumPlaces', value: boolean | number, el: HTMLInputElement | HTMLSelectElement) {
 		if (!socket || hs?.state !== 'lobby') return;
 		const r = await ask<{ ok?: boolean; error?: string }>(socket, 'host:settings', { settings: { [key]: value } });
 		if (r.ok) {
@@ -1236,6 +1236,12 @@
 					{@render toggle('shuffleQuestions', PS.shuffleQ, PS.shuffleQHint)}
 					{@render toggle('shuffleAnswers', PS.shuffleA, PS.shuffleAHint)}
 					{@render toggle('streakBonus', PS.streak, PS.streakHint)}
+					<div class="gs-row">
+						<label class="gs-text" for="gs-podium"><b>{PE.podiumPlaces}</b><small>{PS.podiumPlacesHint}</small></label>
+						<select id="gs-podium" class="wide" data-setting="podiumPlaces" value={hs.settings.podiumPlaces === 3 ? 3 : 10} onchange={(e) => setSetting('podiumPlaces', Number(e.currentTarget.value), e.currentTarget)}>
+							{#each [10, 3] as const as o}<option value={o}>{PE.podiumPlacesOpts[o]}</option>{/each}
+						</select>
+					</div>
 				</section>
 				{#if hasMusic}
 					<section>
@@ -1395,6 +1401,7 @@
 	.gs-switch { flex: none; width: 1.4em; height: 1.4em; margin: 0; accent-color: #5b2bd6; cursor: inherit; }
 	/* width: auto – globalne „select { width: 100% }” ściskało opis czasu narady do jednego słowa w linii na telefonie. */
 	.gsettings select { flex: none; width: auto; max-width: 7em; font: inherit; padding: 0.3em 0.5em; border-radius: 8px; border: 1px solid rgba(29, 18, 54, 0.3); background: #fff; color: inherit; }
+	.gsettings select.wide { max-width: 12em; }
 	.gs-foot { display: flex; justify-content: flex-end; padding-top: 0.6em; }
 	.rn-foot { align-items: center; gap: 0.5em; flex-wrap: wrap; }
 	.rn-foot .spacer { flex: 1; }

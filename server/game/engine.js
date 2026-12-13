@@ -68,7 +68,8 @@ export const LOBBY_SETTINGS = new Map([
 	['shuffleQuestions', isBool],
 	['shuffleAnswers', isBool],
 	['phoneAnswerText', isBool],
-	['playerLanguage', isBool]
+	['playerLanguage', isBool],
+	['podiumPlaces', (v) => v === 3 || v === 10] // plansza na koniec gry: tylko podium albo pierwsza dziesiątka
 ]);
 const IDLE_TTL_MS = 2 * 60 * 60 * 1000;
 const ENDED_TTL_MS = 15 * 60 * 1000;
