@@ -364,3 +364,53 @@ export const quizFolderItems = sqliteTable(
 	},
 	(t) => [primaryKey({ columns: [t.userId, t.quizId] }), index('quiz_folder_items_folder_idx').on(t.folderId)]
 );
+
+// ── Zgłoszenia (błędy, pomysły, pytania do admina) ──────────────────────
+// Numer zgłoszenia = id (rośnie). Po usunięciu konta autora zgłoszenie zostaje z authorId = null
+// („usunięty użytkownik”). Logika i walidacja: src/lib/server/support.ts.
+
+export const SUPPORT_KINDS = ['bug', 'idea', 'question'] as const;
+export type SupportKind = (typeof SUPPORT_KINDS)[number];
+export const SUPPORT_STATUSES = ['new', 'in_progress', 'closed'] as const;
+export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
+export const SUPPORT_EVENT_ACTIONS = ['created', 'status', 'reply', 'mail'] as const;
+export type SupportEventAction = (typeof SUPPORT_EVENT_ACTIONS)[number];
+/** Dane techniczne (przeglądarka, adres strony, wersja…) – płaski obiekt, przycięty przez support.ts. */
+export type SupportTech = Record<string, string | number | boolean | null>;
+
+export const supportTickets = sqliteTable(
+	'support_tickets',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		authorId: text('author_id').references(() => users.id, { onDelete: 'set null' }),
+		kind: text('kind', { enum: SUPPORT_KINDS }).notNull(),
+		title: text('title').notNull(),
+		body: text('body').notNull(),
+		status: text('status', { enum: SUPPORT_STATUSES }).notNull().default('new'),
+		adminReply: text('admin_reply'),
+		onBehalfOfPlayer: integer('on_behalf_of_player', { mode: 'boolean' }).notNull().default(false),
+		pin: text('pin'),
+		quizId: text('quiz_id').references(() => quizzes.id, { onDelete: 'set null' }),
+		tech: text('tech', { mode: 'json' }).$type<SupportTech>(),
+		createdAt: createdAt(),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull().default(now),
+		closedAt: integer('closed_at', { mode: 'timestamp_ms' })
+	},
+	(t) => [index('support_tickets_status_idx').on(t.status, t.createdAt), index('support_tickets_author_idx').on(t.authorId)]
+);
+
+/** Historia zgłoszenia: kto, co i kiedy (detail: nowy status albo adres, na który wysłano e-mail). */
+export const supportTicketEvents = sqliteTable(
+	'support_ticket_events',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		ticketId: integer('ticket_id')
+			.notNull()
+			.references(() => supportTickets.id, { onDelete: 'cascade' }),
+		actorId: text('actor_id').references(() => users.id, { onDelete: 'set null' }),
+		action: text('action', { enum: SUPPORT_EVENT_ACTIONS }).notNull(),
+		detail: text('detail'),
+		createdAt: createdAt()
+	},
+	(t) => [index('support_ticket_events_ticket_idx').on(t.ticketId)]
+);
