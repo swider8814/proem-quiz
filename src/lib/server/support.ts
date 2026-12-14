@@ -195,6 +195,7 @@ export function listTickets(opts: { status?: unknown; authorId?: string } = {}) 
 			screenshotMediaId: t.screenshotMediaId,
 			createdAt: t.createdAt,
 			updatedAt: t.updatedAt,
+			adminReply: t.adminReply,
 			closedAt: t.closedAt
 		})
 		.from(t)
@@ -382,4 +383,31 @@ export function deleteTicket(idRaw: unknown): boolean {
 	// Wiersz media znika od razu (synchronicznie, przed pierwszym await), plik – chwilę później.
 	if (row.shot) void deleteMedia(row.shot).catch(() => {});
 	return true;
+}
+
+/**
+ * Mail do zgłaszającego o zmianie w jego zgłoszeniu (status, odpowiedź), w języku jego panelu.
+ * Nie dostaje go konto zablokowane, usunięte ani z nieprzyjętym zaproszeniem. Udana wysyłka = wpis „mail”
+ * w historii (actorId: admin, który zmienił zgłoszenie). Nie rzuca. Zwraca true, gdy mail wyszedł.
+ */
+export async function notifyReporter(idRaw: unknown, actorId: string | null, origin: string): Promise<boolean> {
+	try {
+		const ticket = getTicket(idRaw);
+		if (!ticket?.authorId) return false;
+		const u = schema.users;
+		const author = db
+			.select({ email: u.email, locale: u.locale })
+			.from(u)
+			.where(and(eq(u.id, ticket.authorId), eq(u.disabled, false), isNotNull(u.passwordHash)))
+			.get();
+		if (!author) return false;
+		const { sendMail, ticketReplyMail } = await import('./mail.js');
+		const url = `${origin}/panel/support/mine/${ticket.id}`;
+		const ok = await sendMail(ticketReplyMail(author.email, { id: ticket.id, title: ticket.title, status: ticket.status, reply: ticket.adminReply }, url, author.locale));
+		if (ok) logTicketMail(ticket.id, actorId, author.email);
+		return ok;
+	} catch (e) {
+		console.error('[zgłoszenia] mail do zgłaszającego nie poszedł', (e as Error).message);
+		return false;
+	}
 }

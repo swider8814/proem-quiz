@@ -4,7 +4,7 @@
 	let { data } = $props();
 	const D = $derived(panelDict(data.lang));
 	const T = $derived(D.tickets);
-	const FILTERS = ['open', 'new', 'in_progress', 'closed', 'all'] as const;
+	const FILTERS = ['open', 'new', 'in_progress', 'closed', 'mine', 'all'] as const;
 	const locale = $derived(data.lang === 'en' ? 'en-GB' : data.lang === 'uk' ? 'uk-UA' : 'pl-PL');
 	const fmt = (ms: number) => new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(ms));
 </script>

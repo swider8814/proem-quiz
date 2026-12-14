@@ -100,6 +100,7 @@
 			</select>
 			<label for="tk-reply">{T.reply}</label>
 			<textarea id="tk-reply" name="reply" rows="6" maxlength="5000" bind:value={reply}></textarea>
+			{#if tk.author}<label class="check notify"><input type="checkbox" name="notify" checked />{T.notify}</label>{/if}
 			<div class="buttons">
 				{#if tk.status === 'closed'}
 					<button formaction="?/reopen">{T.reopen}</button>
@@ -147,6 +148,7 @@
 	.actions label { margin-top: 0.75rem; }
 	.actions label:first-child { margin-top: 0; }
 	textarea { resize: vertical; min-height: 8rem; }
+	.actions .notify { margin-top: 0.6rem; font-size: 0.93rem; }
 	.buttons { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem; }
 	.del { align-self: flex-start; }
 	.del button { display: inline-flex; align-items: center; gap: 0.45rem; }

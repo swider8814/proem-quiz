@@ -123,6 +123,29 @@ export function newTicketMail(to: string, t: TicketMailInfo, lang: Lang = 'pl'):
 	};
 }
 
+export type TicketReplyInfo = { id: number; title: string; status: 'new' | 'in_progress' | 'closed'; reply: string | null };
+
+/** Zmiana w zgłoszeniu – do zgłaszającego, w języku jego panelu. Tytuł i odpowiedź pochodzą od ludzi: tylko escapowane. */
+export function ticketReplyMail(to: string, t: TicketReplyInfo, url: string, lang: Lang = 'pl'): Mail {
+	const d = dictFor(lang);
+	const m = d.mail;
+	const subject = t.status === 'closed' ? m.replySubjectClosed(t.id) : m.replySubject(t.id);
+	const status = d.tickets.statuses[t.status];
+	const reply = t.reply?.trim() ? t.reply : null;
+	return {
+		to,
+		subject,
+		text: `${m.replyIntro(t.title)}\n\n${m.replyStatus}: ${status}\n\n${m.replyText}:\n${reply ?? m.replyNone}\n\n${m.replyButton}: ${url}\n`,
+		html: layout(
+			lang,
+			subject,
+			`<p>${esc(m.replyIntro(t.title))}</p><p><span style="color:#666a7a">${esc(m.replyStatus)}:</span> <strong>${esc(status)}</strong></p>` +
+				`<p style="margin:16px 0 4px;color:#666a7a">${esc(m.replyText)}</p><p style="white-space:pre-wrap;border-left:3px solid #e3e4ea;padding-left:12px;margin-top:0">${esc(reply ?? m.replyNone)}</p>` +
+				button(lang, url, m.replyButton)
+		)
+	};
+}
+
 export function resetMail(to: string, name: string, url: string, lang: Lang = 'pl'): Mail {
 	const m = dictFor(lang).mail;
 	return {
