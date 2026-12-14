@@ -98,10 +98,12 @@
 <style>
 	.ver { margin-top: 2.5rem; padding-top: 0.75rem; border-top: 1px solid var(--line); font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 	.ver a { color: inherit; }
-	.shell { display: flex; align-items: flex-start; min-height: 100vh; }
+	.shell { display: flex; align-items: flex-start; min-height: 100vh; min-height: 100dvh; }
 	.sidebar {
-		/* Szerokość rośnie o wcięcie „notcha” (iPhone w poziomie, ~59 px) – inaczej zjada miejsce na treść i przyciski wychodzą poza kolumnę. */
-		flex: none; width: calc(15rem + max(0px, env(safe-area-inset-left) - 1rem)); box-sizing: border-box; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+		/* Szerokość rośnie o wcięcie „notcha” (iPhone w poziomie, ~59 px) – inaczej zjada miejsce na treść i przyciski wychodzą poza kolumnę.
+		   Wysokość 100dvh (widoczna część ekranu): Chrome na Androidzie liczy 100vh jak przy schowanym pasku adresu, więc przy
+		   widocznym pasku dół menu (konto, Wyloguj) wychodził poza ekran. */
+		flex: none; width: calc(15rem + max(0px, env(safe-area-inset-left) - 1rem)); box-sizing: border-box; position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;
 		display: flex; flex-direction: column; gap: 1.5rem; padding: 1.5rem 1rem max(1.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 		background: var(--surface); border-right: 1px solid var(--line);
 	}
