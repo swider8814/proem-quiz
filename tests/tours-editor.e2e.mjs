@@ -29,6 +29,16 @@ try {
 	const p = waitForHydration(await phone.newPage());
 	const count = () => p.locator(`${POP} .pq-tour-count`).textContent();
 	const activeIs = (sel) => p.evaluate((s) => !!document.querySelector('.driver-active-element')?.matches(s), sel);
+	// Telefon: wskazany element musi być widoczny – nad arkuszem dymka i pod przyklejonym nagłówkiem.
+	const visible = async (label) => {
+		await p.waitForTimeout(1200); // przewijanie (płynne) i odświeżenie wycięcia
+		const r = await p.evaluate(() => {
+			const el = document.querySelector('.driver-active-element').getBoundingClientRect();
+			const pop = document.querySelector('.driver-popover').getBoundingClientRect();
+			return { top: Math.round(el.top), bottom: Math.round(el.bottom), popTop: Math.round(pop.top) };
+		});
+		ok(r.top >= 0 && r.bottom <= r.popTop, `${label}: element widoczny nad dymkiem (${JSON.stringify(r)})`);
+	};
 	const step = (n) => p.waitForFunction((t) => document.querySelector('.pq-tour-count')?.textContent === t, `Krok ${n} z 4`);
 
 	// ── Pierwsze wejście do edytora ───────────────────────────────────────
@@ -48,12 +58,15 @@ try {
 	await p.click(`${POP} .pq-tour-next`);
 	await step(2);
 	ok(await activeIs('[data-tour="type"]') && (await p.locator('.driver-active-element select').count()) === 1, 'krok 2: rodzaj pytania');
+	await visible('krok 2');
 	await p.click(`${POP} .pq-tour-next`);
 	await step(3);
 	ok(await activeIs('.field[data-tour="time"]'), 'krok 3: czas (i punkty pod nim)');
+	await visible('krok 3');
 	await p.click(`${POP} .pq-tour-next`);
 	await step(4);
 	ok(await activeIs('a.btn.start'), 'krok 4: „Uruchom grę”');
+	await visible('krok 4');
 	ok((await p.locator(`${POP} .pq-tour-next`).textContent()) === 'Gotowe', 'ostatni krok: „Gotowe”');
 	ok((await p.locator(`${POP} .driver-popover-description`).textContent())?.includes('zapisują się same'), 'krok 4: zmiany zapisują się same');
 
@@ -93,6 +106,22 @@ try {
 	await p.reload();
 	await p.waitForTimeout(1500);
 	ok((await p.locator(POP).count()) === 0, 'po „Gotowe” i odświeżeniu przewodnik nie wraca');
+
+	// ── Quiz zaczyna się slajdem (bez pola czasu): krok „Czas i punkty” zostaje jako sam dymek ──
+	const c2 = await author.req('/panel?/create', { method: 'POST', form: { title: 'Quiz ze slajdem' } });
+	const id2 = c2.loc.split('/').pop();
+	await author.req(`/panel/api/quizzes/${id2}`, { method: 'PUT', body: JSON.stringify({ ...quiz, title: 'Quiz ze slajdem', questions: [{ type: 'slide', prompt: 'Runda 1: zgadnij kolędę', promptTranslation: null, imageMediaId: null, timeLimit: 20, pointsMultiplier: 0, data: { type: 'slide', text: 'Jaki to tytuł?' } }, ...quiz.questions] }), headers: { 'content-type': 'application/json', accept: 'application/json' } });
+	await author.req('/panel/api/tours', { method: 'DELETE', body: JSON.stringify({ id: 'editor' }), headers: { 'content-type': 'application/json' } });
+	const p2 = waitForHydration(await phone.newPage());
+	await p2.goto(`${srv.base}/panel/quizzes/${id2}`);
+	await p2.waitForSelector(POP, { timeout: 5000 });
+	ok((await p2.locator(`${POP} .pq-tour-count`).textContent()) === 'Krok 1 z 4', 'slajd na początku: nadal 4 kroki');
+	for (const n of [2, 3]) {
+		await p2.click(`${POP} .pq-tour-next`);
+		await p2.waitForFunction((t) => document.querySelector('.pq-tour-count')?.textContent === t, `Krok ${n} z 4`);
+	}
+	ok((await p2.locator(`${POP} .driver-popover-title`).textContent()) === 'Czas i punkty', 'krok 3: „Czas i punkty” jako sam dymek');
+	await p2.close();
 	await phone.close();
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);
