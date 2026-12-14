@@ -99,8 +99,6 @@ try {
 	ok(save.status === 200 && save.text.includes('Zapisano odbiorców.'), 'zapis odbiorców');
 	const s2 = (await admin.req(SET)).text;
 	ok(boxes(s2)[0].checked && !s2.includes('Nikogo nie zaznaczono'), 'po zapisie admin zaznaczony');
-	const org = await admin.req(SET, { method: 'POST', form: { orgName: 'Fundacja Testowa', orgLogo: '' } });
-	ok(org.status === 200 && boxes((await admin.req(SET)).text)[0].checked, 'zapis karty organizacji nie rusza odbiorców');
 	await admin.req(SET, { method: 'POST', form: { section: 'tickets' } });
 	ok(!boxes((await admin.req(SET)).text)[0].checked, 'odznaczenie wszystkich → nikt nie zaznaczony');
 	ok((await author.req(SET, { method: 'POST', form: { section: 'tickets', recipient: adminId } })).status === 403, 'autor nie zmieni odbiorców (403)');

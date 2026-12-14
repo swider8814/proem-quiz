@@ -48,14 +48,10 @@
 <div class="shell" class:bare>
 	{#if !bare}
 		<header class="sidebar">
-			<a class="brand" class:has-logo={!!data.org.logoUrl} href="/panel">
-				{#if data.org.logoUrl}
-					<img src={data.org.logoUrl} alt={data.org.name} />
-				{:else}
-					<span class="mark" aria-hidden="true">{data.org.name.slice(0, 1).toUpperCase()}</span>
-					<strong>{data.org.name}</strong>
-				{/if}
-				<span class="app">Quiz</span>
+			<!-- Zawsze logo aplikacji (nie logo organizacji z ustawień): panel ma jedną, stałą markę Proem Quiz. -->
+			<a class="brand" href="/panel">
+				<img src="/icons/icon.svg" alt="" width="32" height="32" />
+				<span class="name"><strong>Proem</strong> <span class="app">Quiz</span></span>
 			</a>
 			<!-- data-tour="help": krok przewodnika po panelu – na telefonie Pomoc jest pod tym przyciskiem (Tour wybiera widoczny element). -->
 			<button class="burger" type="button" data-tour="help" aria-expanded={open} aria-controls="panel-menu" aria-label={t.nav.menu} onclick={() => (open = !open)}>
@@ -110,13 +106,9 @@
 		background: var(--surface); border-right: 1px solid var(--line);
 	}
 	.brand { display: flex; align-items: center; gap: 0.6rem; padding: 0 0.5rem; color: var(--text); text-decoration: none; font-family: var(--display); font-size: 1.15rem; min-width: 0; }
-	.brand strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.brand .name { white-space: nowrap; }
 	.brand .app { color: var(--muted); font-weight: 600; }
-	.mark { flex: none; width: 2rem; height: 2rem; border-radius: 0.55rem; background: var(--accent); color: var(--gold); display: flex; align-items: center; justify-content: center; font-weight: 700; }
-	/* Logo organizacji jest przygotowane na ciemne tło (dawny granatowy nagłówek) – zostaje na granatowej plakietce. */
-	.brand.has-logo { background: var(--accent); border-radius: 0.75rem; padding: 0.6rem 0.75rem; }
-	.brand.has-logo .app { color: #cfd3f5; }
-	.brand img { max-height: 2rem; max-width: 8rem; display: block; }
+	.brand img { flex: none; width: 2rem; height: 2rem; display: block; }
 	.burger { display: none; }
 	.menu { display: flex; flex-direction: column; gap: 1.5rem; flex: 1; min-height: 0; }
 	nav { display: flex; flex-direction: column; gap: 2px; }
@@ -152,7 +144,6 @@
 		.shell { display: block; }
 		.sidebar { position: sticky; top: 0; z-index: 40; width: auto; height: auto; overflow: visible; flex-direction: row; align-items: center; gap: 0.75rem; padding: 0.6rem max(1rem, env(safe-area-inset-right)) 0.6rem max(1rem, env(safe-area-inset-left)); border-right: 0; border-bottom: 1px solid var(--line); }
 		.brand { flex: 1; padding: 0; }
-		.brand.has-logo { flex: none; padding: 0.4rem 0.6rem; }
 		.burger {
 			display: inline-flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 4px;
 			margin-left: auto; width: 44px; height: 44px; padding: 0.75rem; background: #fff; border: 1px solid var(--line-strong);

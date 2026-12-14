@@ -72,7 +72,7 @@ try {
 		shotMail = fs.existsSync(ob) ? fs.readFileSync(ob, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).find((m) => m.subject.startsWith(`Zgłoszenie #${shotId}:`)) : undefined;
 		if (!shotMail) await new Promise((r) => setTimeout(r, 50));
 	}
-	ok(shotMail?.text.includes('Zrzut ekranu: tak') && !shotMail.html.includes('<img'), 'mail do admina: „Zrzut ekranu: tak”, bez załączania pliku');
+	ok(shotMail?.text.includes('Zrzut ekranu: tak') && !shotMail.html.includes('/media/'), 'mail do admina: „Zrzut ekranu: tak”, bez załączania pliku');
 	const view = (await admin.req(`/panel/support/${shotId}`)).text;
 	const src = view.match(/<img[^>]*src="(\/media\/med_[A-Za-z0-9_-]+)"/)?.[1];
 	ok(!!src && view.includes('Powiększ zrzut ekranu') && view.includes('Otwórz w nowej karcie'), 'widok admina: miniatura z powiększeniem i „Otwórz w nowej karcie”');
@@ -113,4 +113,5 @@ try {
 } finally {
 	srv.stop();
 }
-finish();
+// Kod wyjścia ≠ 0 przy błędach – inaczej run-e2e uznaje plik za udany mimo ✘.
+process.exit(finish() ? 1 : 0);

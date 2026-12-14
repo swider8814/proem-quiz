@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="static/icons/icon-512.png" width="128" height="128" alt="Logo Proem Quiz – żółty dymek ze znakiem zapytania na granatowym tle" />
+  <img src="static/icons/icon-512.png" width="128" height="128" alt="Logo Proem Quiz – żółta litera Q (pierścień i kropka) na granatowym tle" />
 </p>
 
 <h1 align="center">Proem Quiz</h1>
