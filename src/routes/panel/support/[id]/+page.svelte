@@ -65,11 +65,11 @@
 			{:else}
 				<p class="muted">{T.threadEmpty}</p>
 			{/if}
-			<form method="POST" action="?/message" class="compose" use:enhance={send({ after })}>
+			<form method="POST" action="?/message" class="compose" use:enhance={send({ after, reset: true })}>
 				<label for="tk-msg">{T.write}</label>
 				<p class="hint" id="tk-msg-hint">{T.writeHint}</p>
 				<textarea id="tk-msg" name="body" rows="4" maxlength="5000" required aria-describedby="tk-msg-hint" value={form && 'body' in form ? String(form.body ?? '') : ''}></textarea>
-				{#if tk.author}<label class="check notify"><input type="checkbox" name="notify" checked />{T.notify}</label>{/if}
+				{#if tk.author}<label class="check notify"><input type="checkbox" name="notify" defaultChecked />{T.notify}</label>{/if}
 				<div class="buttons">
 					<button>{T.sendMsg}</button>
 					{#if tk.status !== 'closed'}<button class="secondary" name="then" value="close">{T.sendClose}</button>{/if}

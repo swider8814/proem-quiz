@@ -27,7 +27,8 @@ try {
 	await author.req('/panel/support/new', { method: 'POST', form: { kind: 'bug', title: 'Brak <b>dźwięku</b>', body: 'Opis.' } }); // #1
 	const act = (action, form) => admin.req(`/panel/support/1?/${action}`, { method: 'POST', form });
 
-	ok((await admin.req('/panel/support/1')).text.includes('Powiadom zgłaszającego mailem'), 'widok admina: pole „Powiadom zgłaszającego mailem”');
+	const v0 = (await admin.req('/panel/support/1')).text;
+	ok(v0.includes('Powiadom zgłaszającego mailem') && /<input[^>]*name="notify"[^>]*checked/.test(v0), 'widok admina: pole „Powiadom zgłaszającego mailem”, domyślnie zaznaczone');
 
 	// ── Bez zaznaczonego pola: bez maila ────────────────────────────────────
 	await act('message', { body: 'Sprawdzamy.' });

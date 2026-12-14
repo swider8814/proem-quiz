@@ -42,7 +42,7 @@
 		{:else}
 			<p class="muted">{S.mineNoReply}</p>
 		{/if}
-		<form method="POST" action="?/message" class="compose" use:enhance={send()}>
+		<form method="POST" action="?/message" class="compose" use:enhance={send({ reset: true })}>
 			<label for="mine-msg">{S.mineWrite}</label>
 			<p class="hint" id="mine-msg-hint">{S.mineWriteHint}</p>
 			<textarea id="mine-msg" name="body" rows="4" maxlength="5000" required aria-describedby="mine-msg-hint" value={form && 'body' in form ? String(form.body ?? '') : ''}></textarea>
