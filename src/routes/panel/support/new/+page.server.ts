@@ -33,7 +33,7 @@ export const load: PageServerLoad = ({ locals }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ request, locals }) => {
+	default: async ({ request, locals, url }) => {
 		const user = locals.user;
 		if (!user || !allowed(user)) error(403, panelDict(locals.lang).err.invalid);
 		const S = panelDict(locals.lang).support;
@@ -142,7 +142,7 @@ export const actions: Actions = {
 		}
 
 		// Mail do adminów w tle: nie opóźnia odpowiedzi, a błąd wysyłki nie cofa zgłoszenia (funkcja nie rzuca).
-		void notifyAdminsAboutTicket(res.id);
+		void notifyAdminsAboutTicket(res.id, url.origin);
 		return { sent: res.id };
 	}
 };

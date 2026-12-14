@@ -18,7 +18,7 @@ const outbox = () => {
 	return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
 };
 // Zaproszenie z przygotowania testu też trafia do outboxa – liczymy tylko maile o zgłoszeniach.
-const mailsTo = (email) => outbox().filter((m) => m.to === email && /^(Twoje zgłoszenie|Your report)/.test(m.subject));
+const mailsTo = (email) => outbox().filter((m) => m.to === email && /^Re: (Zgłoszenie|Report) #/.test(m.subject));
 
 try {
 	const { browser: admin } = await makeAdmin(srv, 'admin-powiadomienia@example.test');
@@ -38,7 +38,9 @@ try {
 	const r1 = await act('message', { body: 'Głośnik <script>x</script> był wyciszony.', notify: 'on' });
 	ok(r1.status === 200 && r1.text.includes('Zgłaszający dostał e-mail.'), 'wiadomość z zaznaczonym polem → komunikat o wysłanym mailu');
 	const m1 = mailsTo(AUTHOR).at(-1);
-	ok(mailsTo(AUTHOR).length === 1 && m1.subject === 'Twoje zgłoszenie #1: nowe informacje', `mail po wiadomości (${m1?.subject})`);
+	ok(mailsTo(AUTHOR).length === 1 && m1.subject === 'Re: Zgłoszenie #1: Brak <b>dźwięku</b>', `mail po wiadomości: temat wątku zgłoszenia (${m1?.subject})`);
+	ok(m1.text.startsWith('Administrator odpisał w Twoim zgłoszeniu') && m1.text.includes('Otwórz zgłoszenie: '), 'pierwsze zdanie: „odpisał”, przycisk „Otwórz zgłoszenie”');
+	ok(m1.html.includes('>Zgłoszenie #1: Brak &lt;b&gt;dźwięku&lt;/b&gt;</h1>'), 'nagłówek w treści bez „Re: ”');
 	ok(m1.text.includes('Głośnik <script>x</script> był wyciszony.') && m1.text.includes('Status: W toku') && m1.text.includes('/panel/support/mine/1'), 'treść: wiadomość, status i link do zgłoszenia');
 	ok(!m1.html.includes('<script>') && m1.html.includes('&lt;script&gt;') && !m1.html.includes('<b>dźwięku') && m1.html.includes('&lt;b&gt;dźwięku'), 'HTML: tytuł i wiadomość escapowane');
 	ok((await admin.req('/panel/support/1')).text.includes(`E-mail do ${AUTHOR}`), 'historia: wpis o mailu do zgłaszającego');
@@ -50,29 +52,32 @@ try {
 
 	// ── „Wyślij i zamknij” ───────────────────────────────────────────────────
 	await act('message', { body: 'Naprawione.', notify: 'on', then: 'close' });
-	ok(mailsTo(AUTHOR).at(-1)?.subject === 'Twoje zgłoszenie #1 zostało zamknięte' && mailsTo(AUTHOR).at(-1).text.includes('Naprawione.'), '„Wyślij i zamknij” → mail „zostało zamknięte” z wiadomością');
+	ok(mailsTo(AUTHOR).at(-1)?.subject === 'Re: Zgłoszenie #1: Brak <b>dźwięku</b>' && mailsTo(AUTHOR).at(-1).text.startsWith('Administrator zamknął Twoje zgłoszenie') && mailsTo(AUTHOR).at(-1).text.includes('Naprawione.'), '„Wyślij i zamknij” → ten sam wątek, „zamknął” w pierwszym zdaniu');
+	// Wiadomość do już zamkniętego zgłoszenia nie udaje zamknięcia.
+	await act('message', { body: 'Jeszcze dopiszę.', notify: 'on' });
+	ok(mailsTo(AUTHOR).at(-1).text.startsWith('Administrator odpisał') && mailsTo(AUTHOR).at(-1).text.includes('Status: Zamknięte'), 'wiadomość przy zamkniętym: „odpisał”, nie „zamknął”');
 	ok((await admin.req('/panel/support?status=closed')).text.includes('href="/panel/support/1"'), '„Wyślij i zamknij” zamyka zgłoszenie');
 
 	// ── Dopisek zgłaszającego → mail do admina (odbiorcy z Ustawień) ─────────
 	const ADMIN = 'admin-powiadomienia@example.test';
-	const toAdmin = () => outbox().filter((m) => m.to === ADMIN && /^Nowa wiadomość w zgłoszeniu/.test(m.subject));
+	const toAdmin = () => outbox().filter((m) => m.to === ADMIN && /^Re: Zgłoszenie #/.test(m.subject));
 	await author.req('/panel/support/mine/1?/message', { method: 'POST', form: { body: 'Dalej <i>cisza</i> na sali.' } });
 	const ma = toAdmin().at(-1);
-	ok(toAdmin().length === 1 && ma.subject === 'Nowa wiadomość w zgłoszeniu #1' && ma.text.includes('Dalej <i>cisza</i> na sali.') && ma.text.includes('/panel/support/1'), 'dopisek zgłaszającego → mail do admina z treścią i linkiem');
+	ok(toAdmin().length === 1 && ma.subject === 'Re: Zgłoszenie #1: Brak <b>dźwięku</b>' && ma.text.startsWith('Nowa wiadomość od ') && ma.text.includes('(autorka.powiadomienia@example.test)') && ma.text.includes('Dalej <i>cisza</i> na sali.') && ma.text.includes('/panel/support/1'), 'dopisek zgłaszającego → mail do admina z treścią i linkiem');
 	ok(!ma.html.includes('<i>cisza') && ma.html.includes('&lt;i&gt;cisza'), 'mail do admina: treść escapowana');
 
 	// ── Język panelu zgłaszającego ──────────────────────────────────────────
 	await admin.req('/panel/users?/locale', { method: 'POST', form: { id: idOf(AUTHOR), locale: 'en' } });
 	await act('message', { body: 'Fixed.', notify: 'on', then: 'close' });
 	const en = mailsTo(AUTHOR).at(-1);
-	ok(en?.subject === 'Your report #1 has been closed' && en.text.includes('Status: Closed'), 'mail po angielsku dla konta z panelem EN');
+	ok(en?.subject === 'Re: Report #1: Brak <b>dźwięku</b>' && en.text.startsWith('An administrator closed your report') && en.text.includes('Status: Closed') && en.text.includes('Open report: '), 'mail po angielsku dla konta z panelem EN');
 
 	// ── Zablokowane konto nie dostaje maila ────────────────────────────────
 	await admin.req('/panel/users?/toggle', { method: 'POST', form: { id: idOf(AUTHOR) } });
 	const before = mailsTo(AUTHOR).length;
 	const r2 = await act('message', { body: 'Jeszcze coś.', notify: 'on' });
 	ok(mailsTo(AUTHOR).length === before && r2.text.includes('E-mail do zgłaszającego nie wyszedł.'), 'zablokowane konto: bez maila, komunikat dla admina');
-	ok(!outbox().some((m) => m.to === ADMIN && /^Twoje zgłoszenie/.test(m.subject)), 'admin nie dostaje maili przeznaczonych dla zgłaszającego');
+	ok(!outbox().some((m) => m.to === ADMIN && /^Administrator (odpisał|zamknął)/.test(m.text)), 'admin nie dostaje maili przeznaczonych dla zgłaszającego');
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);
 } finally {

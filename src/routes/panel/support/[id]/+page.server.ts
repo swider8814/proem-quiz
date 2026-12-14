@@ -67,7 +67,7 @@ async function message(request: Request, locals: App.Locals, origin: string, id:
 	const close = f.get('then') === 'close';
 	if (close) updateTicket(id, locals.user!.id, { status: 'closed' });
 	let saved = close ? `${T.sent} ${T.closed}` : T.sent;
-	if (f.get('notify') === 'on') saved += ` ${(await notifyReporter(id, locals.user!.id, origin, body.trim())) ? T.notified : T.notifyFailed}`;
+	if (f.get('notify') === 'on') saved += ` ${(await notifyReporter(id, locals.user!.id, origin, body.trim(), close)) ? T.notified : T.notifyFailed}`;
 	return { saved, sentMessage: true };
 }
 

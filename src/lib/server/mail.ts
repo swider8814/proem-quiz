@@ -94,7 +94,18 @@ export type TicketMailInfo = {
 	pin: string | null;
 	quiz: string | null;
 	onBehalfOfPlayer: boolean;
+	/** Zgłoszenie ma zrzut ekranu (sam plik zostaje w panelu). */
+	hasShot?: boolean;
+	/** Adres zgłoszenia w panelu admina – przycisk „Otwórz zgłoszenie”. */
+	url?: string;
 };
+
+/**
+ * Wszystkie maile o jednym zgłoszeniu mają ten sam temat („Zgłoszenie #N: tytuł”), a kolejne – z „Re: ”,
+ * żeby programy pocztowe układały je w jeden wątek. Co się stało, mówi pierwsze zdanie treści.
+ * Nagłówek w treści maila – bez „Re: ”.
+ */
+const ticketThread = (lang: Lang, id: number, title: string) => dictFor(lang).mail.ticketSubject(id, title);
 
 /** Nowe zgłoszenie – do admina, w języku jego panelu. Tytuł, opis, autor i nazwa quizu pochodzą od użytkowników: tylko escapowane. */
 export function newTicketMail(to: string, t: TicketMailInfo, lang: Lang = 'pl'): Mail {
@@ -106,7 +117,8 @@ export function newTicketMail(to: string, t: TicketMailInfo, lang: Lang = 'pl'):
 		[m.ticketFrom, t.from],
 		...(t.pin ? [[m.ticketPin, t.pin] as [string, string]] : []),
 		...(t.quiz ? [[m.ticketQuiz, t.quiz] as [string, string]] : []),
-		...(t.onBehalfOfPlayer ? [[m.ticketForPlayer, m.yes] as [string, string]] : [])
+		...(t.onBehalfOfPlayer ? [[m.ticketForPlayer, m.yes] as [string, string]] : []),
+		...(t.hasShot ? [[m.ticketShot, m.yes] as [string, string]] : [])
 	];
 	const table = rows
 		.map(([k, v]) => `<tr><td style="color:#666a7a;padding:2px 12px 2px 0;vertical-align:top">${esc(k)}</td><td style="padding:2px 0">${esc(v)}</td></tr>`)
@@ -114,32 +126,42 @@ export function newTicketMail(to: string, t: TicketMailInfo, lang: Lang = 'pl'):
 	return {
 		to,
 		subject,
-		text: `${m.ticketIntro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${t.title}\n\n${t.body}\n`,
+		text: `${m.ticketIntro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${t.body}\n${t.url ? `\n${m.ticketButton}: ${t.url}\n` : ''}`,
 		html: layout(
 			lang,
 			subject,
-			`<p>${esc(m.ticketIntro)}</p><table style="border-collapse:collapse;font-size:14px;margin:0 0 16px">${table}</table><p style="white-space:pre-wrap;border-left:3px solid #e3e4ea;padding-left:12px">${esc(t.body)}</p>`
+			`<p>${esc(m.ticketIntro)}</p><table style="border-collapse:collapse;font-size:14px;margin:0 0 16px">${table}</table><p style="white-space:pre-wrap;border-left:3px solid #e3e4ea;padding-left:12px">${esc(t.body)}</p>` +
+				(t.url ? button(lang, t.url, m.ticketButton) : '')
 		)
 	};
 }
 
-export type TicketReplyInfo = { id: number; title: string; status: 'new' | 'in_progress' | 'closed'; reply: string | null };
+export type TicketReplyInfo = {
+	id: number;
+	title: string;
+	status: 'new' | 'in_progress' | 'closed';
+	reply: string | null;
+	/** Zgłoszenie zamknięto właśnie tą wiadomością („Wyślij i zamknij”) – inne pierwsze zdanie. */
+	closedNow?: boolean;
+};
 
 /** Zmiana w zgłoszeniu – do zgłaszającego, w języku jego panelu. Tytuł i odpowiedź pochodzą od ludzi: tylko escapowane. */
 export function ticketReplyMail(to: string, t: TicketReplyInfo, url: string, lang: Lang = 'pl'): Mail {
 	const d = dictFor(lang);
 	const m = d.mail;
-	const subject = t.status === 'closed' ? m.replySubjectClosed(t.id) : m.replySubject(t.id);
+	const heading = ticketThread(lang, t.id, t.title);
+	const subject = m.reSubject(heading);
 	const status = d.tickets.statuses[t.status];
 	const reply = t.reply?.trim() ? t.reply : null;
+	const intro = t.closedNow ? m.replyIntroClosed(t.title) : m.replyIntro(t.title);
 	return {
 		to,
 		subject,
-		text: `${m.replyIntro(t.title)}\n\n${m.replyStatus}: ${status}\n\n${m.replyText}:\n${reply ?? m.replyNone}\n\n${m.replyButton}: ${url}\n`,
+		text: `${intro}\n\n${m.replyStatus}: ${status}\n\n${m.replyText}:\n${reply ?? m.replyNone}\n\n${m.replyButton}: ${url}\n`,
 		html: layout(
 			lang,
-			subject,
-			`<p>${esc(m.replyIntro(t.title))}</p><p><span style="color:#666a7a">${esc(m.replyStatus)}:</span> <strong>${esc(status)}</strong></p>` +
+			heading,
+			`<p>${esc(intro)}</p><p><span style="color:#666a7a">${esc(m.replyStatus)}:</span> <strong>${esc(status)}</strong></p>` +
 				`<p style="margin:16px 0 4px;color:#666a7a">${esc(m.replyText)}</p><p style="white-space:pre-wrap;border-left:3px solid #e3e4ea;padding-left:12px;margin-top:0">${esc(reply ?? m.replyNone)}</p>` +
 				button(lang, url, m.replyButton)
 		)
@@ -151,14 +173,15 @@ export type TicketMessageInfo = { id: number; title: string; from: string; body:
 /** Nowa wiadomość zgłaszającego w rozmowie – do admina. Tytuł, nadawca i treść od ludzi: tylko escapowane. */
 export function ticketMessageMail(to: string, t: TicketMessageInfo, url: string, lang: Lang = 'pl'): Mail {
 	const m = dictFor(lang).mail;
-	const subject = m.msgSubject(t.id);
+	const heading = ticketThread(lang, t.id, t.title);
+	const subject = m.reSubject(heading);
 	return {
 		to,
 		subject,
 		text: `${m.msgIntro(t.from, t.title)}\n\n${t.body}\n\n${m.msgButton}: ${url}\n`,
 		html: layout(
 			lang,
-			subject,
+			heading,
 			`<p>${esc(m.msgIntro(t.from, t.title))}</p><p style="white-space:pre-wrap;border-left:3px solid #e3e4ea;padding-left:12px">${esc(t.body)}</p>` + button(lang, url, m.msgButton)
 		)
 	};

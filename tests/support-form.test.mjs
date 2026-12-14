@@ -77,6 +77,8 @@ try {
 	ok(!m.html.includes('<script>') && !m.html.includes('<b>pytania') && m.html.includes('&lt;script&gt;'), 'treść użytkownika w HTML escapowana');
 	ok(m.text.includes('Telefon gracza milczy.') && m.text.includes('654321') && m.text.includes('Quiz o planetach') && m.text.includes('W imieniu gracza: tak'), 'mail: opis, PIN, quiz i „w imieniu gracza”');
 	ok(m.text.includes('autorka.testowa@example.test'), 'mail: adres zgłaszającego');
+	ok(/Otwórz zgłoszenie: http:\/\/[^\s]+\/panel\/support\/1\n/.test(m.text) && m.html.includes('/panel/support/1"'), 'mail do admina: przycisk „Otwórz zgłoszenie” z adresem zgłoszenia');
+	ok(!m.text.includes('Zrzut ekranu'), 'mail bez zrzutu: bez wiersza „Zrzut ekranu”');
 
 	// ── Limit 10/h ────────────────────────────────────────────────────────
 	for (let i = 2; i <= 10; i++) await author.req(URL_NEW, { method: 'POST', form: { kind: 'question', title: `Pytanie ${i}`, body: 'Treść pytania.' } });

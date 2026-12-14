@@ -65,6 +65,14 @@ try {
 	ok((list.match(/ze zrzutem/g) ?? []).length === 3, 'lista admina: znacznik „ze zrzutem” przy trzech zgłoszeniach');
 
 	const shotId = plainId + 1;
+	// Mail do admina wspomina o zrzucie (plik zostaje w panelu).
+	const ob = path.join(srv.dataDir, 'outbox.jsonl');
+	let shotMail;
+	for (let i = 0; i < 40 && !shotMail; i++) {
+		shotMail = fs.existsSync(ob) ? fs.readFileSync(ob, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).find((m) => m.subject.startsWith(`Zgłoszenie #${shotId}:`)) : undefined;
+		if (!shotMail) await new Promise((r) => setTimeout(r, 50));
+	}
+	ok(shotMail?.text.includes('Zrzut ekranu: tak') && !shotMail.html.includes('<img'), 'mail do admina: „Zrzut ekranu: tak”, bez załączania pliku');
 	const view = (await admin.req(`/panel/support/${shotId}`)).text;
 	const src = view.match(/<img[^>]*src="(\/media\/med_[A-Za-z0-9_-]+)"/)?.[1];
 	ok(!!src && view.includes('Otwórz zrzut ekranu w pełnym rozmiarze'), 'widok admina: miniatura z odnośnikiem do pełnego rozmiaru');
