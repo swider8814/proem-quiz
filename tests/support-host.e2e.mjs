@@ -28,6 +28,15 @@ try {
 	await host.waitForSelector('.pin');
 	const pin = (await host.textContent('.pin')).replace(/\s/g, '');
 
+	// Laptop bez dotyku, poczekalnia (wszystkie narzędzia naraz): pasek się zawija, nic nie wychodzi poza ekran.
+	for (const [w, h] of [[1280, 800], [1024, 768], [1920, 1080]]) {
+		await host.setViewportSize({ width: w, height: h });
+		await host.waitForTimeout(200);
+		const out = await host.evaluate(() => [...document.querySelectorAll('.controls .g-btn, .controls .trigger')].filter((b) => { const r = b.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.textContent.trim() || b.getAttribute('aria-label')));
+		ok(out.length === 0, `${w}×${h}: przyciski paska mieszczą się na ekranie (${out.join(', ')})`);
+	}
+	await host.setViewportSize({ width: 1280, height: 800 });
+
 	const more = host.locator('.controls button[aria-label="Więcej"]');
 	ok(await more.isVisible(), 'pasek prowadzącego: przycisk „Więcej”');
 	await more.click();

@@ -1212,7 +1212,7 @@
 				<a class="g-btn ghost tool" href="/panel/quizzes/{quizId}/reports" target="_blank" rel="noopener">{PH.report}</a>
 				<button class="g-btn primary" onclick={closeGame}>{L.endGame}</button>
 			{:else}
-				<button class="g-btn ghost tool" onclick={endGame}>{L.endGame}</button>
+				<button class="g-btn ghost tool end" onclick={endGame}>{L.endGame}</button>
 				<button class="g-btn primary" onclick={next} title="Spacja">{nextLabel} <Icon name="next" /></button>
 			{/if}
 		</footer>
@@ -1644,11 +1644,15 @@
 		.board { gap: 1.6vh; }
 	}
 	.summary span + span::before { content: '·'; margin: 0 0.7em; opacity: 0.5; }
-	.controls { display: flex; align-items: center; gap: 0.8em; }
+	/* Zawijanie zamiast ściskania: na laptopie w poczekalni (wszystkie narzędzia naraz) główny przycisk
+	   wychodził poza ekran. Przyciski przechodzą do drugiego wiersza, żaden nie jest ucinany. */
+	.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em 0.8em; }
 	.controls .g-btn { font-size: 0.85em; white-space: nowrap; }
 	/* Narzędzia prowadzącego są drugorzędne: mniejsze i bez twardego cienia; główny przycisk większy. */
 	.controls .g-btn.tool { font-size: 0.75em; box-shadow: none; }
-	.controls .g-btn.primary { font-size: 1em; margin-left: 0.8em; }
+	/* margin-left: auto – po zawinięciu główny przycisk zostaje z prawej; odstęp od „Zakończ grę” jak dotąd. */
+	.controls .g-btn.primary { font-size: 1em; margin-left: auto; }
+	.controls .g-btn.end { margin-right: 0.8em; }
 	.spacer { flex: 1; }
 	.err { font-weight: 800; background: #fff; color: #b0001e; padding: 0.3em 0.8em; }
 
@@ -1678,6 +1682,7 @@
 		.rank.rest > li, .rank.rest:not(.single) > li:last-child:nth-child(odd) { grid-column: auto; }
 		.controls .g-btn { flex: 1 1 calc(50% - 0.5em); justify-content: center; min-width: 0; white-space: normal; }
 		.controls .g-btn.primary { flex-basis: 100%; margin-left: 0; order: 1; }
+		.controls .g-btn.end { margin-right: 0; }
 		.controls .err, .controls .screen-on { flex: 1 1 100%; }
 	}
 </style>
