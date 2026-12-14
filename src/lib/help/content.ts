@@ -191,6 +191,7 @@ export const HELP: HelpSection[] = [
 				'Na końcu jest podium, a raport zapisuje się sam.'
 			],
 			tips: [
+				'Przy pierwszej grze w poczekalni pokaże się krótki przewodnik (PIN i kod QR, **Otwórz ekran dla widzów**, **Ustawienia** i start). Widzisz go tylko ty, nie widzowie ani gracze. Żeby zobaczyć go jeszcze raz, kliknij w Pomocy **Pokaż przewodnik w poczekalni gry jeszcze raz**.',
 				'W jednej grze może być do 300 graczy.',
 				'Między pytaniami gracz widzi na telefonie swoje miejsce i to, jak się zmieniło: awans na zielono („W górę o 2 miejsca”), a po spadku zwykły szary tekst („Wcześniej 5. miejsce”). Pod punktami widzi, ile mu brakuje do awansu („Brakuje 16 pkt do awansu”). Na wspólnym ekranie widać tylko awanse.',
 				'W poczekalni gracz widzi na telefonie swoją postać i nick, tak jak widzisz je Ty. Po wysłaniu odpowiedzi widzi, co wybrał („Twoja odpowiedź: …”). Czy odpowiedź jest dobra, dowie się dopiero razem z wynikami na ekranie. Przy suwaku napis „Przesuń suwak” przypomina, że liczba na starcie to tylko środek zakresu. Po ankiecie telefon pokazuje „Wyniki ankiety są na ekranie”.',
@@ -216,6 +217,7 @@ export const HELP: HelpSection[] = [
 				'The game ends with a podium and the report is saved automatically.'
 			],
 			tips: [
+				'At your first game a short guide shows in the lobby (PIN and QR code, **Open audience screen**, **Settings** and start). Only you see it, not the audience or the players. To see it again, click **Show the game lobby guide again** in Help.',
 				'Up to 300 players can join one game.',
 				'Between questions each player sees their place on the phone and how it changed since the last leaderboard: moving up in green (“Up 2 places”), and after dropping a calm grey line (“Previously 5th place”). Below the score they see how many points they need to move up (“16 pts to move up”). The shared screen shows only players moving up.',
 				'In the lobby each player sees their character and nickname on the phone, just as you see them. After sending an answer they see what they picked (“Your answer: …”). Whether it is correct they find out only with the results on the screen. On a slider question “Move the slider” reminds them that the starting number is just the middle of the range. After a poll the phone shows “The poll results are on the screen”.',
@@ -241,6 +243,7 @@ export const HELP: HelpSection[] = [
 				'Наприкінці – п’єдестал, а звіт зберігається автоматично.'
 			],
 			tips: [
+				'Під час першої гри в лобі з’явиться короткий путівник (PIN і QR-код, **Відкрити екран для глядачів**, **Налаштування** і старт). Його бачите лише ви, а не глядачі чи гравці. Щоб побачити його ще раз, натисніть у Довідці **Показати путівник у лобі гри ще раз**.',
 				'В одній грі може бути до 300 гравців.',
 				'Між питаннями гравець бачить на телефоні своє місце і зміну від попереднього рейтингу: підйом – зеленим («Вище на 2 місця»), а після падіння – спокійно, сірим текстом («Раніше на 5-му місці»). Під балами видно, скільки бракує до вищого місця («Ще 16 балів до вищого місця»). На спільному екрані видно лише підйоми.',
 				'У лобі гравець бачить на телефоні свого персонажа й нік – так, як їх бачите ви. Після відповіді він бачить, що обрав («Ваша відповідь: …»). Чи правильна відповідь, він дізнається лише разом із результатами на екрані. У питанні з повзунком напис «Пересуньте повзунок» нагадує, що число на початку – це лише середина діапазону. Після опитування телефон показує «Результати опитування на екрані».',

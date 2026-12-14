@@ -185,6 +185,18 @@
 		return true;
 	}
 
+	/** Start „sam z siebie” (jak przy autostart), gdy elementy pojawiają się później, np. poczekalnia gry
+	 *  po połączeniu. Nie startuje, jeśli przewodnik jest już widziany na koncie albo w tej karcie. */
+	export function autoStart(): Promise<boolean> {
+		if (!enabled || seen.includes(id) || seenHere.has(id)) return Promise.resolve(false);
+		return start();
+	}
+
+	/** Zamknięcie z zewnątrz (np. start gry) – jak zamknięcie przez użytkownika: zapisuje „widziane”. */
+	export function stop() {
+		active?.destroy();
+	}
+
 	onMount(() => {
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		if (autostart && enabled && !seen.includes(id) && !seenHere.has(id)) {

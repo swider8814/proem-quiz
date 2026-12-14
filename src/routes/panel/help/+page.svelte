@@ -13,20 +13,21 @@
 	let query = $state('');
 	let open = $state<Record<string, boolean>>({});
 
-	// Przewodnik po edytorze od nowa: reset „widziane” na koncie; pokaże się sam przy następnym wejściu do edytora.
-	// invalidateAll – dane layoutu (tours.seen) nie odświeżają się same przy przejściach w panelu.
-	let editorTour = $state<'idle' | 'busy' | 'done' | 'error'>('idle');
-	async function resetEditorTour() {
-		if (editorTour === 'busy') return;
-		editorTour = 'busy';
+	// Przewodnik po edytorze albo w poczekalni gry od nowa: reset „widziane” na koncie; pokaże się sam przy
+	// następnym wejściu do edytora / następnej grze. invalidateAll – dane layoutu (tours.seen) nie odświeżają się
+	// same przy przejściach w panelu.
+	let tourReset = $state<{ id: 'editor' | 'host' | null; state: 'idle' | 'busy' | 'done' | 'error' }>({ id: null, state: 'idle' });
+	async function resetTour(id: 'editor' | 'host') {
+		if (tourReset.state === 'busy') return;
+		tourReset = { id, state: 'busy' };
 		try {
-			const r = await fetch('/panel/api/tours', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'editor' }) });
+			const r = await fetch('/panel/api/tours', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
 			if (!r.ok) throw new Error(String(r.status));
-			forgetTour('editor');
+			forgetTour(id);
 			await invalidateAll();
-			editorTour = 'done';
+			tourReset = { id, state: 'done' };
 		} catch {
-			editorTour = 'error';
+			tourReset = { id, state: 'error' };
 		}
 	}
 
@@ -55,13 +56,14 @@
 <h1>{t.help.title}</h1>
 <p class="muted">{t.help.intro}</p>
 <!-- Przewodnik po panelu od nowa: lista quizów uruchamia go po ?tour=panel. -->
-<!-- Przewodnik po edytorze od nowa: reset na koncie, startuje przy następnym otwarciu edytora. -->
+<!-- Przewodnik po edytorze / w poczekalni od nowa: reset na koncie, startuje przy następnym otwarciu edytora / następnej grze. -->
 {#if page.data.tours?.enabled}
 	<div class="tours">
 		<a class="btn secondary tour-again" href="/panel?tour=panel" data-sveltekit-preload-data="off">{t.tour.again}</a>
-		<button type="button" class="secondary tour-again" onclick={resetEditorTour} disabled={editorTour === 'busy'}>{t.tour.againEditor}</button>
+		<button type="button" class="secondary tour-again" onclick={() => resetTour('editor')} disabled={tourReset.state === 'busy'}>{t.tour.againEditor}</button>
+		<button type="button" class="secondary tour-again" onclick={() => resetTour('host')} disabled={tourReset.state === 'busy'}>{t.tour.againHost}</button>
 	</div>
-	<p class="tour-msg" class:error={editorTour === 'error'} role="status">{editorTour === 'done' ? t.tour.againEditorDone : editorTour === 'error' ? t.tour.againError : ''}</p>
+	<p class="tour-msg" class:error={tourReset.state === 'error'} role="status">{tourReset.state === 'done' ? (tourReset.id === 'host' ? t.tour.againHostDone : t.tour.againEditorDone) : tourReset.state === 'error' ? t.tour.againError : ''}</p>
 {/if}
 
 <input class="search" type="search" bind:value={query} placeholder={t.help.search} aria-label={t.help.search} />

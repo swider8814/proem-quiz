@@ -11,5 +11,8 @@ export const PANEL_TOUR = ['quizzes', 'create', 'help'] as const;
 /** Kroki przewodnika „editor” po kolei – wartości data-tour w edytorze quizu (teksty: panelDict().tour.editor). */
 export const EDITOR_TOUR = ['questions', 'type', 'time', 'start'] as const;
 
+/** Kroki przewodnika „host” po kolei – wartości data-tour w poczekalni gry (teksty: panelDict().tour.host). */
+export const HOST_TOUR = ['pin', 'screen', 'settings'] as const;
+
 /** Lista „widziane” z bazy albo od klienta: tylko znane identyfikatory, bez powtórzeń, w stałej kolejności. */
 export const normalizeSeen = (v: unknown): TourId[] => (Array.isArray(v) ? TOUR_IDS.filter((id) => v.includes(id)) : []);
