@@ -75,7 +75,7 @@ try {
 	ok(shotMail?.text.includes('Zrzut ekranu: tak') && !shotMail.html.includes('<img'), 'mail do admina: „Zrzut ekranu: tak”, bez załączania pliku');
 	const view = (await admin.req(`/panel/support/${shotId}`)).text;
 	const src = view.match(/<img[^>]*src="(\/media\/med_[A-Za-z0-9_-]+)"/)?.[1];
-	ok(!!src && view.includes('Otwórz zrzut ekranu w pełnym rozmiarze'), 'widok admina: miniatura z odnośnikiem do pełnego rozmiaru');
+	ok(!!src && view.includes('Powiększ zrzut ekranu') && view.includes('Otwórz w nowej karcie'), 'widok admina: miniatura z powiększeniem i „Otwórz w nowej karcie”');
 	ok(!(await admin.req(`/panel/support/${plainId}`)).text.includes('/media/med_'), 'widok bez zrzutu: brak miniatury');
 
 	// ── Dostęp do pliku ─────────────────────────────────────────────────────

@@ -3,6 +3,7 @@
 	import { send } from '#lib/forms.js';
 	import { panelDict } from '#lib/i18n/panel.js';
 	import Icon from '#lib/Icon.svelte';
+	import ShotLightbox from '#lib/ShotLightbox.svelte';
 	let { data, form } = $props();
 	const D = $derived(panelDict(data.lang));
 	const T = $derived(D.tickets);
@@ -58,7 +59,7 @@
 	{#if tk.shot}
 		<div class="card">
 			<h2>{T.shot}</h2>
-			<a class="shot" href={tk.shot} target="_blank" rel="noopener" aria-label={T.shotOpen}><img src={tk.shot} alt="" loading="lazy" /></a>
+			<ShotLightbox src={tk.shot} openLabel={T.shotOpen} closeLabel={T.shotClose} newTabLabel={T.shotNewTab} alt={T.shot} />
 		</div>
 	{/if}
 
@@ -96,8 +97,6 @@
 	.msg-status { margin: 0; }
 	.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; }
 	.pin { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
-	.shot { display: inline-block; border-radius: 6px; line-height: 0; }
-	.shot img { display: block; max-width: 100%; max-height: 16rem; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); object-fit: contain; }
 	.st { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.65rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
 	.st .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; }
 	.st-new { background: var(--accent); color: var(--accent-text); }
