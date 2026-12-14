@@ -5,6 +5,15 @@
 	const D = $derived(panelDict(data.lang));
 	const T = $derived(D.tickets);
 	const FILTERS = ['open', 'new', 'in_progress', 'closed', 'mine', 'all'] as const;
+	const KINDS = ['all', 'bug', 'idea', 'question'] as const;
+	// Link pastylki zachowuje drugi filtr (status ↔ rodzaj).
+	const href = (status: string, kind: string | null) => {
+		const q = new URLSearchParams();
+		if (status !== 'open') q.set('status', status);
+		if (kind) q.set('kind', kind);
+		const s = q.toString();
+		return s ? `/panel/support?${s}` : '/panel/support';
+	};
 	const locale = $derived(data.lang === 'en' ? 'en-GB' : data.lang === 'uk' ? 'uk-UA' : 'pl-PL');
 	const fmt = (ms: number) => new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(ms));
 </script>
@@ -21,15 +30,24 @@
 
 <nav class="chips" aria-label={T.filter}>
 	{#each FILTERS as f (f)}
-		<a class="chip" class:on={data.filter === f} href={f === 'open' ? '/panel/support' : `/panel/support?status=${f}`} aria-current={data.filter === f ? 'page' : undefined}>
+		<a class="chip" class:on={data.filter === f} href={href(f, data.kind)} aria-current={data.filter === f ? 'page' : undefined}>
 			{T.filters[f]}<span>{data.counts[f]}</span>
+		</a>
+	{/each}
+</nav>
+
+<nav class="chips" aria-label={T.kindFilter}>
+	{#each KINDS as k (k)}
+		{@const on = (data.kind ?? 'all') === k}
+		<a class="chip" class:on href={href(data.filter, k === 'all' ? null : k)} aria-current={on ? 'page' : undefined}>
+			{k === 'all' ? T.allKinds : D.support.kinds[k]}<span>{data.kindCounts[k]}</span>
 		</a>
 	{/each}
 </nav>
 
 <div class="card list">
 	{#if data.tickets.length === 0}
-		<p class="empty">{data.counts.all === 0 ? T.empty : T.emptyFilter}</p>
+		<p class="empty">{data.total === 0 ? T.empty : T.emptyFilter}</p>
 	{:else}
 		<table>
 			<colgroup><col class="c-no" /><col /><col class="c-who" /><col class="c-date" /><col class="c-status" /></colgroup>
@@ -60,7 +78,9 @@
 	.intro { margin: 0; color: var(--muted); }
 	.report { display: inline-flex; align-items: center; gap: 0.5rem; }
 	.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
-	.chip { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 0.95rem; border-radius: 999px; background: var(--surface); color: var(--text); font-size: 0.93rem; font-weight: 500; border: 1px solid var(--line-strong); text-decoration: none; white-space: nowrap; }
+	.chips + .chips { margin-top: -0.5rem; }
+	/* Wymiary jak pastylki folderów na liście quizów (/panel). */
+	.chip { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.9rem; border-radius: 999px; background: var(--surface); color: var(--text); font-size: 0.93rem; font-weight: 500; border: 1px solid var(--line-strong); text-decoration: none; white-space: nowrap; }
 	.chip span { background: var(--soft); border-radius: 999px; padding: 0 0.45rem; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 	@media (hover: hover) { .chip:not(.on):hover { background: var(--soft); } }
 	.chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }

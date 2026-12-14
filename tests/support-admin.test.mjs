@@ -44,6 +44,26 @@ try {
 	ok(rows((await admin.req(`${LIST}?status=new`)).text).join() === '3,2', 'filtr „Nowe”');
 	ok(rows((await admin.req(`${LIST}?status=in_progress`)).text).join() === '1', 'filtr „W toku”');
 
+	// ── Filtr rodzaju (#255): 1 = błąd (w toku), 2 = pomysł (nowe), 3 = pytanie (nowe) ──
+	const hasHref = (html, q) => html.includes(`href="${LIST}${q.replaceAll('&', '&amp;')}"`) || html.includes(`href="${LIST}${q}"`);
+	const idea = (await admin.req(`${LIST}?kind=idea`)).text;
+	ok(rows(idea).join() === '2', `filtr „Pomysł” (${rows(idea)})`);
+	ok(chip(idea, 'Otwarte') === '1' && chip(idea, 'Nowe') === '1' && chip(idea, 'W toku') === '0' && chip(idea, 'Wszystkie') === '1', 'liczniki statusów w obrębie rodzaju');
+	ok(chip(idea, 'Wszystkie rodzaje') === '3' && chip(idea, 'Błąd') === '1' && chip(idea, 'Pomysł') === '1' && chip(idea, 'Pytanie') === '1', 'liczniki rodzajów w obrębie statusu „Otwarte”');
+	ok(hasHref(idea, '?kind=idea') && hasHref(idea, '?status=closed&kind=idea') && hasHref(idea, '?status=all&kind=idea'), 'pastylki statusu zachowują rodzaj');
+	ok(hasHref(idea, '?kind=bug') && hasHref(idea, '?kind=question'), 'pastylki rodzaju przy statusie „Otwarte”');
+	const both = (await admin.req(`${LIST}?status=new&kind=question`)).text;
+	ok(rows(both).join() === '3', `status + rodzaj razem (${rows(both)})`);
+	ok(hasHref(both, '?status=new') && hasHref(both, '?status=new&kind=bug') && hasHref(both, '?kind=question'), 'pastylki rodzaju zachowują status');
+	ok(chip(both, 'Wszystkie rodzaje') === '2' && chip(both, 'Błąd') === '0' && chip(both, 'Pytanie') === '1', 'liczniki rodzajów w obrębie „Nowe”');
+	const bugInProgress = (await admin.req(`${LIST}?status=in_progress&kind=bug`)).text;
+	ok(rows(bugInProgress).join() === '1' && chip(bugInProgress, 'Nowe') === '0' && chip(bugInProgress, 'W toku') === '1', 'błąd w toku: lista i liczniki');
+	const none = (await admin.req(`${LIST}?status=in_progress&kind=idea`)).text;
+	ok(rows(none).length === 0 && none.includes('Brak zgłoszeń z tym statusem.'), 'pusty wynik filtra → komunikat jak dotąd');
+	ok((await admin.req(`${LIST}?kind=feature`)).status === 400, 'nieznany rodzaj → 400');
+	ok((await admin.req(`${LIST}?status=new&kind=BUG`)).status === 400, 'nieznany rodzaj ze statusem → 400');
+	ok((await author.req(`${LIST}?kind=bug`)).status === 403, 'autor: filtr rodzaju → 403');
+
 	ok((await admin.req(`${LIST}/1?/close`, { method: 'POST', form: { reply: 'Poprawione.' } })).status === 200, 'zamknięcie zgłoszenia');
 	const closedList = (await admin.req(LIST)).text;
 	ok(!rows(closedList).includes(1) && rows((await admin.req(`${LIST}?status=closed`)).text).join() === '1', 'zamknięte znika z „Otwarte”, jest w „Zamknięte”');
