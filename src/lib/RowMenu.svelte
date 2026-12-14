@@ -19,8 +19,10 @@
 	import { tick } from 'svelte';
 	import Icon from '#lib/Icon.svelte';
 
-	/** trigger – własna zawartość przycisku (np. menu języka: ikona + „PL”); domyślnie ikona ⋯. */
-	let { label, children, trigger }: { label: string; children: Snippet; trigger?: Snippet } = $props();
+	/** trigger – własna zawartość przycisku (np. menu języka: ikona + „PL”); domyślnie ikona ⋯.
+	 *  align – „end” (domyślnie): prawa krawędź menu przy prawej krawędzi przycisku; „start”: lewa przy lewej
+	 *  (przycisk z lewej strony treści, np. „Przewodniki” w Pomocy – menu nie wchodzi na menu boczne). */
+	let { label, children, trigger, align = 'end' }: { label: string; children: Snippet; trigger?: Snippet; align?: 'start' | 'end' } = $props();
 	const id = $props.id();
 	let open = $state(false);
 	let btn: HTMLButtonElement | undefined = $state();
@@ -50,7 +52,7 @@
 		else if (Math.max(above, below) < 120) [up, top, maxH] = [false, margin, innerHeight - 2 * margin]; // przycisk przy krawędzi: menu może go przykryć
 		else if (above > below) [up, top, maxH] = [true, margin, above];
 		else [up, top, maxH] = [false, r.bottom + gap, below];
-		left = Math.max(margin, Math.min(r.right - w, innerWidth - w - margin));
+		left = Math.max(margin, Math.min(align === 'start' ? r.left : r.right - w, innerWidth - w - margin));
 	}
 
 	async function show() {
@@ -118,7 +120,7 @@
 	{#if trigger}{@render trigger()}{:else}<Icon name="more" weight={2.5} />{/if}
 </button>
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="pop" class:up {id} use:portal bind:this={pop} hidden={!open} style:top="{top}px" style:left="{left}px" style:max-height={maxH === null ? null : `${maxH}px`} onclick={onPopClick} onfocusout={onFocusOut} onsubmit={() => close()}>
+<div class="pop" class:up class:start={align === 'start'} {id} use:portal bind:this={pop} hidden={!open} style:top="{top}px" style:left="{left}px" style:max-height={maxH === null ? null : `${maxH}px`} onclick={onPopClick} onfocusout={onFocusOut} onsubmit={() => close()}>
 	{@render children()}
 </div>
 
@@ -130,6 +132,8 @@
 	.pop { position: fixed; z-index: 60; min-width: 13rem; max-width: calc(100vw - 1rem); box-sizing: border-box; display: flex; flex-direction: column; padding: 0.35rem; background: #fff; border: 1px solid var(--line-strong); border-radius: 0.75rem; box-shadow: 0 12px 32px rgba(27, 31, 59, 0.18); overflow-y: auto; overscroll-behavior: contain; text-align: left; white-space: normal; transform-origin: top right; animation: pop-in var(--dur-fast) var(--ease-out); }
 	.pop[hidden] { display: none; }
 	.pop.up { transform-origin: bottom right; }
+	.pop.start { transform-origin: top left; }
+	.pop.start.up { transform-origin: bottom left; }
 	.pop :global(form) { display: block; margin: 0; }
 	/* box-sizing: link (<a>) ma domyślnie content-box i z paddingiem był wyższy od przycisków. */
 	.pop :global(a), .pop :global(button) { box-sizing: border-box; display: flex; width: 100%; align-items: center; justify-content: flex-start; gap: 0.65rem; line-height: 1.25; min-height: 2.5rem; padding: 0.4rem 0.7rem; border: 0; border-radius: 0.5rem; background: none; color: var(--text); font-size: 0.95rem; font-weight: 500; text-align: left; text-decoration: none; white-space: nowrap; }

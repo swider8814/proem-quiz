@@ -6,6 +6,8 @@
 	import { isPanelLang, panelDict } from '#lib/i18n/panel.js';
 	import { HELP, helpHtml, type HelpLang } from '#lib/help/content.js';
 	import { forgetTour } from '#lib/tour/Tour.svelte';
+	import RowMenu from '#lib/RowMenu.svelte';
+	import Icon from '#lib/Icon.svelte';
 
 	const lang = $derived<HelpLang>(isPanelLang(page.data.lang) ? page.data.lang : 'pl');
 	const t = $derived(panelDict(page.data.lang));
@@ -58,10 +60,15 @@
 <!-- Przewodnik po panelu od nowa: lista quizów uruchamia go po ?tour=panel. -->
 <!-- Przewodnik po edytorze / w poczekalni od nowa: reset na koncie, startuje przy następnym otwarciu edytora / następnej grze. -->
 {#if page.data.tours?.enabled}
+	<!-- Jedno menu zamiast trzech przycisków: przewodnik ogląda się zwykle raz. Panel startuje od razu
+	     (/panel?tour=panel), edytor i poczekalnia – reset „widziane” i start przy następnej okazji. -->
 	<div class="tours">
-		<a class="btn secondary tour-again" href="/panel?tour=panel" data-sveltekit-preload-data="off">{t.tour.again}</a>
-		<button type="button" class="secondary tour-again" onclick={() => resetTour('editor')} disabled={tourReset.state === 'busy'}>{t.tour.againEditor}</button>
-		<button type="button" class="secondary tour-again" onclick={() => resetTour('host')} disabled={tourReset.state === 'busy'}>{t.tour.againHost}</button>
+		<RowMenu label={t.tour.menu} align="start">
+			{#snippet trigger()}<span>{t.tour.menu}</span><Icon name="chevronDown" size="1em" weight={2} />{/snippet}
+			<a href="/panel?tour=panel" data-sveltekit-preload-data="off"><span class="opt"><span>{t.tour.menuPanel}</span><span class="hint">{t.tour.menuPanelHint}</span></span></a>
+			<button type="button" onclick={() => resetTour('editor')} disabled={tourReset.state === 'busy'}><span class="opt"><span>{t.tour.menuEditor}</span><span class="hint">{t.tour.menuEditorHint}</span></span></button>
+			<button type="button" onclick={() => resetTour('host')} disabled={tourReset.state === 'busy'}><span class="opt"><span>{t.tour.menuLobby}</span><span class="hint">{t.tour.menuLobbyHint}</span></span></button>
+		</RowMenu>
 	</div>
 	<p class="tour-msg" class:error={tourReset.state === 'error'} role="status">{tourReset.state === 'done' ? (tourReset.id === 'host' ? t.tour.againHostDone : t.tour.againEditorDone) : tourReset.state === 'error' ? t.tour.againError : ''}</p>
 {/if}
@@ -95,8 +102,12 @@
 
 <style>
 	.search { width: 100%; max-width: 28rem; margin: 0.5rem 0 1.25rem; }
-	.tour-again { min-height: 44px; }
-	.tours { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; }
+	.tours { margin: 1rem 0 0; }
+	/* Przycisk menu: tej samej wysokości co inne (44 px), tekst i strzałka. */
+	.tours :global(.trigger.custom) { min-height: 44px; padding: 0 0.9rem; font-size: 0.95rem; font-weight: 600; gap: 0.4rem; }
+	/* Pozycja menu: nazwa i pod nią, mniejszym szarym, kiedy przewodnik się pokaże. */
+	.opt { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.3rem 0; white-space: normal; }
+	.opt .hint { font-size: 0.85rem; font-weight: 400; color: var(--muted); }
 	.tour-msg { margin: 0.4rem 0 0; color: var(--muted); }
 	.tour-msg.error { color: var(--danger); }
 	.sections { display: grid; gap: 0.75rem; }

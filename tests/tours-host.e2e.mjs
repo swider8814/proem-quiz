@@ -94,10 +94,11 @@ try {
 	ok((await h2.locator(POP).count()) === 0, 'druga gra: przewodnik się nie pokazuje');
 	await h2.close();
 
-	// ── Pomoc: „Pokaż przewodnik w poczekalni gry jeszcze raz” ─────────────
+	// ── Pomoc: „Przewodniki” → „Poczekalnia gry” ─────────────
 	const help = waitForHydration(await ctx.newPage());
 	await help.goto(`${srv.base}/panel/help`);
-	await help.click('button:has-text("Pokaż przewodnik w poczekalni gry jeszcze raz")');
+	await help.getByRole('button', { name: 'Przewodniki' }).click();
+	await help.getByRole('button', { name: /^Poczekalnia gry/ }).click();
 	await help.waitForSelector('text=Przewodnik pokaże się w poczekalni przy następnej grze.');
 	ok(true, 'Pomoc: reset przewodnika w poczekalni');
 	await help.close();

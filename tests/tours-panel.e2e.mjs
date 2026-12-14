@@ -64,14 +64,14 @@ try {
 	ok((await p.locator(POP).count()) === 0, 'Esc zamyka przewodnik');
 	await phone.close();
 
-	// ── Komputer: Pomoc → „Pokaż przewodnik jeszcze raz” ──────────────────
+	// ── Komputer: Pomoc → „Przewodniki” → „Panel” ──────────────────
 	const desk = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'pl-PL' });
 	await desk.addCookies([{ name: 'pq_session', value: author.jar.pq_session, url: srv.base }]);
 	const d = waitForHydration(await desk.newPage());
 	await d.goto(`${srv.base}/panel/help`);
 	await d.waitForTimeout(800);
 	ok((await d.locator(POP).count()) === 0, 'Pomoc: przewodnik po panelu sam się nie pokazuje');
-	await Promise.all([d.waitForURL('**/panel?tour=panel'), d.getByRole('link', { name: 'Pokaż przewodnik jeszcze raz' }).click()]);
+	await Promise.all([d.waitForURL('**/panel?tour=panel'), (async () => { await d.getByRole('button', { name: 'Przewodniki' }).click(); await d.getByRole('link', { name: /^Panel/ }).click(); })()]);
 	await d.waitForSelector(POP, { timeout: 5000 });
 	ok(true, 'Pomoc → przewodnik startuje na liście quizów');
 	ok(!new URL(d.url()).searchParams.has('tour'), `adres bez ?tour po starcie (${d.url()})`);
@@ -86,7 +86,7 @@ try {
 
 	// Wstecz w przeglądarce w trakcie przewodnika: dymek i nakładka nie zostają na stronie Pomocy.
 	await d.goto(`${srv.base}/panel/help`);
-	await Promise.all([d.waitForURL('**/panel?tour=panel'), d.getByRole('link', { name: 'Pokaż przewodnik jeszcze raz' }).click()]);
+	await Promise.all([d.waitForURL('**/panel?tour=panel'), (async () => { await d.getByRole('button', { name: 'Przewodniki' }).click(); await d.getByRole('link', { name: /^Panel/ }).click(); })()]);
 	await d.waitForSelector(POP, { timeout: 5000 });
 	await d.goBack();
 	await d.waitForURL('**/panel/help');

@@ -1,6 +1,6 @@
 // Przewodnik po edytorze (#235) w Chrome, telefon 390 px: pojawia się sam przy pierwszym otwarciu edytora,
 // 4 kroki wskazują widoczne elementy (lista pytań → rodzaj → czas i punkty → „Uruchom grę”), po „Pomiń”
-// nie wraca po odświeżeniu, a Pomoc → „Pokaż przewodnik po edytorze jeszcze raz” uruchamia go przy
+// nie wraca po odświeżeniu, a Pomoc → „Przewodniki” → „Edytor quizu” uruchamia go przy
 // następnym wejściu do edytora (także bez przeładowania strony).
 //   node tests/tours-editor.e2e.mjs   (wymaga npm run build)
 // Dane fikcyjne.
@@ -77,10 +77,15 @@ try {
 	await p.waitForTimeout(1500);
 	ok((await p.locator(POP).count()) === 0, 'po odświeżeniu przewodnik nie wraca');
 
-	// ── Pomoc → „Pokaż przewodnik po edytorze jeszcze raz” ───────────────
+	// ── Pomoc → „Przewodniki” → „Edytor quizu” ───────────────
 	await p.goto(`${srv.base}/panel/help`);
-	const again = p.getByRole('button', { name: 'Pokaż przewodnik po edytorze jeszcze raz' });
-	ok((await again.evaluate((el) => el.getBoundingClientRect().height)) >= 44, 'przycisk w Pomocy ≥ 44 px');
+	const menu = p.getByRole('button', { name: 'Przewodniki' });
+	ok((await menu.evaluate((el) => el.getBoundingClientRect().height)) >= 44, 'przycisk „Przewodniki” w Pomocy ≥ 44 px');
+	await menu.click();
+	const again = p.getByRole('button', { name: /^Edytor quizu/ });
+	const items = await p.locator('.tours ~ * a, .pop:not([hidden]) a, .pop:not([hidden]) button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+	ok(items.length === 3 && items.every((h) => h >= 44), `menu: 3 pozycje, każda ≥ 44 px (${items})`);
+	ok((await p.evaluate(() => document.documentElement.scrollWidth)) <= 390, 'menu mieści się w 390 px');
 	await Promise.all([p.waitForResponse(isTourCall('DELETE')), again.click()]);
 	await p.waitForFunction(() => document.querySelector('.tour-msg')?.textContent?.includes('znowu otworzysz edytor'));
 	ok(true, 'Pomoc: komunikat, że przewodnik pokaże się w edytorze');

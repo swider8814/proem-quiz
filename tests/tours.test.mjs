@@ -66,7 +66,7 @@ try {
 	for (const k of PANEL_TOUR) ok(hasTour(fullList, k), `lista z quizem: jest element data-tour="${k}"`);
 	ok(!fullList.includes('Nie masz jeszcze quizów'), 'lista z quizem: bez pustego stanu');
 	const help = (await fresh.req('/panel/help')).text;
-	ok(help.includes('href="/panel?tour=panel"') && help.includes('Pokaż przewodnik jeszcze raz'), 'Pomoc: przycisk „Pokaż przewodnik jeszcze raz”');
+	ok(help.includes('href="/panel?tour=panel"') && help.includes('Przewodniki'), 'Pomoc: menu „Przewodniki” z pozycją „Panel”');
 
 	// ── Przewodnik „editor” (#235): elementy kroków w pustym quizie i w quizie z pytaniem, przycisk w Pomocy ──
 	ok(EDITOR_TOUR.length === 4, `przewodnik „editor” ma 4 kroki (${EDITOR_TOUR.join(', ')})`);
@@ -85,7 +85,7 @@ try {
 	ok(saved.status === 200, `zapis pytania w quizie (${saved.status} ${saved.text.slice(0, 200)})`);
 	const fullEditor = (await fresh.req(`/panel/quizzes/${quizId}`)).text;
 	for (const k of EDITOR_TOUR) ok(hasTour(fullEditor, k), `edytor z pytaniem: jest element data-tour="${k}"`);
-	ok(help.includes('Pokaż przewodnik po edytorze jeszcze raz'), 'Pomoc: przycisk „Pokaż przewodnik po edytorze jeszcze raz”');
+	ok(help.includes('Edytor quizu') && help.includes('Poczekalnia gry'), 'Pomoc: w menu „Edytor quizu” i „Poczekalnia gry”');
 
 	// ── Tylko znane identyfikatory ────────────────────────────────────────
 	for (const [name, body] of [
