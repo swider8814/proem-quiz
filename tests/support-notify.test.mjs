@@ -27,43 +27,52 @@ try {
 	await author.req('/panel/support/new', { method: 'POST', form: { kind: 'bug', title: 'Brak <b>dźwięku</b>', body: 'Opis.' } }); // #1
 	const act = (action, form) => admin.req(`/panel/support/1?/${action}`, { method: 'POST', form });
 
-	ok((await admin.req('/panel/support/1')).text.includes('Powiadom zgłaszającego mailem'), 'widok admina: pole „Powiadom zgłaszającego mailem”');
+	const v0 = (await admin.req('/panel/support/1')).text;
+	ok(v0.includes('Powiadom zgłaszającego mailem') && /<input[^>]*name="notify"[^>]*checked/.test(v0), 'widok admina: pole „Powiadom zgłaszającego mailem”, domyślnie zaznaczone');
 
 	// ── Bez zaznaczonego pola: bez maila ────────────────────────────────────
-	await act('save', { status: 'in_progress', reply: 'Sprawdzamy.' });
-	ok(mailsTo(AUTHOR).length === 0, 'zmiana statusu i odpowiedź bez zaznaczonego pola → bez maila');
+	await act('message', { body: 'Sprawdzamy.' });
+	ok(mailsTo(AUTHOR).length === 0, 'wiadomość bez zaznaczonego pola → bez maila');
 
-	// ── Zaznaczone pole przy zapisie odpowiedzi ─────────────────────────────
-	const r1 = await act('save', { status: 'in_progress', reply: 'Głośnik <script>x</script> był wyciszony.', notify: 'on' });
-	ok(r1.status === 200 && r1.text.includes('Zgłaszający dostał e-mail.'), 'zapis z zaznaczonym polem → komunikat o wysłanym mailu');
+	// ── Zaznaczone pole przy wiadomości ─────────────────────────────────────
+	const r1 = await act('message', { body: 'Głośnik <script>x</script> był wyciszony.', notify: 'on' });
+	ok(r1.status === 200 && r1.text.includes('Zgłaszający dostał e-mail.'), 'wiadomość z zaznaczonym polem → komunikat o wysłanym mailu');
 	const m1 = mailsTo(AUTHOR).at(-1);
-	ok(mailsTo(AUTHOR).length === 1 && m1.subject === 'Twoje zgłoszenie #1: nowe informacje', `mail po zapisie odpowiedzi (${m1?.subject})`);
-	ok(m1.text.includes('Głośnik <script>x</script> był wyciszony.') && m1.text.includes('Status: W toku') && m1.text.includes('/panel/support/mine/1'), 'treść: odpowiedź, status i link do zgłoszenia');
-	ok(!m1.html.includes('<script>') && m1.html.includes('&lt;script&gt;') && !m1.html.includes('<b>dźwięku') && m1.html.includes('&lt;b&gt;dźwięku'), 'HTML: tytuł i odpowiedź escapowane');
+	ok(mailsTo(AUTHOR).length === 1 && m1.subject === 'Twoje zgłoszenie #1: nowe informacje', `mail po wiadomości (${m1?.subject})`);
+	ok(m1.text.includes('Głośnik <script>x</script> był wyciszony.') && m1.text.includes('Status: W toku') && m1.text.includes('/panel/support/mine/1'), 'treść: wiadomość, status i link do zgłoszenia');
+	ok(!m1.html.includes('<script>') && m1.html.includes('&lt;script&gt;') && !m1.html.includes('<b>dźwięku') && m1.html.includes('&lt;b&gt;dźwięku'), 'HTML: tytuł i wiadomość escapowane');
 	ok((await admin.req('/panel/support/1')).text.includes(`E-mail do ${AUTHOR}`), 'historia: wpis o mailu do zgłaszającego');
 
-	// Bez zmian (ten sam status i odpowiedź) – nawet z zaznaczonym polem nic nie wychodzi.
-	await act('save', { status: 'in_progress', reply: 'Głośnik <script>x</script> był wyciszony.', notify: 'on' });
-	ok(mailsTo(AUTHOR).length === 1, 'zaznaczone pole, ale bez zmian → bez maila');
+	// ── Zmiana statusu (lista / przyciski) nie wysyła maila ──────────────────
+	await act('close', { notify: 'on' });
+	await act('reopen', {});
+	ok(mailsTo(AUTHOR).length === 1, 'zamknięcie i ponowne otwarcie przyciskiem → bez maila');
 
-	// ── Zamknięcie ───────────────────────────────────────────────────────────
-	await act('close', { status: 'in_progress', reply: 'Naprawione.', notify: 'on' });
-	ok(mailsTo(AUTHOR).at(-1)?.subject === 'Twoje zgłoszenie #1 zostało zamknięte' && mailsTo(AUTHOR).at(-1).text.includes('Naprawione.'), 'zamknięcie z zaznaczonym polem → mail „zostało zamknięte” z odpowiedzią');
-	await act('reopen', { status: 'closed', reply: 'Naprawione.' });
-	ok(mailsTo(AUTHOR).length === 2, 'ponowne otwarcie bez zaznaczonego pola → bez maila');
+	// ── „Wyślij i zamknij” ───────────────────────────────────────────────────
+	await act('message', { body: 'Naprawione.', notify: 'on', then: 'close' });
+	ok(mailsTo(AUTHOR).at(-1)?.subject === 'Twoje zgłoszenie #1 zostało zamknięte' && mailsTo(AUTHOR).at(-1).text.includes('Naprawione.'), '„Wyślij i zamknij” → mail „zostało zamknięte” z wiadomością');
+	ok((await admin.req('/panel/support?status=closed')).text.includes('href="/panel/support/1"'), '„Wyślij i zamknij” zamyka zgłoszenie');
+
+	// ── Dopisek zgłaszającego → mail do admina (odbiorcy z Ustawień) ─────────
+	const ADMIN = 'admin-powiadomienia@example.test';
+	const toAdmin = () => outbox().filter((m) => m.to === ADMIN && /^Nowa wiadomość w zgłoszeniu/.test(m.subject));
+	await author.req('/panel/support/mine/1?/message', { method: 'POST', form: { body: 'Dalej <i>cisza</i> na sali.' } });
+	const ma = toAdmin().at(-1);
+	ok(toAdmin().length === 1 && ma.subject === 'Nowa wiadomość w zgłoszeniu #1' && ma.text.includes('Dalej <i>cisza</i> na sali.') && ma.text.includes('/panel/support/1'), 'dopisek zgłaszającego → mail do admina z treścią i linkiem');
+	ok(!ma.html.includes('<i>cisza') && ma.html.includes('&lt;i&gt;cisza'), 'mail do admina: treść escapowana');
 
 	// ── Język panelu zgłaszającego ──────────────────────────────────────────
 	await admin.req('/panel/users?/locale', { method: 'POST', form: { id: idOf(AUTHOR), locale: 'en' } });
-	await act('close', { status: 'in_progress', reply: 'Fixed.', notify: 'on' });
+	await act('message', { body: 'Fixed.', notify: 'on', then: 'close' });
 	const en = mailsTo(AUTHOR).at(-1);
 	ok(en?.subject === 'Your report #1 has been closed' && en.text.includes('Status: Closed'), 'mail po angielsku dla konta z panelem EN');
 
 	// ── Zablokowane konto nie dostaje maila ────────────────────────────────
 	await admin.req('/panel/users?/toggle', { method: 'POST', form: { id: idOf(AUTHOR) } });
 	const before = mailsTo(AUTHOR).length;
-	const r2 = await act('reopen', { status: 'closed', reply: 'Fixed.', notify: 'on' });
+	const r2 = await act('message', { body: 'Jeszcze coś.', notify: 'on' });
 	ok(mailsTo(AUTHOR).length === before && r2.text.includes('E-mail do zgłaszającego nie wyszedł.'), 'zablokowane konto: bez maila, komunikat dla admina');
-	ok(!outbox().some((m) => m.to === 'admin-powiadomienia@example.test' && /^Twoje zgłoszenie/.test(m.subject)), 'admin nie dostaje maili przeznaczonych dla zgłaszającego');
+	ok(!outbox().some((m) => m.to === ADMIN && /^Twoje zgłoszenie/.test(m.subject)), 'admin nie dostaje maili przeznaczonych dla zgłaszającego');
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);
 } finally {

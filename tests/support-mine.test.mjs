@@ -19,12 +19,13 @@ try {
 	await send(ala, 'Brak dźwięku', { pin: '135790' }); // #1
 	await send(ala, 'Ciemny motyw'); // #2
 	await send(bob, 'Pytanie Boba'); // #3
-	await admin.req('/panel/support/1?/save', { method: 'POST', form: { status: 'in_progress', reply: 'Sprawdzamy głośniki w sali.' } });
+	await admin.req('/panel/support/1?/message', { method: 'POST', form: { body: 'Sprawdzamy głośniki w sali.' } });
 
 	// ── Lista pod formularzem ───────────────────────────────────────────────
 	const alaPage = (await ala.req(NEW)).text;
 	ok(listedIds(alaPage).join(',') === '2,1', `autorka widzi tylko swoje, najnowsze na górze (${listedIds(alaPage)})`);
-	ok(alaPage.includes('Moje zgłoszenia') && alaPage.includes('Sprawdzamy głośniki w sali.') && alaPage.includes('Na razie bez odpowiedzi.'), 'lista: odpowiedź admina i „bez odpowiedzi”');
+	ok(alaPage.includes('Moje zgłoszenia') && alaPage.includes('Sprawdzamy głośniki w sali.') && alaPage.includes('Na razie bez odpowiedzi.'), 'lista: ostatnia wiadomość admina i „bez odpowiedzi”');
+	ok(alaPage.includes('Odpowiedź administratora'), 'lista: znacznik „Odpowiedź administratora”, gdy admin napisał ostatni');
 	ok(alaPage.includes('W toku') && alaPage.includes('Nowe'), 'lista: status tekstem');
 	ok(!alaPage.includes('Pytanie Boba'), 'lista: bez cudzych zgłoszeń');
 	const bobPage = (await bob.req(NEW)).text;
@@ -35,6 +36,25 @@ try {
 	ok(v.status === 200 && v.text.includes('Sprawdzamy głośniki w sali.') && v.text.includes('135790'), 'własne zgłoszenie: odpowiedź i PIN');
 	ok(!v.text.includes('Historia') && !v.text.includes('Dane techniczne') && !v.text.includes('admin-moje@example.test'), 'widok: bez historii, danych technicznych i adresu admina');
 	ok(!v.text.includes('?/save') && !v.text.includes('?/delete') && !v.text.includes('?/close'), 'widok: bez akcji admina (zapis, zamknięcie, usuwanie)');
+	ok(v.text.includes('Dopisz coś do zgłoszenia') && !v.text.includes('Test Admin'), 'widok: pole „Dopisz”, admin bez nazwiska');
+
+	// ── Rozmowa: dopisek zgłaszającego (#250) ───────────────────────────────
+	const add = await ala.req(`${MINE}/1?/message`, { method: 'POST', form: { body: 'Głośniki były włączone, ale bez dźwięku.' } });
+	ok(add.status === 200 && add.text.includes('Wysłane.') && add.text.includes('Administratorzy dostali e-mail.'), 'zgłaszający dopisuje wiadomość; komunikat o mailu, gdy wyszedł');
+	const v2 = (await ala.req(`${MINE}/1`)).text;
+	ok(v2.indexOf('Sprawdzamy głośniki w sali.') < v2.indexOf('Głośniki były włączone'), 'rozmowa od najstarszej wiadomości');
+	ok((await admin.req('/panel/support/1')).text.includes('Głośniki były włączone, ale bez dźwięku.'), 'admin widzi dopisek');
+	ok((await admin.req('/panel/support?status=in_progress')).text.includes('Nowa wiadomość'), 'lista admina: „Nowa wiadomość”, gdy zgłaszający napisał ostatni');
+	ok((await bob.req(`${MINE}/1?/message`, { method: 'POST', form: { body: 'Cudze' } })).status === 404, 'dopisek do cudzego zgłoszenia → 404');
+	ok((await ala.req(`${MINE}/1?/message`, { method: 'POST', form: { body: '  ' } })).status === 400, 'pusty dopisek → 400');
+	// Zamknięte zgłoszenie wraca do „W toku”, gdy zgłaszający coś dopisze.
+	await admin.req('/panel/support/2?/close', { method: 'POST', form: {} });
+	await ala.req(`${MINE}/2?/message`, { method: 'POST', form: { body: 'Jeszcze jedno.' } });
+	ok((await ala.req(`${MINE}/2`)).text.includes('W toku'), 'dopisek do zamkniętego → „W toku”');
+	// Limit dopisków: 30 na godzinę – 31. odrzucony.
+	let last;
+	for (let i = 0; i < 31; i++) last = await bob.req(`${MINE}/3?/message`, { method: 'POST', form: { body: `Dopisek ${i}` } });
+	ok(last.status === 429 && last.text.includes('Za dużo wiadomości'), `limit dopisków → 429 (${last.status})`);
 	ok((await bob.req(`${MINE}/1`)).status === 404, 'cudze zgłoszenie → 404');
 	ok((await admin.req(`${MINE}/1`)).status === 404, 'admin: cudze zgłoszenie w widoku „moje” → 404');
 	ok((await ala.req(`${MINE}/999`)).status === 404 && (await ala.req(`${MINE}/abc`)).status === 404, 'brak zgłoszenia / zły numer → 404');

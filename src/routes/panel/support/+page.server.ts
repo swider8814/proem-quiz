@@ -25,6 +25,8 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			author: i.authorName,
 			onBehalfOfPlayer: i.onBehalfOfPlayer,
 			hasShot: !!i.screenshotMediaId,
+			// Zgłaszający napisał ostatni, a zgłoszenie jest otwarte – czeka na odpowiedź admina.
+			awaiting: i.status !== 'closed' && i.lastMessage?.role === 'reporter',
 			createdAt: i.createdAt.getTime()
 		}))
 	};

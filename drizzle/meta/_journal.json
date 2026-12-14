@@ -106,6 +106,13 @@
       "when": 1797203673784,
       "tag": "0014_support_mail_recipients",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1797236204996,
+      "tag": "0015_support_messages",
+      "breakpoints": true
     }
   ]
 }

@@ -1,11 +1,11 @@
 // Zgłoszenia do admina (błąd, pomysł, pytanie): zapis, lista z licznikami, zmiana statusu i odpowiedzi, historia.
 // Tu baza, walidacja i mail do adminów o nowym zgłoszeniu. Formularz: src/routes/panel/support/new.
 // Wszystkie dane wejściowe traktujemy jak niezaufane: sprawdzamy typ, długość i dozwolone wartości, bez String().
-import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db, schema } from './db/index.js';
 import { consume, refund } from './auth/rate-limit.js';
 import { deleteMedia } from './media.js';
-import { SUPPORT_KINDS, SUPPORT_STATUSES, type SupportKind, type SupportStatus, type SupportTech } from './db/schema.js';
+import { SUPPORT_KINDS, SUPPORT_STATUSES, type SupportKind, type SupportMessageRole, type SupportStatus, type SupportTech } from './db/schema.js';
 
 export const SUPPORT_LIMITS = {
 	title: 120,
@@ -21,10 +21,13 @@ export const SUPPORT_LIMITS = {
 export const SUPPORT_SHOT = { maxBytes: 5 * 1024 * 1024, types: ['png', 'jpg', 'webp'] as readonly string[] } as const;
 
 export const SUPPORT_RATE = { max: 10, windowMs: 60 * 60 * 1000 } as const;
+/** Wiadomości zgłaszającego w rozmowie: osobny, luźniejszy limit na osobę. */
+export const SUPPORT_MESSAGE_RATE = { max: 30, windowMs: 60 * 60 * 1000 } as const;
 const rateKey = (userId: string) => `support:${userId}`;
 
 const t = schema.supportTickets;
 const ev = schema.supportTicketEvents;
+const msg = schema.supportMessages;
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => {
 	if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
@@ -203,12 +206,26 @@ export function listTickets(opts: { status?: unknown; authorId?: string } = {}) 
 		.where(and(byAuthor, status ? eq(t.status, status) : undefined))
 		.orderBy(desc(t.id))
 		.all();
+	// Ostatnia wiadomość w każdej rozmowie (kto napisał ostatni i co) – lista admina i „Moje zgłoszenia”.
+	const last = new Map<number, { role: SupportMessageRole; body: string; at: Date }>();
+	if (items.length) {
+		const latest = db
+			.select({ ticketId: msg.ticketId, id: sql<number>`max(${msg.id})` })
+			.from(msg)
+			.where(inArray(msg.ticketId, items.map((i) => i.id)))
+			.groupBy(msg.ticketId)
+			.all();
+		if (latest.length)
+			for (const m of db.select({ ticketId: msg.ticketId, role: msg.role, body: msg.body, at: msg.createdAt }).from(msg).where(inArray(msg.id, latest.map((l) => l.id))).all())
+				last.set(m.ticketId, { role: m.role, body: m.body, at: m.at });
+	}
+	const withLast = items.map((i) => ({ ...i, lastMessage: last.get(i.id) ?? null }));
 	const counts: TicketCounts = { all: 0, new: 0, in_progress: 0, closed: 0 };
 	for (const r of db.select({ status: t.status, n: count() }).from(t).where(byAuthor).groupBy(t.status).all()) {
 		counts[r.status] = r.n;
 		counts.all += r.n;
 	}
-	return { items, counts };
+	return { items: withLast, counts };
 }
 
 /** Jedno zgłoszenie z historią (od najstarszego wpisu). null = brak albo błędny numer. */
@@ -229,7 +246,7 @@ export function getTicket(idRaw: unknown) {
 		.where(eq(ev.ticketId, id))
 		.orderBy(asc(ev.id))
 		.all();
-	return { ...ticket, history };
+	return { ...ticket, history, messages: listMessages(id) };
 }
 
 export type UpdateTicketResult = { ok: true; changed: boolean } | { ok: false; error: 'not_found' | 'status' | 'reply' | 'empty' };
@@ -277,6 +294,43 @@ export function updateTicket(idRaw: unknown, actorId: string | null, patch: { st
 		if (!Object.keys(set).length) return { ok: true, changed: false };
 		tx.update(t).set({ ...set, updatedAt: now }).where(eq(t.id, id)).run();
 		return { ok: true, changed: true };
+	});
+}
+
+/** Rozmowa w zgłoszeniu, od najstarszej wiadomości. authorName = null: konto usunięte. */
+export function listMessages(ticketId: number) {
+	return db
+		.select({ id: msg.id, role: msg.role, body: msg.body, authorId: msg.authorId, authorName: schema.users.name, createdAt: msg.createdAt })
+		.from(msg)
+		.leftJoin(schema.users, eq(schema.users.id, msg.authorId))
+		.where(eq(msg.ticketId, ticketId))
+		.orderBy(asc(msg.id))
+		.all();
+}
+
+export type AddMessageResult = { ok: true; id: number; status: SupportStatus } | { ok: false; error: 'not_found' | 'body' };
+
+/**
+ * Nowa wiadomość w rozmowie. Statusy jak w typowych systemach zgłoszeń: pierwsza wiadomość admina przy „Nowe”
+ * → „W toku”; wiadomość zgłaszającego przy „Zamknięte” → „W toku” (zgłoszenie wraca). Zamknięcie zawsze ręczne.
+ * Zmiana statusu trafia do historii (actorId: autor wiadomości). Dostęp sprawdza wywołujący.
+ */
+export function addMessage(idRaw: unknown, authorId: string | null, role: SupportMessageRole, bodyRaw: unknown): AddMessageResult {
+	const id = parseTicketId(idRaw);
+	if (id === null) return { ok: false, error: 'not_found' };
+	const body = cleanText(bodyRaw, SUPPORT_LIMITS.reply, true);
+	if (!body) return { ok: false, error: 'body' };
+	return db.transaction((tx): AddMessageResult => {
+		const cur = tx.select({ status: t.status }).from(t).where(eq(t.id, id)).get();
+		if (!cur) return { ok: false, error: 'not_found' };
+		const now = new Date();
+		const m = tx.insert(msg).values({ ticketId: id, authorId, role, body, createdAt: now }).returning({ id: msg.id }).get();
+		const next: SupportStatus | null = role === 'admin' && cur.status === 'new' ? 'in_progress' : role === 'reporter' && cur.status === 'closed' ? 'in_progress' : null;
+		if (next) {
+			tx.update(t).set({ status: next, closedAt: null, updatedAt: now }).where(eq(t.id, id)).run();
+			tx.insert(ev).values({ ticketId: id, actorId: authorId, action: 'status', detail: next }).run();
+		} else tx.update(t).set({ updatedAt: now }).where(eq(t.id, id)).run();
+		return { ok: true, id: m.id, status: next ?? cur.status };
 	});
 }
 
@@ -390,7 +444,7 @@ export function deleteTicket(idRaw: unknown): boolean {
  * Nie dostaje go konto zablokowane, usunięte ani z nieprzyjętym zaproszeniem. Udana wysyłka = wpis „mail”
  * w historii (actorId: admin, który zmienił zgłoszenie). Nie rzuca. Zwraca true, gdy mail wyszedł.
  */
-export async function notifyReporter(idRaw: unknown, actorId: string | null, origin: string): Promise<boolean> {
+export async function notifyReporter(idRaw: unknown, actorId: string | null, origin: string, message: string): Promise<boolean> {
 	try {
 		const ticket = getTicket(idRaw);
 		if (!ticket?.authorId) return false;
@@ -403,11 +457,48 @@ export async function notifyReporter(idRaw: unknown, actorId: string | null, ori
 		if (!author) return false;
 		const { sendMail, ticketReplyMail } = await import('./mail.js');
 		const url = `${origin}/panel/support/mine/${ticket.id}`;
-		const ok = await sendMail(ticketReplyMail(author.email, { id: ticket.id, title: ticket.title, status: ticket.status, reply: ticket.adminReply }, url, author.locale));
+		const ok = await sendMail(ticketReplyMail(author.email, { id: ticket.id, title: ticket.title, status: ticket.status, reply: message }, url, author.locale));
 		if (ok) logTicketMail(ticket.id, actorId, author.email);
 		return ok;
 	} catch (e) {
 		console.error('[zgłoszenia] mail do zgłaszającego nie poszedł', (e as Error).message);
 		return false;
 	}
+}
+
+/**
+ * Wiadomość zgłaszającego – mail do odbiorców z Ustawień (ticketRecipients), każdy w języku swojego panelu.
+ * Udana wysyłka = wpis „mail” w historii (actorId: zgłaszający). Nie rzuca. Zwraca liczbę wysłanych maili.
+ */
+export async function notifyAdminsAboutMessage(idRaw: unknown, origin: string, message: string): Promise<number> {
+	let sent = 0;
+	try {
+		const ticket = getTicket(idRaw);
+		if (!ticket) return 0;
+		const { sendMail, ticketMessageMail } = await import('./mail.js');
+		const author = ticket.authorId ? db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, ticket.authorId)).get() : undefined;
+		const from = author ? `${ticket.authorName ?? ''} <${author.email}>`.trim() : '—';
+		const url = `${origin}/panel/support/${ticket.id}`;
+		for (const admin of ticketRecipients()) {
+			try {
+				if (await sendMail(ticketMessageMail(admin.email, { id: ticket.id, title: ticket.title, from, body: message }, url, admin.locale))) {
+					sent++;
+					logTicketMail(ticket.id, ticket.authorId, admin.email);
+				}
+			} catch (e) {
+				console.error('[zgłoszenia] mail do admina nie poszedł', (e as Error).message);
+			}
+		}
+	} catch (e) {
+		console.error('[zgłoszenia] powiadomienie o wiadomości nie powiodło się', (e as Error).message);
+	}
+	return sent;
+}
+
+/** Limit wiadomości zgłaszającego (synchronicznie, przed zapisem). 0 = można, inaczej sekundy do odczekania. */
+export function reserveMessageSlot(userId: string): number {
+	return consume(`support-msg:${userId}`, SUPPORT_MESSAGE_RATE.max, SUPPORT_MESSAGE_RATE.windowMs);
+}
+export function releaseMessageSlot(userId: string) {
+	refund(`support-msg:${userId}`);
 }

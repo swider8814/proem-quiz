@@ -146,6 +146,24 @@ export function ticketReplyMail(to: string, t: TicketReplyInfo, url: string, lan
 	};
 }
 
+export type TicketMessageInfo = { id: number; title: string; from: string; body: string };
+
+/** Nowa wiadomość zgłaszającego w rozmowie – do admina. Tytuł, nadawca i treść od ludzi: tylko escapowane. */
+export function ticketMessageMail(to: string, t: TicketMessageInfo, url: string, lang: Lang = 'pl'): Mail {
+	const m = dictFor(lang).mail;
+	const subject = m.msgSubject(t.id);
+	return {
+		to,
+		subject,
+		text: `${m.msgIntro(t.from, t.title)}\n\n${t.body}\n\n${m.msgButton}: ${url}\n`,
+		html: layout(
+			lang,
+			subject,
+			`<p>${esc(m.msgIntro(t.from, t.title))}</p><p style="white-space:pre-wrap;border-left:3px solid #e3e4ea;padding-left:12px">${esc(t.body)}</p>` + button(lang, url, m.msgButton)
+		)
+	};
+}
+
 export function resetMail(to: string, name: string, url: string, lang: Lang = 'pl'): Mail {
 	const m = dictFor(lang).mail;
 	return {

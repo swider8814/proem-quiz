@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import { send } from '#lib/forms.js';
 	import { panelDict } from '#lib/i18n/panel.js';
 	import Icon from '#lib/Icon.svelte';
-	let { data } = $props();
+	let { data, form } = $props();
 	const D = $derived(panelDict(data.lang));
 	const T = $derived(D.tickets);
 	const S = $derived(D.support);
@@ -21,14 +23,36 @@
 <p class="muted sub">{[S.kinds[tk.kind], fmt(tk.createdAt), ...(tk.onBehalfOfPlayer ? [T.forPlayer] : [])].join(' · ')}</p>
 
 <div class="stack">
-	<div class="card reply" class:none={!tk.reply}>
-		<h2>{S.mineReply}</h2>
-		<p class="body">{tk.reply || S.mineNoReply}</p>
-	</div>
-
 	<div class="card">
 		<h2>{T.description}</h2>
 		<p class="body">{tk.body}</p>
+	</div>
+
+	<div class="card thread">
+		<h2>{T.thread}</h2>
+		{#if tk.messages.length}
+			<ol class="msgs">
+				{#each tk.messages as m (m.id)}
+					<li class="msg msg-{m.role}">
+						<p class="who"><strong>{m.role === 'admin' ? T.roleAdmin : S.mineYou}</strong> <span class="muted">· {fmt(m.at)}</span></p>
+						<p class="body">{m.body}</p>
+					</li>
+				{/each}
+			</ol>
+		{:else}
+			<p class="muted">{S.mineNoReply}</p>
+		{/if}
+		<form method="POST" action="?/message" class="compose" use:enhance={send({ reset: true })}>
+			<label for="mine-msg">{S.mineWrite}</label>
+			<p class="hint" id="mine-msg-hint">{S.mineWriteHint}</p>
+			<textarea id="mine-msg" name="body" rows="4" maxlength="5000" required aria-describedby="mine-msg-hint" value={form && 'body' in form ? String(form.body ?? '') : ''}></textarea>
+			<div class="row">
+				<button>{S.mineSend}</button>
+				<p class="msg-status" role="status">
+					{#if form && 'sent' in form}<span class="success">{form.sent}</span>{:else if form && 'error' in form}<span class="error">{form.error}</span>{/if}
+				</p>
+			</div>
+		</form>
 	</div>
 
 	{#if tk.shot}
@@ -59,9 +83,17 @@
 	.stack .card { margin: 0; }
 	h2 { font-size: 1rem; margin: 0 0 0.6rem; }
 	.body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
-	.reply { border-left: 3px solid var(--text); }
-	.reply.none { border-left-color: var(--line-strong); }
-	.reply.none .body { color: var(--muted); }
+	.msgs { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+	.msg { padding: 0.65rem 0.85rem; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+	.msg-admin { border-left: 3px solid var(--text); background: var(--soft); }
+	.msg .who { margin: 0 0 0.25rem; font-size: 0.9rem; }
+	.compose { border-top: 1px solid var(--line); padding-top: 1rem; }
+	.compose label { font-weight: 600; }
+	.compose .hint { margin: 0.15rem 0 0.4rem; font-size: 0.87rem; color: var(--muted); }
+	.compose textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 6rem; }
+	.compose .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.75rem; }
+	.compose button { min-height: 44px; }
+	.msg-status { margin: 0; }
 	.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; }
 	.pin { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
 	.shot { display: inline-block; border-radius: 6px; line-height: 0; }
