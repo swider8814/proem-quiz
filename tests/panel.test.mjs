@@ -86,13 +86,13 @@ try {
 	const s3 = await adm2.req(`${themeUrl}?/save`, { method: 'POST', form: { theme: JSON.stringify({ ...good, headingFont: 'Comic Sans' }) } });
 	ok(s3.status === 400, 'czcionka spoza listy odrzucona');
 
-	// Logo organizacji – publiczne; zdjęcie spoza ustawień – nie
+	// Nowe zdjęcie nie jest publiczne, dopóki nie trafi do motywu
 	const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 	const logo = JSON.parse((await upload(adm2, png, 'logo.png')).text);
 	ok((await B().req(`/media/${logo.id}`, { raw: true })).status === 404, 'nowe zdjęcie nie jest publiczne');
+	// Karty organizacji w Ustawieniach już nie ma (nagłówek panelu zawsze pokazuje logo Proem Quiz): stary formularz odrzucony.
 	const st = await adm2.req('/panel/settings', { method: 'POST', form: { orgName: 'Fundacja Proem', orgLogo: logo.id } });
-	ok(st.status === 200, 'zapis ustawień organizacji');
-	ok((await B().req(`/media/${logo.id}`, { raw: true })).status === 200, 'logo organizacji jest publiczne');
+	ok(st.status === 400 && (await B().req(`/media/${logo.id}`, { raw: true })).status === 404, 'stary formularz organizacji odrzucony, zdjęcie dalej niepubliczne');
 	// Motyw z ciemnym tłem i dwoma logo: lista motywów pokazuje logo „na ciemne tło”
 	{
 		const lightLogo = JSON.parse((await upload(adm2, png, 'logo-jasne.png')).text);
@@ -158,7 +158,7 @@ try {
 		fs.rmSync(tmp, { recursive: true, force: true });
 	}
 	const panel = await adm2.req('/panel');
-	ok(panel.text.includes(`/media/${logo.id}`), 'logo w nagłówku panelu');
+	ok(panel.text.includes('<img src="/icons/icon.svg"') && !panel.text.includes(`/media/${logo.id}`), 'nagłówek panelu: logo Proem Quiz, nie wgrany obrazek');
 
 	// Domyślny motyw i usuwanie
 	ok((await adm2.req(`${themeUrl}?/makeDefault`, { method: 'POST', form: {} })).status === 200, 'ustawienie motywu jako domyślnego');

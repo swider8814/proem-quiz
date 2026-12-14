@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { db, schema } from './db/index.js';
 import { newId } from './auth/crypto.js';
 import { THEME_DECORS, type ThemeColors, type ThemeStyle } from './db/schema.js';
@@ -85,25 +85,4 @@ export function themeUsage(): Map<string, number> {
 	const out = new Map<string, number>();
 	for (const q of db.select({ t: schema.quizzes.themeId }).from(schema.quizzes).all()) if (q.t) out.set(q.t, (out.get(q.t) ?? 0) + 1);
 	return out;
-}
-
-// ── Ustawienia organizacji ───────────────────────────────────────────────
-
-export function getSettings() {
-	const rows = db.select().from(schema.appSettings).where(inArray(schema.appSettings.key, ['org_name', 'org_logo_media_id'])).all();
-	const m = new Map(rows.map((r) => [r.key, r.value]));
-	return { orgName: m.get('org_name') ?? 'Proem', orgLogo: m.get('org_logo_media_id') ?? null };
-}
-
-export function saveSettings(orgName: string, orgLogo: string | null) {
-	if (orgLogo && !validImage(orgLogo)) return { error: 'logoImage' as const };
-	db.transaction(() => {
-		db.insert(schema.appSettings).values({ key: 'org_name', value: orgName }).onConflictDoUpdate({ target: schema.appSettings.key, set: { value: orgName } }).run();
-		if (orgLogo) {
-			db.insert(schema.appSettings).values({ key: 'org_logo_media_id', value: orgLogo }).onConflictDoUpdate({ target: schema.appSettings.key, set: { value: orgLogo } }).run();
-		} else {
-			db.delete(schema.appSettings).where(eq(schema.appSettings.key, 'org_logo_media_id')).run();
-		}
-	});
-	return { ok: true };
 }
