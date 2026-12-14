@@ -64,11 +64,15 @@ const dictFor = (lang: Lang) => panelDict(langOf(lang));
 
 function layout(lang: Lang, title: string, bodyHtml: string) {
 	const t = dictFor(lang);
-	return `<!doctype html><html lang="${langOf(lang)}"><body style="margin:0;background:#f6f6f8;font-family:Arial,sans-serif;color:#1d1d27">
-<div style="max-width:520px;margin:24px auto;background:#fff;border:1px solid #e3e4ea;border-radius:12px;padding:28px">
+	// Odstęp wokół białego pudełka robi komórka tabeli (padding), nie margin na <div>: część programów
+	// pocztowych (m.in. aplikacja Gmail, Outlook) ignoruje margin i pudełko dotykało górnej i dolnej krawędzi.
+	return `<!doctype html><html lang="${langOf(lang)}"><body style="margin:0;padding:0;background:#f6f6f8;font-family:Arial,sans-serif;color:#1d1d27">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f6f6f8;border-collapse:collapse"><tr><td style="padding:24px 12px">
+<div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e3e4ea;border-radius:12px;padding:28px">
 <h1 style="font-size:20px;margin:0 0 16px">${esc(title)}</h1>${bodyHtml}
 <p style="font-size:12px;color:#666a7a;margin-top:28px">${esc(t.mail.footer)}</p>
-</div></body></html>`;
+</div>
+</td></tr></table></body></html>`;
 }
 
 const button = (lang: Lang, url: string, label: string) =>
