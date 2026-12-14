@@ -14,6 +14,9 @@
 		seenHere.delete(id);
 	}
 
+	/** Czy na stronie działa przewodnik – np. okno prowadzącego wyłącza wtedy swoje skróty klawiszowe. */
+	export const tourRunning = () => running;
+
 	const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 </script>
 

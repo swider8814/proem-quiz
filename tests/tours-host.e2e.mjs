@@ -69,6 +69,16 @@ try {
 	ok((await phone.locator(POP).count()) === 0, 'telefon gracza: bez przewodnika');
 	await h.waitForSelector('.players li');
 	ok((await h.locator(POP).count()) === 1, 'dołączenie gracza nie zamyka przewodnika');
+	// Spacja na przycisku dymka (jest na nim fokus) obsługuje przewodnik, a nie skrót „Dalej” prowadzącego.
+	await h.click(`${POP} .pq-tour-back`);
+	await h.waitForFunction(() => document.querySelector('.pq-tour-count')?.textContent === 'Krok 2 z 3');
+	await h.focus(`${POP} .pq-tour-next`);
+	await h.keyboard.press('Space');
+	await h.waitForFunction(() => document.querySelector('.pq-tour-count')?.textContent === 'Krok 3 z 3');
+	await h.keyboard.press('ArrowRight');
+	await h.keyboard.press('PageDown');
+	await h.waitForTimeout(500);
+	ok((await h.locator('.pin').count()) === 1, 'Spacja i strzałki przy otwartym przewodniku nie startują gry');
 	const saved = h.waitForResponse((r) => r.url().endsWith('/panel/api/tours') && r.request().method() === 'POST');
 	await h.evaluate(() => document.querySelector('.controls .g-btn.primary')?.click());
 	await saved;

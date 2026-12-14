@@ -8,7 +8,7 @@
 	import Shape from './Shape.svelte';
 	import Icon from '#lib/Icon.svelte';
 	import RowMenu from '#lib/RowMenu.svelte';
-	import Tour from '#lib/tour/Tour.svelte';
+	import Tour, { tourRunning } from '#lib/tour/Tour.svelte';
 	import { HOST_TOUR } from '#lib/tour/ids.js';
 	import Medal from './Medal.svelte';
 	import Avatar from './Avatar.svelte';
@@ -87,6 +87,7 @@
 	const tours = $derived(page.data.tours as { enabled: boolean; seen: string[] } | undefined);
 	let hostTour = $state<ReturnType<typeof Tour>>();
 	let tourTried = false;
+	let tourTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
 		const st = hs?.state;
 		if (!hostTour || !st) return;
@@ -94,9 +95,16 @@
 			if (tourTried) return;
 			tourTried = true;
 			// Po wejściu poczekalni (animacja widoku ok. 450 ms) – dymek wskazuje elementy na ich miejscu.
-			setTimeout(() => void hostTour?.autoStart(), 700);
-		} else hostTour.stop();
+			// Gra mogła już ruszyć w tym czasie – wtedy nie startujemy (review Codexa).
+			tourTimer = setTimeout(() => {
+				if (hs?.state === 'lobby') void hostTour?.autoStart();
+			}, 700);
+		} else {
+			clearTimeout(tourTimer);
+			hostTour.stop();
+		}
 	});
+	$effect(() => () => clearTimeout(tourTimer));
 	let offset = $state(0);
 	let now = $state(Date.now());
 	let answered = $state({ count: 0, total: 0 });
@@ -851,6 +859,8 @@
 		// Otwarte okno z pytaniem (np. „Usunąć gracza?”): skróty gry nie działają – Spacja ma kliknąć
 		// zaznaczony przycisk okna, a nie przejść do następnego pytania (review Codexa).
 		if (dialogState.current || (e.target as HTMLElement)?.closest?.('dialog')) return;
+		// Przewodnik w poczekalni: Spacja i strzałki obsługują dymek, a nie start gry (review Codexa).
+		if (tourRunning()) return;
 		if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'PageDown') {
 			e.preventDefault();
 			// Pilot/klawiatura działa też, gdy aktywne jest okno widzów – polecenie idzie do prowadzącego.
