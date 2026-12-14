@@ -384,7 +384,7 @@ export function setTicketRecipients(ids: unknown): number | null {
  * Udana wysyłka = wpis „mail” w historii. Nie rzuca: błąd wysyłki ani zapisu historii nie cofa zgłoszenia.
  * Zwraca liczbę wysłanych maili.
  */
-export async function notifyAdminsAboutTicket(idRaw: unknown): Promise<number> {
+export async function notifyAdminsAboutTicket(idRaw: unknown, origin?: string): Promise<number> {
 	let sent = 0;
 	try {
 		// Import na żądanie: zapis i walidacja zgłoszeń (i ich testy) nie ładują modułu maili ani słowników panelu.
@@ -402,10 +402,12 @@ export async function notifyAdminsAboutTicket(idRaw: unknown): Promise<number> {
 			kind: ticket.kind,
 			title: ticket.title,
 			body: ticket.body,
-			from: author ? `${ticket.authorName ?? ''} <${author.email}>`.trim() : '—',
+			from: author ? fromLabel(ticket.authorName, author.email) : '—',
 			pin: ticket.pin,
 			quiz: quiz?.title ?? null,
-			onBehalfOfPlayer: ticket.onBehalfOfPlayer
+			onBehalfOfPlayer: ticket.onBehalfOfPlayer,
+			hasShot: !!ticket.screenshotMediaId,
+			url: origin ? `${origin}/panel/support/${ticket.id}` : undefined
 		};
 		for (const admin of ticketRecipients()) {
 			try {
@@ -444,7 +446,10 @@ export function deleteTicket(idRaw: unknown): boolean {
  * Nie dostaje go konto zablokowane, usunięte ani z nieprzyjętym zaproszeniem. Udana wysyłka = wpis „mail”
  * w historii (actorId: admin, który zmienił zgłoszenie). Nie rzuca. Zwraca true, gdy mail wyszedł.
  */
-export async function notifyReporter(idRaw: unknown, actorId: string | null, origin: string, message: string): Promise<boolean> {
+/** „Marta Nowak (marta@…)” – nadawca w mailach do adminów. */
+const fromLabel = (name: string | null | undefined, email: string) => (name?.trim() ? `${name.trim()} (${email})` : email);
+
+export async function notifyReporter(idRaw: unknown, actorId: string | null, origin: string, message: string, closedNow = false): Promise<boolean> {
 	try {
 		const ticket = getTicket(idRaw);
 		if (!ticket?.authorId) return false;
@@ -457,7 +462,7 @@ export async function notifyReporter(idRaw: unknown, actorId: string | null, ori
 		if (!author) return false;
 		const { sendMail, ticketReplyMail } = await import('./mail.js');
 		const url = `${origin}/panel/support/mine/${ticket.id}`;
-		const ok = await sendMail(ticketReplyMail(author.email, { id: ticket.id, title: ticket.title, status: ticket.status, reply: message }, url, author.locale));
+		const ok = await sendMail(ticketReplyMail(author.email, { id: ticket.id, title: ticket.title, status: ticket.status, reply: message, closedNow }, url, author.locale));
 		if (ok) logTicketMail(ticket.id, actorId, author.email);
 		return ok;
 	} catch (e) {
@@ -477,7 +482,7 @@ export async function notifyAdminsAboutMessage(idRaw: unknown, origin: string, m
 		if (!ticket) return 0;
 		const { sendMail, ticketMessageMail } = await import('./mail.js');
 		const author = ticket.authorId ? db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, ticket.authorId)).get() : undefined;
-		const from = author ? `${ticket.authorName ?? ''} <${author.email}>`.trim() : '—';
+		const from = author ? fromLabel(ticket.authorName, author.email) : '—';
 		const url = `${origin}/panel/support/${ticket.id}`;
 		for (const admin of ticketRecipients()) {
 			try {
