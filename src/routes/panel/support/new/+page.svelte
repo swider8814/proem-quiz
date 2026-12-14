@@ -290,12 +290,12 @@
 							<span class="no">#{tk.id}</span>
 							<span class="t">{tk.title}</span>
 							<span class="st st-{tk.status}"><span class="dot" aria-hidden="true"></span>{T.statuses[tk.status]}</span>
-							<span class="d muted">{fmtDate(tk.createdAt)}</span>
+							<span class="d muted">{fmtDate(tk.createdAt)}{#if tk.last?.role === 'admin'} · <strong class="new-reply">{S.mineNew}</strong>{/if}</span>
 							<Icon name="chevronDown" size="1.1em" weight={2} />
 						</summary>
 						<div class="more">
-							<p class="lbl">{S.mineReply}</p>
-							<p class="reply" class:none={!tk.reply}>{tk.reply || S.mineNoReply}</p>
+							<p class="lbl">{tk.last ? `${S.mineLast} (${tk.last.role === 'admin' ? T.roleAdmin : S.mineYou})` : S.mineLast}</p>
+							<p class="reply" class:none={!tk.last}>{tk.last?.body || S.mineNoReply}</p>
 							<a href="/panel/support/mine/{tk.id}">{S.mineOpen}</a>
 						</div>
 					</details>
@@ -359,6 +359,7 @@
 	.more .lbl { margin: 0 0 0.2rem; font-size: 0.85rem; font-weight: 600; }
 	.reply { margin: 0 0 0.5rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 	.reply.none { color: var(--muted); }
+	.new-reply { color: var(--text); font-weight: 600; }
 	.more a { display: inline-flex; align-items: center; min-height: 44px; }
 	.st { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.65rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
 	.st .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; }

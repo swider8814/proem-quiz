@@ -19,11 +19,9 @@
 		: h.action;
 
 	let status = $state(data.ticket.status);
-	let reply = $state(data.ticket.reply);
-	// Po zapisie serwer odsyła nowe dane – pola wracają do zapisanego stanu.
+	// Po zapisie serwer odsyła nowe dane – lista statusu wraca do zapisanego stanu.
 	$effect(() => {
 		status = data.ticket.status;
-		if (!form?.error) reply = data.ticket.reply;
 	});
 	let statusEl: HTMLElement | undefined = $state();
 	const after = () => statusEl?.focus();
@@ -51,6 +49,32 @@
 		<div class="card">
 			<h2>{T.description}</h2>
 			<p class="body">{tk.body}</p>
+		</div>
+
+		<div class="card thread">
+			<h2>{T.thread}</h2>
+			{#if tk.messages.length}
+				<ol class="msgs">
+					{#each tk.messages as m (m.id)}
+						<li class="msg msg-{m.role}">
+							<p class="who"><strong>{m.role === 'admin' ? (m.author ?? T.roleAdmin) : (tk.author ?? T.deletedUser)}</strong> <span class="muted">· {m.role === 'admin' ? T.roleAdmin : T.roleReporter} · {fmt(m.at)}</span></p>
+							<p class="body">{m.body}</p>
+						</li>
+					{/each}
+				</ol>
+			{:else}
+				<p class="muted">{T.threadEmpty}</p>
+			{/if}
+			<form method="POST" action="?/message" class="compose" use:enhance={send({ after })}>
+				<label for="tk-msg">{T.write}</label>
+				<p class="hint" id="tk-msg-hint">{T.writeHint}</p>
+				<textarea id="tk-msg" name="body" rows="4" maxlength="5000" required aria-describedby="tk-msg-hint" value={form && 'body' in form ? String(form.body ?? '') : ''}></textarea>
+				{#if tk.author}<label class="check notify"><input type="checkbox" name="notify" checked />{T.notify}</label>{/if}
+				<div class="buttons">
+					<button>{T.sendMsg}</button>
+					{#if tk.status !== 'closed'}<button class="secondary" name="then" value="close">{T.sendClose}</button>{/if}
+				</div>
+			</form>
 		</div>
 
 		{#if tk.shot}
@@ -98,16 +122,13 @@
 			<select id="tk-status" name="status" bind:value={status}>
 				{#each STATUSES as s (s)}<option value={s}>{T.statuses[s]}</option>{/each}
 			</select>
-			<label for="tk-reply">{T.reply}</label>
-			<textarea id="tk-reply" name="reply" rows="6" maxlength="5000" bind:value={reply}></textarea>
-			{#if tk.author}<label class="check notify"><input type="checkbox" name="notify" checked />{T.notify}</label>{/if}
 			<div class="buttons">
+				<button class="secondary">{T.saveStatus}</button>
 				{#if tk.status === 'closed'}
 					<button formaction="?/reopen">{T.reopen}</button>
 				{:else}
 					<button formaction="?/close">{T.close}</button>
 				{/if}
-				<button class="secondary">{T.save}</button>
 			</div>
 		</form>
 		<form method="POST" action="?/delete" class="del" use:enhance={send({ confirm: () => ({ message: T.deleteConfirm(tk.id), confirmLabel: T.delete, icon: 'trash' }) })}>
@@ -117,6 +138,18 @@
 </div>
 
 <style>
+	.msgs { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+	.msg { padding: 0.65rem 0.85rem; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+	.msg-admin { border-left: 3px solid var(--text); background: var(--soft); }
+	.msg .who { margin: 0 0 0.25rem; font-size: 0.9rem; overflow-wrap: anywhere; }
+	.msg .body { margin: 0; }
+	.compose { border-top: 1px solid var(--line); padding-top: 1rem; }
+	.compose label[for] { font-weight: 600; }
+	.compose .hint { margin: 0.15rem 0 0.4rem; font-size: 0.87rem; color: var(--muted); }
+	.compose textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 6rem; }
+	.compose .notify { margin-top: 0.6rem; font-size: 0.93rem; }
+	.compose .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+	.compose .buttons button { width: auto; flex: 0 0 auto; min-height: 44px; }
 	.back { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; color: var(--muted); text-decoration: none; font-size: 0.93rem; }
 	@media (hover: hover) { .back:hover { color: var(--text); } }
 	.title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
@@ -148,7 +181,6 @@
 	.actions label { margin-top: 0.75rem; }
 	.actions label:first-child { margin-top: 0; }
 	textarea { resize: vertical; min-height: 8rem; }
-	.actions .notify { margin-top: 0.6rem; font-size: 0.93rem; }
 	.buttons { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem; }
 	.del { align-self: flex-start; }
 	.del button { display: inline-flex; align-items: center; gap: 0.45rem; }

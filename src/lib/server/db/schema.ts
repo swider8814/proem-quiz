@@ -378,6 +378,8 @@ export type SupportKind = (typeof SUPPORT_KINDS)[number];
 export const SUPPORT_STATUSES = ['new', 'in_progress', 'closed'] as const;
 export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
 export const SUPPORT_EVENT_ACTIONS = ['created', 'status', 'reply', 'mail'] as const;
+export const SUPPORT_MESSAGE_ROLES = ['admin', 'reporter'] as const;
+export type SupportMessageRole = (typeof SUPPORT_MESSAGE_ROLES)[number];
 export type SupportEventAction = (typeof SUPPORT_EVENT_ACTIONS)[number];
 /** Dane techniczne (przeglądarka, adres strony, wersja…) – płaski obiekt, przycięty przez support.ts. */
 export type SupportTech = Record<string, string | number | boolean | null>;
@@ -419,4 +421,21 @@ export const supportTicketEvents = sqliteTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('support_ticket_events_ticket_idx').on(t.ticketId)]
+);
+
+// Rozmowa w zgłoszeniu (#250): wiadomości admina i zgłaszającego, od najstarszej. role zapisana przy wysłaniu
+// (późniejsza zmiana roli konta nie przestawia starych wiadomości). author_id = null: konto usunięte.
+export const supportMessages = sqliteTable(
+	'support_messages',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		ticketId: integer('ticket_id')
+			.notNull()
+			.references(() => supportTickets.id, { onDelete: 'cascade' }),
+		authorId: text('author_id').references(() => users.id, { onDelete: 'set null' }),
+		role: text('role', { enum: SUPPORT_MESSAGE_ROLES }).notNull(),
+		body: text('body').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('support_messages_ticket_idx').on(t.ticketId)]
 );

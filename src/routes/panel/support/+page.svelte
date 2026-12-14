@@ -42,7 +42,7 @@
 						<td class="no">#{tk.id}</td>
 						<td class="what">
 							<a href="/panel/support/{tk.id}">{tk.title}</a>
-							<span class="meta"><span class="tag">{D.support.kinds[tk.kind]}</span>{#if tk.hasShot}<span class="muted shot"><Icon name="image" size="1em" />{T.withShot}</span>{/if}{#if tk.onBehalfOfPlayer}<span class="muted">{T.forPlayer}</span>{/if}</span>
+							<span class="meta"><span class="tag">{D.support.kinds[tk.kind]}</span>{#if tk.awaiting}<strong class="awaiting">{T.awaiting}</strong>{/if}{#if tk.hasShot}<span class="muted shot"><Icon name="image" size="1em" />{T.withShot}</span>{/if}{#if tk.onBehalfOfPlayer}<span class="muted">{T.forPlayer}</span>{/if}</span>
 						</td>
 						<td class="who">{tk.author ?? T.deletedUser}</td>
 						<td class="muted nowrap date">{fmt(tk.createdAt)}</td>
@@ -85,6 +85,7 @@
 		.no { grid-area: no; } .stc { grid-area: st; justify-self: end; } .what { grid-area: what; } .who { grid-area: who; } .date { grid-area: date; justify-self: end; }
 		.who, .date { font-size: 0.87rem; color: var(--muted); }
 	}
+	.awaiting { color: var(--text); font-size: 0.85rem; }
 	.shot { display: inline-flex; align-items: center; gap: 0.25rem; }
 	.st { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.65rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
 	.st .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; }

@@ -24,7 +24,7 @@ const str = (v: FormDataEntryValue | null) => (typeof v === 'string' ? v : '');
 
 /** „Moje zgłoszenia”: tylko zgłoszenia tej osoby i tylko to, co ją dotyczy (bez historii adminów). */
 function myTickets(userId: string) {
-	return listTickets({ authorId: userId }).items.map((i) => ({ id: i.id, kind: i.kind, title: i.title, status: i.status, reply: i.adminReply, createdAt: i.createdAt.getTime() }));
+	return listTickets({ authorId: userId }).items.map((i) => ({ id: i.id, kind: i.kind, title: i.title, status: i.status, last: i.lastMessage ? { role: i.lastMessage.role, body: i.lastMessage.body } : null, createdAt: i.createdAt.getTime() }));
 }
 
 export const load: PageServerLoad = ({ locals }) => {

@@ -181,5 +181,24 @@ const rs = s.createTicket('u_autor', { ...valid, title: 'Ze zrzutem', screenshot
 ok(rs.ok && s.getTicket(rs.id)?.screenshotMediaId === 'med_moj_obraz001', 'zrzut: własny obraz zapisany przy zgłoszeniu');
 ok(rs.ok && s.deleteTicket(rs.id) && !db.select().from(schema.media).where(eq(schema.media.id, 'med_moj_obraz001')).get(), 'zrzut: usunięcie zgłoszenia usuwa plik');
 
+// ── Rozmowa (#250): statusy przy wiadomościach ───────────────────────────
+const rm = s.createTicket('u_autor', { ...valid, title: 'Rozmowa' }, { reserved: true });
+if (rm.ok) {
+	const st = () => s.getTicket(rm.id)?.status;
+	ok(s.addMessage(rm.id, 'u_autor', 'reporter', 'Dopisek') .ok && st() === 'new', 'dopisek zgłaszającego przy „Nowe” – status bez zmian');
+	ok(s.addMessage(rm.id, null, 'admin', 'Odpowiedź').ok && st() === 'in_progress', 'pierwsza wiadomość admina: „Nowe” → „W toku”');
+	s.updateTicket(rm.id, null, { status: 'closed' });
+	ok(s.addMessage(rm.id, null, 'admin', 'Po zamknięciu').ok && st() === 'closed', 'wiadomość admina przy „Zamknięte” – zostaje zamknięte');
+	ok(s.addMessage(rm.id, 'u_autor', 'reporter', 'Wracam').ok && st() === 'in_progress' && !s.getTicket(rm.id)?.closedAt, 'dopisek zgłaszającego przy „Zamknięte” → „W toku”');
+	const msgs = s.getTicket(rm.id)?.messages ?? [];
+	ok(msgs.map((m) => m.role).join() === 'reporter,admin,admin,reporter', 'rozmowa od najstarszej, role zapisane');
+	ok(!s.addMessage(rm.id, null, 'admin', '   ').ok && !s.addMessage(rm.id, null, 'admin', 'a'.repeat(5001)).ok && !s.addMessage(rm.id, null, 'admin', { t: 1 }).ok, 'pusta, za długa albo nie-tekst → odrzucona');
+	ok(!s.addMessage(99999, null, 'admin', 'x').ok, 'brak zgłoszenia → odrzucona');
+	const n = s.listTickets({ authorId: 'u_autor' }).items.find((i) => i.id === rm.id)?.lastMessage;
+	ok(n?.role === 'reporter' && n.body === 'Wracam', 'lista: ostatnia wiadomość');
+	s.deleteTicket(rm.id);
+	ok(!db.select().from(schema.supportMessages).all().some((m) => m.ticketId === rm.id), 'usunięcie zgłoszenia usuwa rozmowę');
+}
+
 fs.rmSync(dir, { recursive: true, force: true });
 process.exit(finish() ? 1 : 0);

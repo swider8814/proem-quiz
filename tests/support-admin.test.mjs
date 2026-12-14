@@ -37,10 +37,10 @@ try {
 	const view = (await admin.req(`${LIST}/1`)).text;
 	ok(view.includes('Opis: Brak dźwięku w drugim pytaniu') && view.includes('135790'), 'widok: opis i PIN');
 	ok(view.includes('Zgłoszenie utworzone') && view.includes('E-mail do admin-lista@example.test'), 'historia: utworzenie i mail do admina');
-	const saved = await admin.req(`${LIST}/1?/save`, { method: 'POST', form: { status: 'in_progress', reply: 'Sprawdzamy na projektorze.' } });
-	ok(saved.status === 200, 'zapis statusu i odpowiedzi');
+	const saved = await admin.req(`${LIST}/1?/message`, { method: 'POST', form: { body: 'Sprawdzamy na projektorze.' } });
+	ok(saved.status === 200, 'wiadomość admina w rozmowie');
 	const v2 = (await admin.req(`${LIST}/1`)).text;
-	ok(v2.includes('Status: W toku') && v2.includes('Odpowiedź zapisana') && v2.includes('Sprawdzamy na projektorze.'), 'historia: zmiana statusu i odpowiedź');
+	ok(v2.includes('Status: W toku') && v2.includes('Sprawdzamy na projektorze.') && v2.includes('Rozmowa'), 'pierwsza wiadomość admina: „Nowe” → „W toku” (historia) i wiadomość w rozmowie');
 	ok(rows((await admin.req(`${LIST}?status=new`)).text).join() === '3,2', 'filtr „Nowe”');
 	ok(rows((await admin.req(`${LIST}?status=in_progress`)).text).join() === '1', 'filtr „W toku”');
 
@@ -55,8 +55,10 @@ try {
 	ok(bad.status === 400, 'nieznany status → 400');
 	// Przeglądarka wysyła końce linii jako CRLF – odpowiedź z 5000 znaków (po normalizacji) musi przejść.
 	const crlf = ('a'.repeat(99) + '\r\n').repeat(50).slice(0, -2);
-	ok((await admin.req(`${LIST}/1?/save`, { method: 'POST', form: { status: 'in_progress', reply: crlf } })).status === 200, 'odpowiedź 5000 znaków z CRLF → zapisana');
-	ok((await admin.req(`${LIST}/1?/save`, { method: 'POST', form: { status: 'in_progress', reply: 'a'.repeat(5001) } })).status === 400, 'odpowiedź ponad limit → 400');
+	ok((await admin.req(`${LIST}/1?/message`, { method: 'POST', form: { body: crlf } })).status === 200, 'wiadomość 5000 znaków z CRLF → zapisana');
+	ok((await admin.req(`${LIST}/1?/message`, { method: 'POST', form: { body: 'a'.repeat(5001) } })).status === 400, 'wiadomość ponad limit → 400');
+	ok((await admin.req(`${LIST}/1?/message`, { method: 'POST', form: { body: '   ' } })).status === 400, 'pusta wiadomość → 400');
+	ok((await author.req(`${LIST}/1?/message`, { method: 'POST', form: { body: 'x' } })).status === 403, 'autor nie pisze jako admin (403)');
 	ok((await admin.req(`${LIST}/999`)).status === 404 && (await admin.req(`${LIST}/abc`)).status === 404, 'brak zgłoszenia / zły numer → 404');
 
 	// ── Usuwanie ────────────────────────────────────────────────────────
