@@ -5,7 +5,8 @@
 import { chromium, devices } from 'playwright-core';
 import { finish, makeAdmin, makeAuthor, ok, startServer, waitForHydration } from './_helpers.mjs';
 
-const srv = await startServer({ MAIL_TEST_OUTBOX: '1' });
+// Bez skonfigurowanej poczty – komunikat nie może obiecywać maila, którego nie było.
+const srv = await startServer();
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 try {
 	const { browser: admin } = await makeAdmin(srv, 'admin-rozmowa@example.test');
@@ -38,7 +39,8 @@ try {
 	await r.click('.compose button');
 	await r.waitForFunction(() => document.querySelectorAll('.msgs .msg').length === 2);
 	ok((await r.inputValue('#mine-msg')) === '', 'zgłaszający: po wysłaniu pole puste');
-	ok((await r.locator('.msg-status').textContent())?.includes('Wysłane.'), 'zgłaszający: komunikat „Wysłane.”');
+	const st = (await r.locator('.msg-status').textContent()) ?? '';
+	ok(st.includes('Wysłane.') && !st.includes('e-mail'), `zgłaszający bez poczty: „Wysłane.” bez obietnicy maila (${st.trim()})`);
 	// Błąd (za długa wiadomość, pominięty maxlength) – tekst zostaje w polu.
 	await r.evaluate(() => { const t = document.querySelector('#mine-msg'); t.removeAttribute('maxlength'); t.value = 'x'.repeat(5001); });
 	await r.click('.compose button');

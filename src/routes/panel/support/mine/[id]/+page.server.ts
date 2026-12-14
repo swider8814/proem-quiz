@@ -56,7 +56,8 @@ export const actions: Actions = {
 			if (res.error === 'not_found') error(404, panelDict(locals.lang).tickets.notFound);
 			return fail(400, { error: panelDict(locals.lang).tickets.errMsg, body });
 		}
-		await notifyAdminsAboutMessage(params.id, url.origin, body.trim());
-		return { sent: S.mineSent };
+		// Wiadomość zapisana niezależnie od maila; o mailu mówimy tylko, gdy naprawdę wyszedł (review Codexa).
+		const mailed = await notifyAdminsAboutMessage(params.id, url.origin, body.trim());
+		return { sent: mailed > 0 ? `${S.mineSent} ${S.mineNotified}` : S.mineSent };
 	}
 };

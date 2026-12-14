@@ -40,7 +40,7 @@ try {
 
 	// ── Rozmowa: dopisek zgłaszającego (#250) ───────────────────────────────
 	const add = await ala.req(`${MINE}/1?/message`, { method: 'POST', form: { body: 'Głośniki były włączone, ale bez dźwięku.' } });
-	ok(add.status === 200 && add.text.includes('Wysłane.'), 'zgłaszający dopisuje wiadomość');
+	ok(add.status === 200 && add.text.includes('Wysłane.') && add.text.includes('Administratorzy dostali e-mail.'), 'zgłaszający dopisuje wiadomość; komunikat o mailu, gdy wyszedł');
 	const v2 = (await ala.req(`${MINE}/1`)).text;
 	ok(v2.indexOf('Sprawdzamy głośniki w sali.') < v2.indexOf('Głośniki były włączone'), 'rozmowa od najstarszej wiadomości');
 	ok((await admin.req('/panel/support/1')).text.includes('Głośniki były włączone, ale bez dźwięku.'), 'admin widzi dopisek');
