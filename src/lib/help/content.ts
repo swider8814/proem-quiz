@@ -21,7 +21,7 @@ export const HELP: HelpSection[] = [
 			],
 			tips: [
 				'Zapomniane hasło: na stronie logowania kliknij „Nie pamiętasz hasła?” – link przyjdzie e-mailem.',
-				'Przy pierwszym wejściu do panelu przewodnik pokaże listę quizów, przycisk **Utwórz quiz** i Pomoc. Gdy go zamkniesz albo klikniesz **Pomiń**, sam już nie wróci. Chcesz go zobaczyć jeszcze raz? Kliknij **Pokaż przewodnik jeszcze raz** na górze Pomocy.'
+				'Przy pierwszym wejściu do panelu przewodnik pokaże listę quizów, przycisk **Utwórz quiz** i Pomoc. Gdy go zamkniesz albo klikniesz **Pomiń**, sam już nie wróci. Chcesz go zobaczyć jeszcze raz? Na górze Pomocy kliknij **Przewodniki**, a potem **Panel**.'
 			]
 		},
 		en: {
@@ -36,7 +36,7 @@ export const HELP: HelpSection[] = [
 			],
 			tips: [
 				'Forgot your password? On the sign-in page click “Forgot your password?” – the link arrives by e-mail.',
-				'The first time you open the panel, a guide shows the quiz list, the **Create quiz** button and Help. Once you close it or click **Skip**, it won’t come back on its own. Want to see it again? Click **Show the guide again** at the top of Help.'
+				'The first time you open the panel, a guide shows the quiz list, the **Create quiz** button and Help. Once you close it or click **Skip**, it won’t come back on its own. Want to see it again? At the top of Help click **Guides**, then **Panel**.'
 			]
 		},
 		uk: {
@@ -51,7 +51,7 @@ export const HELP: HelpSection[] = [
 			],
 			tips: [
 				'Забули пароль? На сторінці входу натисніть «Забули пароль?» – посилання прийде ел. поштою.',
-				'Коли ви вперше відкриєте панель, путівник покаже список вікторин, кнопку **Створити вікторину** і Допомогу. Якщо ви закриєте його або натиснете **Пропустити**, сам він більше не з’явиться. Хочете побачити його ще раз? Натисніть **Показати путівник ще раз** угорі Допомоги.'
+				'Коли ви вперше відкриєте панель, путівник покаже список вікторин, кнопку **Створити вікторину** і Допомогу. Якщо ви закриєте його або натиснете **Пропустити**, сам він більше не з’явиться. Хочете побачити його ще раз? Угорі Допомоги натисніть **Путівники**, а потім **Панель**.'
 			]
 		}
 	},
@@ -77,7 +77,7 @@ export const HELP: HelpSection[] = [
 				'Pole **Tłumaczenie / drugi wiersz** pokazuje się pod pytaniem mniejszą czcionką – np. wersja angielska dla lekcji.',
 				'**Suwak**: w polu **Położenie jednostki** wybierasz, czy jednostka stoi przed liczbą, czy po niej, ze spacją albo bez (np. „850 $” albo „$850”).',
 				'Limity plików: audio do 30 MB, obrazki do 20 MB.',
-				'Przy pierwszym otwarciu edytora przewodnik pokaże listę pytań, rodzaj pytania, czas i punkty oraz przycisk **Uruchom grę**. Chcesz go zobaczyć jeszcze raz? Na górze Pomocy kliknij **Pokaż przewodnik po edytorze jeszcze raz**. Przewodnik pokaże się, gdy znowu otworzysz edytor.'
+				'Przy pierwszym otwarciu edytora przewodnik pokaże listę pytań, rodzaj pytania, czas i punkty oraz przycisk **Uruchom grę**. Chcesz go zobaczyć jeszcze raz? Na górze Pomocy kliknij **Przewodniki**, a potem **Edytor quizu**. Przewodnik pokaże się, gdy znowu otworzysz edytor.'
 			]
 		},
 		en: {
@@ -100,7 +100,7 @@ export const HELP: HelpSection[] = [
 				'The **Translation / second line** field appears under the question in a smaller font – e.g. a Polish version for a lesson.',
 				'**Slider**: in **Unit position** you choose whether the unit goes before or after the number, with or without a space (e.g. “850 $” or “$850”).',
 				'File limits: audio up to 30 MB, images up to 20 MB.',
-				'The first time you open the editor, a guide shows the question list, the question type, time and points, and the **Start game** button. Want to see it again? At the top of Help click **Show the editor guide again**. The guide appears the next time you open the editor.'
+				'The first time you open the editor, a guide shows the question list, the question type, time and points, and the **Start game** button. Want to see it again? At the top of Help click **Guides**, then **Quiz editor**. The guide appears the next time you open the editor.'
 			]
 		},
 		uk: {
@@ -123,7 +123,7 @@ export const HELP: HelpSection[] = [
 				'Поле **Переклад / другий рядок** з’являється під питанням меншим шрифтом – напр. український переклад для уроку англійської.',
 				'**Повзунок**: у полі **Розташування одиниці** ви вибираєте, чи одиниця стоїть перед числом чи після нього, з пробілом чи без (напр. «850 $» або «$850»).',
 				'Обмеження файлів: аудіо до 30 МБ, зображення до 20 МБ.',
-				'Коли ви вперше відкриєте редактор, путівник покаже список питань, тип питання, час і бали та кнопку **Почати гру**. Хочете побачити його ще раз? Угорі Допомоги натисніть **Показати путівник по редактору ще раз**. Путівник з’явиться, коли ви знову відкриєте редактор.'
+				'Коли ви вперше відкриєте редактор, путівник покаже список питань, тип питання, час і бали та кнопку **Почати гру**. Хочете побачити його ще раз? Угорі Допомоги натисніть **Путівники**, а потім **Редактор вікторини**. Путівник з’явиться, коли ви знову відкриєте редактор.'
 			]
 		}
 	},
@@ -191,7 +191,7 @@ export const HELP: HelpSection[] = [
 				'Na końcu jest podium, a raport zapisuje się sam.'
 			],
 			tips: [
-				'Przy pierwszej grze w poczekalni pokaże się krótki przewodnik (PIN i kod QR, **Otwórz ekran dla widzów**, **Ustawienia** i start). Widzisz go tylko ty, nie widzowie ani gracze. Żeby zobaczyć go jeszcze raz, kliknij w Pomocy **Pokaż przewodnik w poczekalni gry jeszcze raz**.',
+				'Przy pierwszej grze w poczekalni pokaże się krótki przewodnik (PIN i kod QR, **Otwórz ekran dla widzów**, **Ustawienia** i start). Widzisz go tylko ty, nie widzowie ani gracze. Żeby zobaczyć go jeszcze raz, na górze Pomocy kliknij **Przewodniki**, a potem **Poczekalnia gry**.',
 				'W jednej grze może być do 300 graczy.',
 				'Między pytaniami gracz widzi na telefonie swoje miejsce i to, jak się zmieniło: awans na zielono („W górę o 2 miejsca”), a po spadku zwykły szary tekst („Wcześniej 5. miejsce”). Pod punktami widzi, ile mu brakuje do awansu („Brakuje 16 pkt do awansu”). Na wspólnym ekranie widać tylko awanse.',
 				'W poczekalni gracz widzi na telefonie swoją postać i nick, tak jak widzisz je Ty. Po wysłaniu odpowiedzi widzi, co wybrał („Twoja odpowiedź: …”). Czy odpowiedź jest dobra, dowie się dopiero razem z wynikami na ekranie. Przy suwaku napis „Przesuń suwak” przypomina, że liczba na starcie to tylko środek zakresu. Po ankiecie telefon pokazuje „Wyniki ankiety są na ekranie”.',
@@ -217,7 +217,7 @@ export const HELP: HelpSection[] = [
 				'The game ends with a podium and the report is saved automatically.'
 			],
 			tips: [
-				'At your first game a short guide shows in the lobby (PIN and QR code, **Open audience screen**, **Settings** and start). Only you see it, not the audience or the players. To see it again, click **Show the game lobby guide again** in Help.',
+				'At your first game a short guide shows in the lobby (PIN and QR code, **Open audience screen**, **Settings** and start). Only you see it, not the audience or the players. To see it again, click **Guides** at the top of Help, then **Game lobby**.',
 				'Up to 300 players can join one game.',
 				'Between questions each player sees their place on the phone and how it changed since the last leaderboard: moving up in green (“Up 2 places”), and after dropping a calm grey line (“Previously 5th place”). Below the score they see how many points they need to move up (“16 pts to move up”). The shared screen shows only players moving up.',
 				'In the lobby each player sees their character and nickname on the phone, just as you see them. After sending an answer they see what they picked (“Your answer: …”). Whether it is correct they find out only with the results on the screen. On a slider question “Move the slider” reminds them that the starting number is just the middle of the range. After a poll the phone shows “The poll results are on the screen”.',
@@ -243,7 +243,7 @@ export const HELP: HelpSection[] = [
 				'Наприкінці – п’єдестал, а звіт зберігається автоматично.'
 			],
 			tips: [
-				'Під час першої гри в лобі з’явиться короткий путівник (PIN і QR-код, **Відкрити екран для глядачів**, **Налаштування** і старт). Його бачите лише ви, а не глядачі чи гравці. Щоб побачити його ще раз, натисніть у Довідці **Показати путівник у лобі гри ще раз**.',
+				'Під час першої гри в лобі з’явиться короткий путівник (PIN і QR-код, **Відкрити екран для глядачів**, **Налаштування** і старт). Його бачите лише ви, а не глядачі чи гравці. Щоб побачити його ще раз, угорі Допомоги натисніть **Путівники**, а потім **Лобі гри**.',
 				'В одній грі може бути до 300 гравців.',
 				'Між питаннями гравець бачить на телефоні своє місце і зміну від попереднього рейтингу: підйом – зеленим («Вище на 2 місця»), а після падіння – спокійно, сірим текстом («Раніше на 5-му місці»). Під балами видно, скільки бракує до вищого місця («Ще 16 балів до вищого місця»). На спільному екрані видно лише підйоми.',
 				'У лобі гравець бачить на телефоні свого персонажа й нік – так, як їх бачите ви. Після відповіді він бачить, що обрав («Ваша відповідь: …»). Чи правильна відповідь, він дізнається лише разом із результатами на екрані. У питанні з повзунком напис «Пересуньте повзунок» нагадує, що число на початку – це лише середина діапазону. Після опитування телефон показує «Результати опитування на екрані».',
