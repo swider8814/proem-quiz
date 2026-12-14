@@ -25,7 +25,8 @@
 	// Przewodnik po edytorze: sam przy pierwszym otwarciu edytora (nie w trybie tylko do odczytu). Kroki wskazują
 	// elementy z data-tour; Tour wybiera pierwszy widoczny (telefon: pasek „Pytanie 1 z 3” zamiast listy).
 	// Quiz bez pytań: rodzaj – pole typu nowego pytania, czas i punkty – karta „brak pytań”.
-	const tourSteps = $derived(EDITOR_TOUR.map((k) => ({ selector: `[data-tour="${k}"]`, ...t.tour.editor[k] })));
+	// Krok „czas” zostaje także, gdy pierwsze pytanie to slajd (bez pola czasu) – wtedy sam dymek, bez wskazania.
+	const tourSteps = $derived(EDITOR_TOUR.map((k) => ({ selector: `[data-tour="${k}"]`, ...t.tour.editor[k], keep: k === 'time' })));
 	const S = $derived(t.editor.set);
 	const E = $derived(t.editor);
 	const problemText = (q: EditorQuestion) => problems(q).map((p) => E.problems[p]).join('. ');

@@ -2,7 +2,13 @@
 	import type { TourId } from './ids.js';
 
 	/** Krok przewodnika. selector: najlepiej '[data-tour="…"]'. Teksty to zwykły tekst (bez HTML). */
-	export type TourStep = { selector: string; title: string; text: string };
+	export type TourStep = {
+		selector: string;
+		title: string;
+		text: string;
+		/** Gdy elementu nie ma (np. slajd nie ma pola czasu): pokaż sam dymek zamiast pomijać krok. */
+		keep?: boolean;
+	};
 
 	// Wspólne dla wszystkich <Tour> na stronie: dane z layoutu (seen) nie odświeżają się przy przejściach
 	// w panelu, więc przewodnik zamknięty w tej karcie zapamiętujemy też tutaj. Naraz działa jeden przewodnik.
@@ -70,10 +76,10 @@
 	export async function start(): Promise<boolean> {
 		if (!enabled || running || gone) return false;
 		const list = steps.flatMap((s) => {
-			const el = target(s);
-			return el ? [{ ...s, el }] : [];
+			const el = target(s) ?? undefined;
+			return el || s.keep ? [{ ...s, el }] : [];
 		});
-		if (!list.length) return false;
+		if (!list.some((s) => s.el)) return false;
 		running = true;
 		const seq = ++startSeq;
 		let driver: typeof import('driver.js').driver;
@@ -95,6 +101,42 @@
 		const dropIcons = () => {
 			for (const i of icons) unmount(i);
 			icons = [];
+		};
+
+		// Telefon: dymek to arkusz przyklejony do dołu ekranu (CSS niżej), więc Driver.js – który centruje
+		// element w całym oknie – zostawia go często pod arkuszem albo pod przyklejonym nagłówkiem. Po każdym
+		// kroku przewijamy tak, żeby element był w pasie między nagłówkiem a arkuszem.
+		const sheet = matchMedia('(max-width: 639.98px)');
+		const topInset = () => {
+			let bottom = 0;
+			for (const e of document.elementsFromPoint(innerWidth / 2, 4)) {
+				if (e.closest('.driver-overlay, .driver-popover')) continue;
+				for (let n: Element | null = e; n && n !== document.body; n = n.parentElement) {
+					const pos = getComputedStyle(n).position;
+					if (pos !== 'sticky' && pos !== 'fixed') continue;
+					const r = n.getBoundingClientRect();
+					if (r.top <= 4 && r.height < innerHeight * 0.5) bottom = Math.max(bottom, r.bottom);
+				}
+			}
+			return bottom;
+		};
+		const fitAboveSheet = (el: Element | undefined, d: ReturnType<typeof driver>) => {
+			if (!sheet.matches || !(el instanceof HTMLElement)) return;
+			const pop = document.querySelector('.driver-popover.pq-tour');
+			const bottomLimit = innerHeight - (pop?.getBoundingClientRect().height ?? 0) - 12;
+			const top = topInset() + 12;
+			const r = el.getBoundingClientRect();
+			const room = bottomLimit - top;
+			// Mieści się w pasie – środek pasa; wyższy od pasa – górna krawędź tuż pod nagłówkiem.
+			const want = r.height <= room ? top + (room - r.height) / 2 : top;
+			const delta = r.top - want;
+			if (Math.abs(delta) < 4) return;
+			// Pozycja bezwzględna (scrollY + r.top) – poprawna także w trakcie przewijania Driver.js, które to zastępuje.
+			window.scrollTo({ top: Math.max(0, scrollY + delta), behavior: reduce ? 'auto' : 'smooth' });
+			// Wycięcie w nakładce liczy Driver.js – odświeżamy je po przewinięciu.
+			const done = () => d.refresh();
+			if ('onscrollend' in window && !reduce) window.addEventListener('scrollend', done, { once: true });
+			else requestAnimationFrame(done);
 		};
 
 		const d = driver({
@@ -176,6 +218,8 @@
 
 				requestAnimationFrame(() => next.focus({ preventScroll: true }));
 			},
+			// Po własnym przewinięciu Driver.js (krótka chwila) – dopasowanie do arkusza na telefonie.
+			onHighlighted: (el, _step, opts) => void setTimeout(() => fitAboveSheet(el, opts.driver), 60),
 			onDestroyed: () => {
 				dropIcons();
 				running = false;
