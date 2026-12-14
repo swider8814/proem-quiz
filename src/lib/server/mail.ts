@@ -62,6 +62,18 @@ type Lang = string | null | undefined; // język konta odbiorcy (pl / en / uk; b
 const langOf = (lang: Lang): PanelLang => (isPanelLang(lang) ? lang : 'pl');
 const dictFor = (lang: Lang) => panelDict(langOf(lang));
 
+/**
+ * Znak „Proem Quiz” na górze każdego maila: ikona aplikacji (zwykły obrazek z ORIGIN – część programów pokazuje
+ * obrazki dopiero po zgodzie, więc obok jest nazwa tekstem) i nazwa. Bez ORIGIN – sama nazwa.
+ */
+function brand() {
+	const origin = process.env.ORIGIN?.replace(/\/+$/, '');
+	const icon = origin
+		? `<td style="padding:0 10px 0 0;vertical-align:middle"><img src="${esc(origin)}/icons/icon-192.png" width="32" height="32" alt="" style="display:block;border:0;border-radius:8px"></td>`
+		: '';
+	return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 20px"><tr>${icon}<td style="vertical-align:middle;font-size:16px;font-weight:bold;color:#1d1d27">Proem <span style="color:#666a7a;font-weight:normal">Quiz</span></td></tr></table>`;
+}
+
 function layout(lang: Lang, title: string, bodyHtml: string) {
 	const t = dictFor(lang);
 	// Odstęp wokół białego pudełka robi komórka tabeli (padding), nie margin na <div>: część programów
@@ -69,6 +81,7 @@ function layout(lang: Lang, title: string, bodyHtml: string) {
 	return `<!doctype html><html lang="${langOf(lang)}"><body style="margin:0;padding:0;background:#f6f6f8;font-family:Arial,sans-serif;color:#1d1d27">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f6f6f8;border-collapse:collapse"><tr><td style="padding:24px 12px">
 <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e3e4ea;border-radius:12px;padding:28px">
+${brand()}
 <h1 style="font-size:20px;margin:0 0 16px">${esc(title)}</h1>${bodyHtml}
 <p style="font-size:12px;color:#666a7a;margin-top:28px">${esc(t.mail.footer)}</p>
 </div>
