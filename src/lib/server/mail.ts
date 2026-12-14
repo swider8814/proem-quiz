@@ -63,13 +63,15 @@ const langOf = (lang: Lang): PanelLang => (isPanelLang(lang) ? lang : 'pl');
 const dictFor = (lang: Lang) => panelDict(langOf(lang));
 
 /**
- * Znak „Proem Quiz” na górze każdego maila: ikona aplikacji (zwykły obrazek z ORIGIN – część programów pokazuje
+ * Znak „Proem Quiz” na górze każdego maila: ikona (zwykły obrazek z ORIGIN – część programów pokazuje
  * obrazki dopiero po zgodzie, więc obok jest nazwa tekstem) i nazwa. Bez ORIGIN – sama nazwa.
+ * Ikona to sam żółty dymek bez granatowego tła (static/icons/mail-icon.png): w ciemnym motywie Gmaila
+ * granatowy kwadrat zlewał się z tłem, a żółty dymek jest czytelny i na jasnym, i na ciemnym tle.
  */
 function brand() {
 	const origin = process.env.ORIGIN?.replace(/\/+$/, '');
 	const icon = origin
-		? `<td style="padding:0 10px 0 0;vertical-align:middle"><img src="${esc(origin)}/icons/icon-192.png" width="32" height="32" alt="" style="display:block;border:0;border-radius:8px"></td>`
+		? `<td style="padding:0 10px 0 0;vertical-align:middle"><img src="${esc(origin)}/icons/mail-icon.png" width="32" height="32" alt="" style="display:block;border:0"></td>`
 		: '';
 	return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 20px"><tr>${icon}<td style="vertical-align:middle;font-size:16px;font-weight:bold;color:#1d1d27">Proem <span style="color:#666a7a;font-weight:normal">Quiz</span></td></tr></table>`;
 }
