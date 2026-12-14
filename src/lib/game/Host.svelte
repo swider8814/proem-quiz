@@ -1473,7 +1473,12 @@
 	.g-btn.tool.join-closed { background: #b3261e; color: #fff; }
 	/* „Więcej” (RowMenu) w pasku: kwadrat w stylu narzędzi gry, jak kłódka. */
 	.more-menu { display: contents; }
-	.more-menu :global(.trigger) { width: 52px; min-height: 52px; flex: none; padding: 0; font-size: 1.1rem; border: var(--bw) solid var(--line); border-radius: var(--radius); background: var(--surface); color: inherit; box-shadow: none; }
+	.more-menu :global(.trigger) { width: 52px; min-height: 52px; flex: none; padding: 0; font-size: 1.1rem; border: var(--bw) solid var(--line); border-radius: var(--radius); background: var(--surface); color: #111; box-shadow: none; align-self: stretch; }
+	/* Kolor kropek jak tekst przycisków-narzędzi obok (g-btn.ghost) – „inherit” brał biały tekst paska i na jasnym tle
+	   przycisk wyglądał na pusty. Wysokość: „stretch” wyrównuje do przycisków w tym samym rzędzie (różne motywy mają
+	   różne ramki i odstępy, więc stała wysokość raz była za duża, raz za mała). */
+	:global(.game[data-style='vivid']) .more-menu :global(.trigger) { color: #2a1a5e; border-radius: 10px; }
+	:global(.game[data-style='calm']) .more-menu :global(.trigger) { color: var(--text); border-color: var(--line); }
 	.more-menu :global(.trigger.on), .more-menu :global(.trigger.on:hover:not(:disabled)) { background: var(--accent); border-color: var(--line); color: #111; }
 	/* Pasek prowadzącego jest pełny – kłódka jako sama ikona (czerwona, gdy zamknięte); opis w title i dla czytnika
 	   ekranu, a w poczekalni napis „Dołączanie zamknięte” przy PIN-ie. Na telefonie (pasek się zawija) – z napisem. */
@@ -1494,6 +1499,7 @@
 	@media (pointer: coarse) {
 		.mini { width: 44px; height: 44px; font-size: 1em; }
 		.controls .g-btn.tool { min-height: 44px; min-width: 44px; font-size: 0.85em; }
+		.more-menu :global(.trigger) { min-height: 44px; }
 		.gs-row { min-height: 44px; }
 		.gs-switch { width: 28px; height: 28px; }
 		.gsettings select { min-height: 44px; }
