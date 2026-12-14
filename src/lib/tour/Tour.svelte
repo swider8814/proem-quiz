@@ -48,6 +48,7 @@
 	// Przewodnik tego komponentu. Dymek i nakładka są w <body>, więc przy opuszczeniu strony trzeba je usunąć.
 	let active: { destroy: () => void } | null = null;
 	let gone = false; // komponent odmontowany (np. Wstecz w przeglądarce)
+	let startSeq = 0; // stop() w trakcie ładowania biblioteki unieważnia trwający start
 
 	function markSeen() {
 		seenHere.add(id);
@@ -74,6 +75,7 @@
 		});
 		if (!list.length) return false;
 		running = true;
+		const seq = ++startSeq;
 		let driver: typeof import('driver.js').driver;
 		try {
 			({ driver } = await import('driver.js'));
@@ -81,8 +83,9 @@
 			running = false;
 			return false;
 		}
-		// Strona zmieniła się w trakcie ładowania biblioteki – nie pokazujemy dymka na innym widoku.
-		if (gone) {
+		// Strona zmieniła się w trakcie ładowania biblioteki albo przewodnik zamknięto z zewnątrz (stop(), np. start
+		// gry) – nie pokazujemy dymka na innym widoku.
+		if (gone || seq !== startSeq) {
 			running = false;
 			return false;
 		}
@@ -197,6 +200,7 @@
 
 	/** Zamknięcie z zewnątrz (np. start gry) – jak zamknięcie przez użytkownika: zapisuje „widziane”. */
 	export function stop() {
+		startSeq++;
 		active?.destroy();
 	}
 
