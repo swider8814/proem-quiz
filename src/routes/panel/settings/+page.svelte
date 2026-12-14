@@ -10,6 +10,8 @@
 	let orgLogo = $state<string | null>(data.settings.orgLogo);
 	let err = $state('');
 	let uploading = $state(false);
+	// Wybór odbiorców: z serwera, po zapisie odświeżany razem z danymi strony; pola można zmieniać lokalnie.
+	let chosen = $derived(data.ticketAdmins.filter((a) => a.chosen).map((a) => a.id));
 	const gb = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`);
 
 	async function pick(e: Event) {
@@ -63,6 +65,23 @@
 	{/if}
 </div>
 
+<form method="POST" class="card tickets" use:enhance={send()}>
+	<h2>{S.tickets}</h2>
+	<input type="hidden" name="section" value="tickets" />
+	<fieldset>
+		<legend>{S.ticketsIntro}</legend>
+		{#each data.ticketAdmins as a (a.id)}
+			<label class="check admin"><input type="checkbox" name="recipient" value={a.id} bind:group={chosen} /><span><strong>{a.name}</strong> <span class="muted">{a.email}</span></span></label>
+		{/each}
+	</fieldset>
+	{#if !chosen.length}<p class="note muted">{S.ticketsAll}</p>{/if}
+	{#if !data.mail}<p class="note warn-note">{S.ticketsNoMail}</p>{/if}
+	<div class="row">
+		<button class="save">{D.common.save}</button>
+		{#if form?.savedTickets}<p class="success" role="status">{S.ticketsSaved}</p>{/if}
+	</div>
+</form>
+
 <div class="card">
 	<h2>{S.backup}</h2>
 	{#if !data.backup}
@@ -110,4 +129,13 @@
 	.file:focus-within { box-shadow: var(--focus); }
 	.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 	.save { margin-top: 1.25rem; }
+	fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+	legend { padding: 0; margin-bottom: 0.4rem; color: var(--muted); }
+	.admin { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
+	.admin > span { min-width: 0; overflow-wrap: anywhere; }
+	.note { margin: 0.6rem 0 0; }
+	.warn-note { padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); }
+	.tickets .row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+	.tickets .row .save { margin-top: 1.25rem; }
+	.tickets .row .success { margin: 1.25rem 0 0; }
 </style>

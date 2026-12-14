@@ -99,6 +99,13 @@
       "when": 1797201889873,
       "tag": "0013_support_screenshot",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797203673784,
+      "tag": "0014_support_mail_recipients",
+      "breakpoints": true
     }
   ]
 }

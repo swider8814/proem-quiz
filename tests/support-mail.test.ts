@@ -62,6 +62,27 @@ const n2 = r2.ok ? await s.notifyAdminsAboutTicket(r2.id) : -1;
 ok(r2.ok && n2 === 0 && !!s.getTicket(r2.ok ? r2.id : 0), 'mail niewysłany: zgłoszenie zostaje, wynik 0');
 ok((s.getTicket(r2.ok ? r2.id : 0)?.history ?? []).every((h) => h.action !== 'mail'), 'mail niewysłany: bez wpisu „mail” w historii');
 
+// ── Odbiorcy z Ustawień (#228) ────────────────────────────────────────────
+process.env.MAIL_TEST_OUTBOX = '1';
+const { eq } = await import('drizzle-orm');
+const sentTo = async () => {
+	const before = outbox().length;
+	const t = s.createTicket('u_autor', { kind: 'bug', title: 'Odbiorcy', body: 'Opis' }, { reserved: true });
+	if (t.ok) await s.notifyAdminsAboutTicket(t.id);
+	return outbox().slice(before).map((m) => m.to.split('@')[0]).sort().join(',');
+};
+ok(s.ticketRecipients().length === 3, 'nikt nie wybrany: odbiorcami są wszyscy aktywni admini');
+ok(s.setTicketRecipients(['a_en', 'a_blocked', 'u_autor', 'nie_ma']) === 1, 'zapis wyboru: liczą się tylko aktywni admini');
+ok((await sentTo()) === 'a_en', 'mail tylko do wybranego admina');
+ok(!db.select().from(schema.users).where(eq(schema.users.id, 'u_autor')).get()?.supportMail, 'autor nie zostaje odbiorcą');
+ok(s.setTicketRecipients(['a_pl', 'a_uk']) === 2 && (await sentTo()) === 'a_pl,a_uk', 'zmiana wyboru: poprzedni wybór zastąpiony');
+db.update(schema.users).set({ disabled: true }).where(eq(schema.users.id, 'a_pl')).run();
+ok((await sentTo()) === 'a_uk', 'zablokowany wybrany admin przestaje dostawać maile');
+db.update(schema.users).set({ role: 'author' }).where(eq(schema.users.id, 'a_uk')).run();
+ok((await sentTo()) === 'a_en', 'zdegradowany wybrany admin wypada; gdy nikt wybrany nie zostaje – mail do wszystkich aktywnych');
+ok(s.setTicketRecipients([]) === 0 && s.ticketRecipients().map((a) => a.id).join(',') === 'a_en', 'pusty wybór: wszyscy aktywni admini');
+ok(s.setTicketRecipients('a_en') === null && s.setTicketRecipients([{}]) === null, 'błędne dane wyboru odrzucone');
+
 const plain = newTicketMail('x@example.test', { id: 5, kind: 'question', title: 'T', body: 'B', from: 'Ala', pin: null, quiz: null, onBehalfOfPlayer: false }, 'xx');
 ok(plain.subject === 'Zgłoszenie #5: T' && !plain.text.includes('PIN') && !plain.text.includes('Quiz:'), 'nieznany język = polski; bez PIN-u i quizu, gdy ich brak');
 
