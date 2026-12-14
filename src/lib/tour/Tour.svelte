@@ -14,6 +14,9 @@
 		seenHere.delete(id);
 	}
 
+	/** Czy na stronie działa przewodnik – np. okno prowadzącego wyłącza wtedy swoje skróty klawiszowe. */
+	export const tourRunning = () => running;
+
 	const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 </script>
 
@@ -45,6 +48,7 @@
 	// Przewodnik tego komponentu. Dymek i nakładka są w <body>, więc przy opuszczeniu strony trzeba je usunąć.
 	let active: { destroy: () => void } | null = null;
 	let gone = false; // komponent odmontowany (np. Wstecz w przeglądarce)
+	let startSeq = 0; // stop() w trakcie ładowania biblioteki unieważnia trwający start
 
 	function markSeen() {
 		seenHere.add(id);
@@ -71,6 +75,7 @@
 		});
 		if (!list.length) return false;
 		running = true;
+		const seq = ++startSeq;
 		let driver: typeof import('driver.js').driver;
 		try {
 			({ driver } = await import('driver.js'));
@@ -78,8 +83,9 @@
 			running = false;
 			return false;
 		}
-		// Strona zmieniła się w trakcie ładowania biblioteki – nie pokazujemy dymka na innym widoku.
-		if (gone) {
+		// Strona zmieniła się w trakcie ładowania biblioteki albo przewodnik zamknięto z zewnątrz (stop(), np. start
+		// gry) – nie pokazujemy dymka na innym widoku.
+		if (gone || seq !== startSeq) {
 			running = false;
 			return false;
 		}
@@ -183,6 +189,19 @@
 		active = d;
 		d.drive();
 		return true;
+	}
+
+	/** Start „sam z siebie” (jak przy autostart), gdy elementy pojawiają się później, np. poczekalnia gry
+	 *  po połączeniu. Nie startuje, jeśli przewodnik jest już widziany na koncie albo w tej karcie. */
+	export function autoStart(): Promise<boolean> {
+		if (!enabled || seen.includes(id) || seenHere.has(id)) return Promise.resolve(false);
+		return start();
+	}
+
+	/** Zamknięcie z zewnątrz (np. start gry) – jak zamknięcie przez użytkownika: zapisuje „widziane”. */
+	export function stop() {
+		startSeq++;
+		active?.destroy();
 	}
 
 	onMount(() => {

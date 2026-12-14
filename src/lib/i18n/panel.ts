@@ -807,7 +807,15 @@ const pl = {
 			start: { title: 'Uruchom grę', text: 'Gdy quiz jest gotowy, kliknij „Uruchom grę”. Zmiany zapisują się same po chwili.' }
 		},
 		again: 'Pokaż przewodnik jeszcze raz',
+		// Przewodnik „host” – kolejność kroków: HOST_TOUR w #lib/tour/ids.ts. Teksty w języku quizu.
+		host: {
+			pin: { title: 'PIN i kod QR', text: 'Gracze otwierają na telefonie stronę z ekranu i wpisują PIN albo skanują kod QR. Konto nie jest potrzebne.' },
+			screen: { title: 'Ekran dla widzów', text: 'Otwórz ekran dla widzów i przeciągnij go na projektor. To okno zostaje u ciebie jako pulpit prowadzącego.' },
+			settings: { title: 'Ustawienia i start', text: 'W „Ustawieniach” szybko zmienisz np. tryb drużynowy albo muzykę. Gdy wszyscy dołączą, kliknij „Zaczynamy”.' }
+		},
 		againEditor: 'Pokaż przewodnik po edytorze jeszcze raz',
+		againHost: 'Pokaż przewodnik w poczekalni gry jeszcze raz',
+		againHostDone: 'Gotowe. Przewodnik pokaże się w poczekalni przy następnej grze.',
 		againEditorDone: 'Gotowe. Przewodnik pokaże się, gdy znowu otworzysz edytor quizu.',
 		againError: 'Nie udało się. Spróbuj jeszcze raz.'
 	},
@@ -1724,7 +1732,14 @@ const en: PanelDict = {
 			start: { title: 'Start game', text: 'When the quiz is ready, click “Start game”. Changes are saved automatically after a moment.' }
 		},
 		again: 'Show the guide again',
+		host: {
+			pin: { title: 'PIN and QR code', text: 'Players open the page shown on the screen on their phones and enter the PIN or scan the QR code. No account needed.' },
+			screen: { title: 'Audience screen', text: 'Open the audience screen and drag it to the projector. This window stays with you as the host’s desk.' },
+			settings: { title: 'Settings and start', text: 'In “Settings” you can quickly change e.g. team mode or music. When everyone has joined, click “Start”.' }
+		},
 		againEditor: 'Show the editor guide again',
+		againHost: 'Show the game lobby guide again',
+		againHostDone: 'Done. The guide will show in the lobby of your next game.',
 		againEditorDone: 'Done. The guide will appear the next time you open the quiz editor.',
 		againError: 'That didn’t work. Please try again.'
 	},
@@ -2645,7 +2660,14 @@ const uk: PanelDict = {
 			start: { title: 'Почати гру', text: 'Коли вікторина готова, натисніть «Почати гру». Зміни зберігаються самі за мить.' }
 		},
 		again: 'Показати путівник ще раз',
+		host: {
+			pin: { title: 'PIN і QR-код', text: 'Гравці відкривають на телефоні сторінку з екрана й вводять PIN або сканують QR-код. Обліковий запис не потрібен.' },
+			screen: { title: 'Екран для глядачів', text: 'Відкрийте екран для глядачів і перетягніть його на проєктор. Це вікно залишається у вас як пульт ведучого.' },
+			settings: { title: 'Налаштування і старт', text: 'У «Налаштуваннях» можна швидко змінити, напр., командний режим чи музику. Коли всі приєднаються, натисніть «Починаємо».' }
+		},
 		againEditor: 'Показати путівник по редактору ще раз',
+		againHost: 'Показати путівник у лобі гри ще раз',
+		againHostDone: 'Готово. Путівник з’явиться в лобі під час наступної гри.',
 		againEditorDone: 'Готово. Путівник з’явиться, коли ви знову відкриєте редактор вікторини.',
 		againError: 'Не вдалося. Спробуйте ще раз.'
 	},

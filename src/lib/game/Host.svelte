@@ -8,6 +8,8 @@
 	import Shape from './Shape.svelte';
 	import Icon from '#lib/Icon.svelte';
 	import RowMenu from '#lib/RowMenu.svelte';
+	import Tour, { tourRunning } from '#lib/tour/Tour.svelte';
+	import { HOST_TOUR } from '#lib/tour/ids.js';
 	import Medal from './Medal.svelte';
 	import Avatar from './Avatar.svelte';
 	import Confetti from './Confetti.svelte';
@@ -79,6 +81,30 @@
 
 	let socket: Socket | null = null;
 	let hs = $state<HS | null>(null);
+
+	// Przewodnik „host” (#236): raz, przy pierwszej grze, w poczekalni okna prowadzącego (nigdy na ekranie dla
+	// widzów ani na telefonach). Teksty w języku quizu. Start gry (wyjście z poczekalni) zamyka dymek.
+	const tours = $derived(page.data.tours as { enabled: boolean; seen: string[] } | undefined);
+	let hostTour = $state<ReturnType<typeof Tour>>();
+	let tourTried = false;
+	let tourTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		const st = hs?.state;
+		if (!hostTour || !st) return;
+		if (st === 'lobby') {
+			if (tourTried) return;
+			tourTried = true;
+			// Po wejściu poczekalni (animacja widoku ok. 450 ms) – dymek wskazuje elementy na ich miejscu.
+			// Gra mogła już ruszyć w tym czasie – wtedy nie startujemy (review Codexa).
+			tourTimer = setTimeout(() => {
+				if (hs?.state === 'lobby') void hostTour?.autoStart();
+			}, 700);
+		} else {
+			clearTimeout(tourTimer);
+			hostTour.stop();
+		}
+	});
+	$effect(() => () => clearTimeout(tourTimer));
 	let offset = $state(0);
 	let now = $state(Date.now());
 	let answered = $state({ count: 0, total: 0 });
@@ -833,6 +859,8 @@
 		// Otwarte okno z pytaniem (np. „Usunąć gracza?”): skróty gry nie działają – Spacja ma kliknąć
 		// zaznaczony przycisk okna, a nie przejść do następnego pytania (review Codexa).
 		if (dialogState.current || (e.target as HTMLElement)?.closest?.('dialog')) return;
+		// Przewodnik w poczekalni: Spacja i strzałki obsługują dymek, a nie start gry (review Codexa).
+		if (tourRunning()) return;
 		if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'PageDown') {
 			e.preventDefault();
 			// Pilot/klawiatura działa też, gdy aktywne jest okno widzów – polecenie idzie do prowadzącego.
@@ -874,6 +902,10 @@
 {/snippet}
 
 <svelte:window onkeydown={onKey} onpointerdown={gesture} />
+{#if !isScreen && tours}
+	<Tour bind:this={hostTour} id="host" autostart={false} lang={hs?.locale ?? page.data.lang} enabled={tours.enabled} seen={tours.seen}
+		steps={HOST_TOUR.map((k) => ({ selector: `[data-tour="${k}"]`, ...PD.tour.host[k] }))} />
+{/if}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
@@ -912,7 +944,7 @@
 
 		{#if hs.state === 'lobby'}
 			<section class="lobby">
-				<div class="g-box join" class:closed={hs.joinOpen === false}>
+				<div class="g-box join" class:closed={hs.joinOpen === false} data-tour="pin">
 					<div>
 						{#if hs.joinOpen === false}<p class="g-chip closed-badge" role="status"><Icon name="lock" /> {L.joinClosed}</p>
 						{:else}<p class="lead">{L.joinAt} <strong>{joinHost}</strong> {L.andEnterPin}:</p>{/if}
@@ -1188,9 +1220,9 @@
 			{#if hs.state !== 'lobby' && !screenOn}
 				<button class="g-btn ghost tool" onclick={() => (showPlayers = !showPlayers)} aria-pressed={showPlayers}>{showPlayers ? PH.hidePlayers : PH.showPlayers}</button>
 			{/if}
-			{#if !screenOn}<button class="g-btn ghost tool" onclick={openScreen}><Icon name="screen" /> {PH.openScreen}</button>{/if}
+			{#if !screenOn}<button class="g-btn ghost tool" onclick={openScreen} data-tour="screen"><Icon name="screen" /> {PH.openScreen}</button>{/if}
 			{#if hs.state === 'lobby'}<button class="g-btn ghost tool" onclick={soundTest}><Icon name="sound" /> {L.soundTest}</button>{/if}
-			{#if hs.state === 'lobby'}<button class="g-btn ghost tool" onclick={() => (settingsOpen = true)} aria-haspopup="dialog"><Icon name="settings" /> {PH.settingsBtn}</button>{/if}
+			{#if hs.state === 'lobby'}<button class="g-btn ghost tool" onclick={() => (settingsOpen = true)} aria-haspopup="dialog" data-tour="settings"><Icon name="settings" /> {PH.settingsBtn}</button>{/if}
 			{#if hs.state !== 'ended' && hs.joinOpen !== undefined}
 				<button class="g-btn ghost tool lock" class:join-closed={!hs.joinOpen} onclick={toggleJoin} aria-pressed={!hs.joinOpen} data-join-lock
 					aria-label={hs.joinOpen ? PH.lockJoin : PH.unlockJoin} title={hs.joinOpen ? PH.lockJoin : PH.unlockJoin}>
