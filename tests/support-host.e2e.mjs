@@ -9,10 +9,10 @@ const srv = await startServer();
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 try {
 	const { browser: admin } = await makeAdmin(srv, 'zgloszenia-gra@proem.pl');
-	const quizFor = async (title, locale) => {
+	const quizFor = async (title, locale, themeId = 'theme_proem') => {
 		const c = await admin.req('/panel?/create', { method: 'POST', form: { title } });
 		const id = c.loc.split('/').pop();
-		const quiz = { title, description: null, themeId: 'theme_proem', locale,
+		const quiz = { title, description: null, themeId, locale,
 			settings: { defaultTimeLimit: 60, countdown: 0, streakBonus: true, nicknameMode: 'random-or-custom', teamMode: false, teamTalk: 0, lateJoin: false, phoneAnswerText: true },
 			questions: [{ type: 'truefalse', prompt: 'Czy śnieg jest biały?', promptTranslation: null, imageMediaId: null, timeLimit: 60, pointsMultiplier: 1, data: { type: 'truefalse', correct: true, thumbs: false } }] };
 		await admin.req(`/panel/api/quizzes/${id}`, { method: 'PUT', body: JSON.stringify(quiz), headers: { 'content-type': 'application/json', accept: 'application/json' } });
@@ -74,6 +74,28 @@ try {
 	await h2.locator('.controls button[aria-label="More"]').click();
 	ok((await h2.locator('a[data-report-problem]').textContent()).trim() === 'Report a problem', 'quiz po angielsku: „More” → „Report a problem”');
 	await ctx2.close();
+
+	// Telefon (dotyk), każdy styl motywu: kropki „Więcej” mają kolor tekstu sąsiednich przycisków (nie biały na jasnym tle)
+	// i tę samą wysokość co one.
+	for (const theme of ['theme_proem', 'theme_proem_vivid', 'theme_proem_calm', 'theme_proem_christmas']) {
+		const qid = await quizFor(`Quiz ${theme}`, 'pl', theme);
+		const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+		await c.addCookies([{ name: 'pq_session', value: admin.jar.pq_session, url: srv.base }]);
+		const h = waitForHydration(await c.newPage());
+		await h.goto(`${srv.base}/panel/quizzes/${qid}/host`);
+		await h.click('form[action="?/start"] button');
+		await h.waitForSelector('.pin');
+		const m = await h.evaluate(() => {
+			const t = document.querySelector('.controls .trigger');
+			const tt = t.getBoundingClientRect().top;
+			const g = [...document.querySelectorAll('.controls .g-btn')].find((b) => Math.abs(b.getBoundingClientRect().top - tt) < 2 && b.classList.contains('ghost'));
+			const st = (e) => getComputedStyle(e);
+			return { style: document.querySelector('.game')?.dataset.style, tc: st(t).color, gc: st(g).color, th: Math.round(t.getBoundingClientRect().height), gh: Math.round(g.getBoundingClientRect().height) };
+		});
+		ok(m.tc === m.gc && m.th === m.gh, `${theme} (${m.style}): „Więcej” jak sąsiednie przyciski (kolor ${m.tc} vs ${m.gc}, wysokość ${m.th} vs ${m.gh})`);
+		if (process.argv[2]) await h.screenshot({ path: `${process.argv[2]}/more-${theme}.png` });
+		await c.close();
+	}
 } catch (e) {
 	ok(false, `wyjątek: ${e.stack}`);
 } finally {
