@@ -18,7 +18,8 @@ export const E2E_TESTS = [
 	'support-shot.test.mjs',
 	'support-mine.test.mjs',
 	'support-notify.test.mjs',
-	'tours.test.mjs'
+	'tours.test.mjs',
+	'access-settings.test.mjs'
 ];
 
 if (isMain(import.meta.url)) {

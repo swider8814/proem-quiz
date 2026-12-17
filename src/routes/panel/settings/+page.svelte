@@ -7,6 +7,9 @@
 	const S = $derived(D.settings);
 	// Wybór odbiorców: z serwera, po zapisie odświeżany razem z danymi strony; pola można zmieniać lokalnie.
 	let chosen = $derived(data.ticketAdmins.filter((a) => a.chosen).map((a) => a.id));
+	// Prośby o dostęp: po błędzie zostaje wpisany tekst, po zapisie – lista z serwera (po jednej domenie w wierszu).
+	let accessOn = $derived(data.access.enabled);
+	let domains = $derived(form?.domainsDraft ?? data.access.domains.join('\n'));
 	const gb = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`);
 </script>
 
@@ -39,6 +42,23 @@
 	<div class="row">
 		<button class="save">{D.common.save}</button>
 		{#if form?.savedTickets}<p class="success" role="status">{S.ticketsSaved}</p>{/if}
+	</div>
+</form>
+
+<form method="POST" class="card access" use:enhance={send()}>
+	<h2>{S.access}</h2>
+	<input type="hidden" name="section" value="access" />
+	<p class="muted intro">{S.accessIntro}</p>
+	<label class="check"><input type="checkbox" name="enabled" bind:checked={accessOn} /> {S.accessEnabled}</label>
+	<label class="domains" for="access-domains">{S.accessDomains}</label>
+	<textarea id="access-domains" name="domains" rows="5" spellcheck="false" autocapitalize="off" aria-describedby="access-domains-hint" aria-invalid={form?.accessError ? 'true' : undefined} bind:value={domains}></textarea>
+	<p id="access-domains-hint" class="note muted">{S.accessDomainsHint(data.access.maxDomains)}</p>
+	{#if form?.accessError}<p class="error" role="alert">{form.accessError}</p>{/if}
+	<p class="note muted">{S.accessRecipients}</p>
+	{#if !data.mail}<p class="note warn-note">{S.accessNoMail}</p>{/if}
+	<div class="row">
+		<button class="save">{D.common.save}</button>
+		{#if form?.savedAccess}<p class="success" role="status">{S.accessSaved}</p>{/if}
 	</div>
 </form>
 
@@ -89,7 +109,11 @@
 	.admin > span { min-width: 0; overflow-wrap: anywhere; }
 	.note { margin: 0.6rem 0 0; }
 	.warn-note { padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); }
-	.tickets .row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
-	.tickets .row .save { margin-top: 1.25rem; }
-	.tickets .row .success { margin: 1.25rem 0 0; }
+	.tickets .row, .access .row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+	.tickets .row .save, .access .row .save { margin-top: 1.25rem; }
+	.tickets .row .success, .access .row .success { margin: 1.25rem 0 0; }
+	.access .intro { margin: 0 0 0.6rem; }
+	.access .domains { display: block; margin: 0.9rem 0 0.35rem; }
+	.access textarea { width: 100%; box-sizing: border-box; resize: vertical; font-family: inherit; }
+	.access .error { margin: 0.6rem 0 0; }
 </style>
