@@ -419,7 +419,18 @@ try {
 	const op = (sel) => host.$eval(sel, (e) => Number(getComputedStyle(e).opacity)).catch(() => 1);
 	const early = await op('.step.s1');
 	ok(musicBefore.paused === false && musicStill.paused === false && musicStill.volume === musicBefore.volume, `na początku podium muzyka gra dalej (${musicStill.volume?.toFixed(2)})`);
-	await sleep(3000);
+	// Przed 1. miejscem telefony pokazują „Patrz na ekran!” bez miejsca i rankingu (#274), także po odświeżeniu.
+	// Mieści się w tych samych 3 s co wcześniej – pomiary muzyki niżej mają ten sam czas.
+	const pendingFrom = Date.now();
+	await phones[0].waitForSelector('[data-testid="winners-pending"]', { timeout: 2000 });
+	ok(/Patrz na ekran!/.test(await phones[0].textContent('[data-testid="winners-pending"]'))
+		&& (await phones[0].locator('.place-line, .ranks, .g-chip.score').count()) === 0,
+		'plansza zwycięzców trwa: telefon pokazuje „Patrz na ekran!”, bez miejsca, punktów i rankingu');
+	await snap(phones[0], '12a-telefon-patrz-na-ekran');
+	await phones[1].reload();
+	await phones[1].waitForSelector('[data-testid="winners-pending"]', { timeout: 2000 });
+	ok((await phones[1].locator('.place-line').count()) === 0, 'odświeżenie w trakcie planszy zwycięzców: dalej „Patrz na ekran!”');
+	await sleep(Math.max(0, 3000 - (Date.now() - pendingFrom)));
 	const musicFading = await host.evaluate(() => ({ paused: window.__music?.paused, volume: window.__music?.volume }));
 	ok(musicFading.paused === false && musicFading.volume < musicBefore.volume,
 		`przed 1. miejscem muzyka cichnie stopniowo (${musicBefore.volume?.toFixed(2)} → ${musicFading.volume?.toFixed(2)}), nie urywa się`);
