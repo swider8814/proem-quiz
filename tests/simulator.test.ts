@@ -106,10 +106,9 @@ const cmd = (s: Socket, ev: string) => new Promise<Record<string, unknown>>((r) 
 		ok(closed, `pytanie ${i + 1} (${game.question.type}): koniec pytania`);
 		answeredPerQ.push(game.answeredCount());
 		await sleep(150);
-		await cmd(host.s, 'host:next'); // → ranking
+		await cmd(host.s, 'host:next'); // → ranking (po ostatnim pytaniu od razu podium, #272)
 		await sleep(150);
 	}
-	await cmd(host.s, 'host:next'); // → podium
 	ok(game.state === 'ended', 'gra zakończona');
 	ok(answeredPerQ.every((n) => n >= N * 0.6 && n < N), `każde pytanie: większość odpowiada, część nie (${answeredPerQ.join(', ')})`);
 	const graded = game.activePlayers().flatMap((p: { answers: Map<number, { correct: boolean | null }> }) => [...p.answers.values()]).filter((a: { correct: boolean | null }) => a.correct !== null);

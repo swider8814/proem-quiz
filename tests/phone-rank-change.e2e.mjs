@@ -25,7 +25,8 @@ try {
 		title: 'Miejsca', description: null, themeId: 'theme_proem', locale: 'pl',
 		settings: { defaultTimeLimit: 20, countdown: 0, streakBonus: false, nicknameMode: 'random-or-custom', teamMode: false, lateJoin: true, phoneAnswerText: true },
 		// Drugie pytanie za podwójne punkty – kto odpowie tylko na nie, wyprzedza zwycięzcę pierwszego.
-		questions: [q('Czy jeż ma kolce?', 1), q('Czy sowa ma pióra?', 2)]
+		// Trzecie pytanie: po ostatnim nie ma rankingu (od razu zwycięzcy, #272), a test potrzebuje dwóch rankingów.
+		questions: [q('Czy jeż ma kolce?', 1), q('Czy sowa ma pióra?', 2), q('Czy kot miauczy?', 1)]
 	};
 	const save = await admin.req(`/panel/api/quizzes/${id}`, { method: 'PUT', body: JSON.stringify(quiz), headers: { 'content-type': 'application/json', accept: 'application/json' } });
 	ok(save.status === 200, 'quiz zapisany');
@@ -130,8 +131,12 @@ try {
 		ok(bad.length === 0, `320 px, linia „${cls}”: najdłuższe teksty mieszczą się w jednym wierszu${bad.length ? ` (nie: ${bad.join(', ')})` : ''}`);
 	}
 
-	// Koniec gry: bez linii zmiany miejsca.
+	// Pytanie 3 (ostatnie) bez odpowiedzi, po wynikach od razu koniec gry: bez linii zmiany miejsca.
 	await host.keyboard.press('Space');
+	await all('.tiles .g-tile');
+	await host.keyboard.press('Space'); // koniec pytania → wyniki
+	await all('main.result');
+	await host.keyboard.press('Space'); // → zwycięzcy
 	await all('text=Koniec gry!');
 	ok((await Promise.all(phones.map((p) => p.locator('.moved').count()))).every((n) => n === 0), 'ekran końcowy: bez linii zmiany miejsca');
 	await sleep(100);

@@ -167,8 +167,7 @@ r = await emit(mk(), 'rejoin', { pin, token: 'falszywy' });
 ok(r.error === 'no-session', 'fałszywy token odrzucony');
 
 const endState = nextState(p1new, (s) => s.state === 'ended');
-await emit(host, 'host:next', {}); // leaderboard
-await emit(host, 'host:next', {}); // ended (ostatnie pytanie)
+await emit(host, 'host:next', {}); // ended – po ostatnim pytaniu bez tablicy wyników (#272)
 const fin = await endState;
 ok(fin.rank === 1, `koniec gry: Kasia na miejscu ${fin.rank} z ${fin.me.score} pkt`);
 {

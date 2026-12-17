@@ -120,8 +120,7 @@ try {
 	await sleep(700);
 	await snap(host, 'typ-05-suwak-wynik');
 	// ── Raport po grze ──
-	await host.keyboard.press('Space'); // ranking
-	await host.keyboard.press('Space'); // podium
+	await host.keyboard.press('Space'); // podium – po ostatnim pytaniu bez tablicy wyników (#272)
 	await host.waitForSelector('.podium');
 	ok((await host.$('a:has-text("Raport z gry")')) !== null, 'po grze link do raportu');
 	const list = await admin.req(`/panel/quizzes/${quizId}/reports`);

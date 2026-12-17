@@ -32,7 +32,8 @@ try {
 		body: JSON.stringify({
 			title: 'Tablica', description: null, themeId, locale: 'pl',
 			settings: { defaultTimeLimit: 30, streakBonus: false, nicknameMode: 'random-or-custom', teamMode: true, teamTalk: 0, lateJoin: true, phoneAnswerText: true, countdown: 0 },
-			questions: [choice('Pytanie pierwsze?'), choice('Pytanie drugie?')]
+			// Trzecie pytanie tylko po to, by po drugim była tablica (po ostatnim są od razu zwycięzcy, #272).
+			questions: [choice('Pytanie pierwsze?'), choice('Pytanie drugie?'), choice('Pytanie trzecie?')]
 		})
 	});
 
