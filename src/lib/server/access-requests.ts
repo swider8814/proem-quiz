@@ -148,7 +148,7 @@ export function deleteAccessRequest(id: unknown): boolean {
 }
 
 /** Najwięcej oczekujących próśb naraz. Powyżej formularz /access udaje sukces i nic nie zapisuje. */
-export const ACCESS_REQUEST_MAX_PENDING = 50;
+export const ACCESS_REQUEST_MAX_PENDING = 100;
 
 /**
  * Mail o nowej prośbie do odbiorców maili o zgłoszeniach (ticketRecipients), każdy w języku swojego panelu.

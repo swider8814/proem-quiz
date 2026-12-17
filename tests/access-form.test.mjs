@@ -53,13 +53,18 @@ try {
 	const page = await anon.req('/access');
 	ok(page.text.includes('name="name"') && page.text.includes('name="email"') && page.text.includes('name="locale"') && page.text.includes('name="website"'), 'włączone: formularz z polami i pułapką');
 	ok(page.text.includes('po 30 dniach') && page.headers.get('cache-control') === 'no-store', 'informacja o danych (30 dni), strona bez cache');
+	ok(page.text.includes('Wpisz służbowy adres e-mail w jednej z domen: szkola.example.'), 'wstęp z listą domen z Ustawień');
+	await admin.req('/panel/settings', { method: 'POST', form: { section: 'access', enabled: 'on', domains: 'szkola.example, druga.example' } });
+	ok((await anon.req('/access')).text.includes('w jednej z domen: szkola.example, druga.example.'), 'wstęp pokazuje aktualną listę domen');
+	await admin.req('/panel/settings', { method: 'POST', form: { section: 'access', enabled: 'on', domains: 'szkola.example' } });
+	ok(!(await anon.req('/access')).text.includes('fundacji'), 'bez „domeny fundacji” na stronie');
 
 	// ── Domena spoza listy ──────────────────────────────────────────────────
 	const bad = await post({ name: 'Ola Testowa', email: 'ola@inna.example' });
-	ok(bad.status === 400 && bad.text.includes('Ten adres nie należy do domen fundacji.') && bad.text.includes('szkola.example'), 'domena spoza listy → komunikat z listą domen');
+	ok(bad.status === 400 && bad.text.includes('Tego adresu nie przyjmujemy. Wpisz adres w jednej z domen: szkola.example.'), 'domena spoza listy → komunikat z listą domen');
 	ok(bad.text.includes('value="Ola Testowa"'), 'po błędzie imię zostaje w polu');
 	const sub = await post({ name: 'Ola Testowa', email: 'ola@sub.szkola.example' });
-	ok(sub.status === 400 && sub.text.includes('Ten adres nie należy do domen fundacji.'), 'subdomena → odrzucona');
+	ok(sub.status === 400 && sub.text.includes('Tego adresu nie przyjmujemy.'), 'subdomena → odrzucona');
 	ok((await post({ name: ' ', email: 'ola@szkola.example' })).status === 400, 'puste imię → 400');
 	ok((await post({ name: 'Ola', email: 'ola@szkola.example', locale: 'de' })).status === 400, 'nieznany język → 400');
 
@@ -100,25 +105,33 @@ try {
 	await settle();
 	ok(over.status === 200 && over.text.includes(SENT) && !hasRow(LIM), 'adres: czwarta prośba w godzinie → ta sama odpowiedź, nic nie zapisane');
 
-	// ── Limit: 10 próśb z jednego IP na godzinę ─────────────────────────────
+	// ── Szkolne Wi-Fi: 30 osób z jednego IP w ciągu godziny ─────────────────
 	const IP = '203.0.113.9';
-	for (let i = 1; i <= 10; i++) await post({ name: `Osoba ${i}`, email: `ip${i}@szkola.example` }, IP);
+	const ipMail = (i) => `ip${i}@szkola.example`;
+	for (let i = 1; i <= 30; i++) await post({ name: `Osoba ${i}`, email: ipMail(i) }, IP);
 	await settle();
-	ok(Array.from({ length: 10 }, (_, i) => `ip${i + 1}@szkola.example`).every(hasRow), 'IP: 10 próśb zapisanych');
-	const ipOver = await post({ name: 'Osoba 11', email: 'ip11@szkola.example' }, IP);
-	await settle();
-	ok(ipOver.text.includes(SENT) && !hasRow('ip11@szkola.example'), 'IP: jedenasta prośba → ta sama odpowiedź, nic nie zapisane');
+	const school = Array.from({ length: 30 }, (_, i) => ipMail(i + 1));
+	ok(school.every(hasRow), `IP: 30 różnych adresów z jednego IP → wszystkie 30 próśb zapisanych (${school.filter(hasRow).length})`);
+	for (const e of school) dropRow(e);
 
-	// ── Najwyżej 50 oczekujących próśb ──────────────────────────────────────
+	// ── Limit: 100 próśb z jednego IP na godzinę ────────────────────────────
+	for (let i = 31; i <= 100; i++) await post({ name: `Osoba ${i}`, email: ipMail(i) }, IP);
+	await settle();
+	ok(hasRow(ipMail(100)), 'IP: setna prośba zapisana');
+	const ipOver = await post({ name: 'Osoba 101', email: ipMail(101) }, IP);
+	await settle();
+	ok(ipOver.text.includes(SENT) && !hasRow(ipMail(101)), 'IP: sto pierwsza prośba → ta sama odpowiedź, nic nie zapisane');
+
+	// ── Najwyżej 100 oczekujących próśb ─────────────────────────────────────
 	withDb((d) => {
 		const ins = d.prepare("INSERT INTO access_requests (id, email, name, locale) VALUES (?, ?, ?, 'pl')");
-		for (let i = rows().length; i < 50; i++) ins.run(`ar_zapas${i}`, `zapas${i}@szkola.example`, `Zapas ${i}`);
+		for (let i = rows().length; i < 100; i++) ins.run(`ar_zapas${i}`, `zapas${i}@szkola.example`, `Zapas ${i}`);
 	});
-	ok(rows().length === 50, '50 oczekujących próśb');
+	ok(rows().length === 100, '100 oczekujących próśb');
 	const full = await post({ name: 'Za Dużo', email: 'za.duzo@szkola.example' });
 	await settle();
-	ok(full.text.includes(SENT) && !hasRow('za.duzo@szkola.example') && rows().length === 50, 'ponad 50 → ta sama odpowiedź, nic nie zapisane');
-	ok(srv.log().includes('limit 50 oczekujących próśb'), 'ostrzeżenie w logu serwera');
+	ok(full.text.includes(SENT) && !hasRow('za.duzo@szkola.example') && rows().length === 100, 'ponad 100 → ta sama odpowiedź, nic nie zapisane');
+	ok(srv.log().includes('limit 100 oczekujących próśb'), 'ostrzeżenie w logu serwera');
 
 	// ── Ponowne wyłączenie ──────────────────────────────────────────────────
 	withDb((d) => d.prepare("DELETE FROM access_requests WHERE email LIKE 'zapas%'").run());

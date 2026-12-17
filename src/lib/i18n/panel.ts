@@ -72,13 +72,16 @@ const pl = {
 	accessForm: {
 		pageTitle: 'Prośba o dostęp',
 		title: 'Poproś o dostęp',
-		intro: 'Poproś o konto w panelu Proem Quiz. Działa tylko adres e-mail w domenie fundacji. Prośbę sprawdzi administrator.',
+		intro: (domains: string) =>
+			domains
+				? `Poproś o konto w panelu Proem Quiz. Wpisz służbowy adres e-mail w jednej z domen: ${domains}. Prośbę sprawdzi administrator.`
+				: 'Poproś o konto w panelu Proem Quiz. Prośbę sprawdzi administrator.',
 		name: 'Imię i nazwisko',
 		language: 'Język panelu',
 		submit: 'Wyślij prośbę',
 		sent: 'Prośba wysłana. Odezwiemy się mailem.',
 		disabled: 'Prośby o dostęp są teraz wyłączone.',
-		badDomain: (domains: string) => `Ten adres nie należy do domen fundacji. Dozwolone domeny: ${domains}.`,
+		badDomain: (domains: string) => `Tego adresu nie przyjmujemy. Wpisz adres w jednej z domen: ${domains}.`,
 		badName: 'Podaj imię i nazwisko.',
 		privacy: 'Imienia, nazwiska i e-maila używamy tylko, żeby rozpatrzyć prośbę. Usuwamy ją po decyzji administratora albo po 30 dniach.',
 		trap: 'Zostaw to pole puste'
@@ -1070,13 +1073,16 @@ const en: PanelDict = {
 	accessForm: {
 		pageTitle: 'Access request',
 		title: 'Request access',
-		intro: 'Ask for an account in the Proem Quiz panel. Only an email address in a foundation domain works. An administrator will review your request.',
+		intro: (domains: string) =>
+			domains
+				? `Request an account in the Proem Quiz panel. Use your work email address in one of these domains: ${domains}. An administrator will review your request.`
+				: 'Request an account in the Proem Quiz panel. An administrator will review your request.',
 		name: 'Full name',
 		language: 'Panel language',
 		submit: 'Send request',
 		sent: 'Request sent. We will get back to you by email.',
 		disabled: 'Access requests are turned off right now.',
-		badDomain: (domains: string) => `This address is not in a foundation domain. Allowed domains: ${domains}.`,
+		badDomain: (domains: string) => `We can’t accept this address. Use an email address in one of these domains: ${domains}.`,
 		badName: 'Enter your full name.',
 		privacy: 'We use your name and email only to review your request. We delete it after an administrator decides or after 30 days.',
 		trap: 'Leave this field empty'
@@ -2064,13 +2070,16 @@ const uk: PanelDict = {
 	accessForm: {
 		pageTitle: 'Запит на доступ',
 		title: 'Попросити доступ',
-		intro: 'Попросіть обліковий запис у панелі Proem Quiz. Підходить лише адреса ел. пошти в домені фонду. Запит перевірить адміністратор.',
+		intro: (domains: string) =>
+			domains
+				? `Попросіть обліковий запис у панелі Proem Quiz. Вкажіть робочу адресу ел. пошти в одному з доменів: ${domains}. Запит перевірить адміністратор.`
+				: 'Попросіть обліковий запис у панелі Proem Quiz. Запит перевірить адміністратор.',
 		name: 'Ім’я та прізвище',
 		language: 'Мова панелі',
 		submit: 'Надіслати запит',
 		sent: 'Запит надіслано. Ми відповімо електронною поштою.',
 		disabled: 'Запити на доступ зараз вимкнено.',
-		badDomain: (domains: string) => `Ця адреса не належить до доменів фонду. Дозволені домени: ${domains}.`,
+		badDomain: (domains: string) => `Цю адресу не прийнято. Вкажіть адресу в одному з доменів: ${domains}.`,
 		badName: 'Вкажіть ім’я та прізвище.',
 		privacy: 'Ваше ім’я та адресу ел. пошти ми використовуємо лише для розгляду запиту. Запит видаляємо після рішення адміністратора або через 30 днів.',
 		trap: 'Залиште це поле порожнім'
