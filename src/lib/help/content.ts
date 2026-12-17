@@ -191,7 +191,7 @@ export const HELP: HelpSection[] = [
 				'**Zamknij dołączanie** nie wpuszcza nowych graczy – w poczekalni i w trakcie gry. Kto już gra, wraca po utracie zasięgu bez przeszkód. **Otwórz dołączanie** znowu wpuszcza nowych, także po **Start**, nawet jeśli quiz nie pozwala dołączać w trakcie gry.',
 				'**Ustawienia** w poczekalni zmieniają tylko tę grę, np. tryb drużynowy albo muzykę. W polu **Plansza na koniec gry** wybierasz, czy po ostatnim pytaniu ekran pokaże pierwszą dziesiątkę, czy tylko podium. Quiz w edytorze zostaje bez zmian. Tryb drużynowy przełączysz, dopóki nikt nie dołączył, a po **Start** ustawień już nie zmienisz.',
 				'Gdy wszyscy są, kliknij **Start**. Dalej: **spacja** lub strzałka w prawo przechodzi do kolejnego kroku, **R** odtwarza fragment piosenki ponownie.',
-				'Po wynikach ostatniego pytania kliknij **Pokaż zwycięzców**. Ekran od razu pokaże podium, bez rankingu, żeby nie zepsuć niespodzianki. Raport zapisuje się sam.'
+				'Po wynikach ostatniego pytania kliknij **Pokaż zwycięzców**. Ekran od razu pokaże podium, bez rankingu, żeby nie zepsuć niespodzianki. Telefony graczy pokazują w tym czasie „Patrz na ekran!”. Swoje miejsce gracze zobaczą, gdy na ekranie pojawi się 1. miejsce. Raport zapisuje się sam.'
 			],
 			tips: [
 				'Przy pierwszej grze w poczekalni pokaże się krótki przewodnik (PIN i kod QR, **Otwórz ekran dla widzów**, **Ustawienia** i start). Widzisz go tylko ty, nie widzowie ani gracze. Żeby zobaczyć go jeszcze raz, na górze Pomocy kliknij **Przewodniki**, a potem **Poczekalnia gry**.',
@@ -217,7 +217,7 @@ export const HELP: HelpSection[] = [
 				'**Close joining** keeps new players out – in the lobby and during the game. Players who are already in come back after losing signal as usual. **Open joining** lets new players in again, also after **Start**, even if the quiz does not allow joining during the game.',
 				'**Settings** in the lobby change only this game, e.g. team mode or music. In **End-of-game board** you choose whether the screen shows the top 10 or only the podium after the last question. The quiz in the editor stays the same. Team mode can be switched only until someone joins, and after **Start** the settings can no longer be changed.',
 				'When everyone is in, click **Start**. Then **space** or the right arrow moves to the next step, **R** replays the song clip.',
-				'After the results of the last question, click **Show winners**. The screen goes straight to the podium, without a leaderboard, so the surprise is not spoiled. The report is saved automatically.'
+				'After the results of the last question, click **Show winners**. The screen goes straight to the podium, without a leaderboard, so the surprise is not spoiled. Meanwhile the players’ phones show “Watch the screen!”. Players see their place when 1st place appears on the screen. The report is saved automatically.'
 			],
 			tips: [
 				'At your first game a short guide shows in the lobby (PIN and QR code, **Open audience screen**, **Settings** and start). Only you see it, not the audience or the players. To see it again, click **Guides** at the top of Help, then **Game lobby**.',
@@ -243,7 +243,7 @@ export const HELP: HelpSection[] = [
 				'**Закрити приєднання** не впускає нових гравців – у лобі й під час гри. Ті, хто вже грає, повертаються після втрати зв’язку як зазвичай. **Відкрити приєднання** знову впускає нових, також після **Починаємо**, навіть якщо вікторина не дозволяє приєднуватися під час гри.',
 				'**Налаштування** в лобі змінюють лише цю гру, напр. командний режим чи музику. У полі **Фінальний екран** ви вибираєте, чи після останнього питання екран покаже першу десятку, чи лише п’єдестал. Вікторина в редакторі не змінюється. Командний режим можна перемкнути, доки ніхто не приєднався, а після **Починаємо** налаштування вже не змінити.',
 				'Коли всі на місці, натисніть **Починаємо**. Далі **пробіл** або стрілка праворуч переходить до наступного кроку, **R** повторює фрагмент пісні.',
-				'Після результатів останнього питання натисніть **Показати переможців**. Екран одразу покаже п’єдестал, без рейтингу, щоб не зіпсувати сюрприз. Звіт зберігається автоматично.'
+				'Після результатів останнього питання натисніть **Показати переможців**. Екран одразу покаже п’єдестал, без рейтингу, щоб не зіпсувати сюрприз. Телефони гравців тим часом показують «Дивіться на екран!». Своє місце гравці побачать, коли на екрані з’явиться 1-ше місце. Звіт зберігається автоматично.'
 			],
 			tips: [
 				'Під час першої гри в лобі з’явиться короткий путівник (PIN і QR-код, **Відкрити екран для глядачів**, **Налаштування** і старт). Його бачите лише ви, а не глядачі чи гравці. Щоб побачити його ще раз, угорі Допомоги натисніть **Путівники**, а потім **Лобі гри**.',

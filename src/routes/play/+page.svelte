@@ -41,6 +41,8 @@
 		now: number; question?: Q; deadline?: number | null; introEnds?: number | null; talkFrom?: number | null; answered?: boolean;
 		rank?: number | null; players?: number; behindBy?: number; prevRank?: number;
 		top?: Row[]; around?: Row[];
+		/** Koniec gry, ale ekran jeszcze nie pokazał 1. miejsca (#273) – serwer nie wysyła miejsca ani rankingu. */
+		winnersPending?: boolean;
 		result?: { correct: boolean | null; points: number; bonus: number; missed?: boolean; poll?: boolean; voted?: boolean; value?: number };
 		solution?: { correct?: number[] | boolean; accepted?: string[]; order?: string[]; value?: number; unit?: string; unitPosition?: string; labels?: string[]; explanation?: string; explanationTranslation?: string | null };
 	};
@@ -160,7 +162,8 @@
 		socket.on('connect', async () => {
 			connected = true;
 			// Po końcu gry zostaje ekran wyników – serwer mógł już zamknąć grę, nie ma do czego wracać.
-			if (gs?.state === 'ended') return;
+			// Wyjątek: ekran „Patrz na ekran!” (#274) – telefon musi wrócić, żeby dostać swoje miejsce po planszy zwycięzców.
+			if (gs?.state === 'ended' && !gs.winnersPending) return;
 			// Po zerwaniu połączenia (Wi-Fi, blokada ekranu) wracamy do gry tym samym tokenem.
 			const token = gs ? store.get(sessionKey(gs.pin)) : null;
 			if (gs && token) {
@@ -448,6 +451,7 @@
 				return [gs.result.missed ? L.missed : gs.result.correct ? L.correct : L.wrong, goodAnswerLine].filter(Boolean).join('. ');
 			case 'leaderboard':
 			case 'ended':
+				if (gs.winnersPending) return `${L.watchScreen} ${L.resultsSoon}`;
 				return [gs.state === 'ended' ? L.gameOver : '', gs.rank ? `${L.yourPlace}: ${gs.rank}${gs.players ? ` ${L.ofPlayers(gs.players)}` : ''}` : ''].filter(Boolean).join(' ');
 			default: return '';
 		}
@@ -489,7 +493,7 @@
 
 <div class="game play" data-style={style} style={themeVars(theme)} lang={locale}>
 	{#if theme?.decor === 'snow'}<Snow count={18} />{/if}
-	{#if !connected && phase === 'game' && gs?.state !== 'ended'}
+	{#if !connected && phase === 'game' && (gs?.state !== 'ended' || gs?.winnersPending)}
 		<div class="offline" role="status">{L.reconnecting}</div>
 	{/if}
 	{#if toast}<div class="toast" role="status" transition:fly={{ y: 30, duration: 250 }}>{toast}</div>{/if}
@@ -777,6 +781,16 @@
 					{#if gs.rank}<p class="rank">{L.atPlace(gs.rank)}</p>{/if}
 				</div>
 			</main>
+		{:else if gs.state === 'ended' && gs.winnersPending}
+			<!-- Plansza zwycięzców trwa (#274): bez miejsca i punktów, zachęta do patrzenia na ekran. Gdy serwer odsłoni
+			     wyniki, ten blok znika, a niżej pojawia się zwykły ekran końcowy z medalem i rankingiem. -->
+			<main class="center" in:fly={{ y: 24, duration: 380 }}>
+				<div class="g-box card msg suspense" data-testid="winners-pending">
+					<span class="suspense-icon"><Icon name="screen" size="3.6rem" /></span>
+					<p class="huge">{L.watchScreen}</p>
+					<p>{L.resultsSoon}</p>
+				</div>
+			</main>
 		{:else if gs.state === 'leaderboard' || gs.state === 'ended'}
 			<main class="center" in:fly={{ y: 24, duration: 380 }}>
 				<div class="g-box card msg">
@@ -999,6 +1013,11 @@
 	.rows .pt { font-variant-numeric: tabular-nums; }
 	.rows .gap { justify-content: center; padding: 0; opacity: 0.5; letter-spacing: 0.2em; }
 	.rank { font-weight: 800; }
+	/* „Patrz na ekran!” (#274): ikona w kole akcentu, spokojne pulsowanie; przy ograniczonym ruchu stoi. */
+	.suspense { align-items: center; padding-block: 32px; }
+	.suspense-icon { display: grid; place-items: center; width: 6.5rem; height: 6.5rem; border-radius: 50%; background: var(--accent); color: #111; margin-bottom: 4px; animation: suspense-pulse 1.8s ease-in-out infinite; }
+	@keyframes suspense-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+	@media (prefers-reduced-motion: reduce) { .suspense-icon { animation: none; } }
 	.offline { position: sticky; top: 0; align-self: stretch; border-radius: 10px; text-align: center; background: #111; color: #fff; padding: 6px; font-weight: 700; z-index: 10; }
 	/* Obramowanie aktywnego elementu: wspólne dla całej gry w game.css (--focus / --focus-card). */
 	.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
