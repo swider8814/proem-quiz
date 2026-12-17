@@ -11,6 +11,7 @@
 	import Avatar, { AVATAR_COUNT } from '#lib/game/Avatar.svelte';
 	import Snow from '#lib/game/Snow.svelte';
 	import PointsBadge from '#lib/game/PointsBadge.svelte';
+	import LangMenu from '#lib/game/LangMenu.svelte';
 	import { pushState } from '$app/navigation';
 	import { fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
@@ -501,15 +502,9 @@
 	<p class="sr-only" role="status" data-testid="game-status">{announce}</p>
 
 	{#if (phase === 'pin' || (phase === 'nick' && info)) && langAllowed}
-		<!-- Język napisów na telefonie: natywna lista (wygodna na telefonie, czytelna dla czytnika ekranu). -->
+		<!-- Język napisów na telefonie: własne menu w stylu gry (#276), takie samo na każdym urządzeniu. -->
 		<div class="langrow">
-			<label class="langpick" style:color={langColor}>
-				<Icon name="languages" weight={2.5} />
-				<select value={locale} onchange={(e) => pickLang(e.currentTarget.value)} aria-label={L.language}>
-					{#each LANGS as l (l.id)}<option value={l.id} lang={l.id}>{l.name}</option>{/each}
-				</select>
-				<Icon name="chevronDown" weight={2.5} />
-			</label>
+			<LangMenu value={locale} options={LANGS} label={L.language} color={langColor} onpick={pickLang} />
 		</div>
 	{/if}
 
@@ -877,11 +872,6 @@
 	}
 	/* Wybór języka: mała pigułka w prawym górnym rogu kolumny (w przepływie strony – nie zasłania tytułu). */
 	.langrow { display: flex; justify-content: flex-end; }
-	.langpick { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; min-height: 44px; border-radius: 999px; background: var(--surface); color: var(--text); border: 2px solid rgba(0, 0, 0, 0.12); font-weight: 800; font-size: 0.95rem; }
-	.langpick select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit; padding: 0; margin: 0; min-height: 40px; cursor: pointer; }
-	.langpick select:focus-visible { outline: none; }
-	.langpick:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
-	.langpick :global(.icon) { flex: none; pointer-events: none; }
 	.center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
 	.card { width: 100%; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
 	.logo { max-height: 64px; max-width: 70%; }

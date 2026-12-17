@@ -35,7 +35,37 @@ try {
 	const ph = waitForHydration(await pctx.newPage());
 	await ph.goto(`${srv.base}/play`);
 	ok(await ph.isVisible('text=Wpisz PIN gry'), 'ekran PIN domyślnie po polsku');
-	await ph.selectOption('.langpick select', 'uk');
+	// Własne menu w stylu gry (#276): przycisk otwiera menu, pozycja wybiera język.
+	await ph.click('.langpick');
+	await ph.waitForSelector('.langmenu [role="menu"]');
+	ok((await ph.getAttribute('.langpick', 'aria-expanded')) === 'true', 'menu języka otwarte (aria-expanded)');
+	const box = await ph.$eval('.langmenu [role="menu"]', async (m) => {
+		// Menu otwiera się z animacją skali (0.96 → 1) – mierz rozmiary dopiero po jej końcu.
+		await Promise.all(m.getAnimations({ subtree: true }).map((a) => a.finished));
+		const r = m.getBoundingClientRect();
+		const items = [...m.querySelectorAll('[role="menuitemradio"]')];
+		return { left: r.left, right: r.right, vw: innerWidth, minH: Math.min(...items.map((i) => i.getBoundingClientRect().height)), checked: items.filter((i) => i.getAttribute('aria-checked') === 'true').map((i) => i.getAttribute('lang')) };
+	});
+	ok(box.left >= 0 && box.right <= box.vw, `menu języka mieści się na ekranie telefonu (${Math.round(box.left)}–${Math.round(box.right)} z ${box.vw})`);
+	ok(box.minH >= 48, `pozycje menu mają co najmniej 48 px (${box.minH})`);
+	ok(box.checked.length === 1 && box.checked[0] === 'pl', 'w menu zaznaczony polski');
+	await ph.keyboard.press('Escape');
+	ok(!(await ph.isVisible('.langmenu [role="menu"]')) && (await ph.evaluate(() => document.activeElement?.classList.contains('langpick'))), 'Esc zamyka menu, fokus wraca na przycisk');
+	// Klawiatura: strzałka w dół otwiera menu na pierwszej pozycji, dalej strzałki i Enter.
+	await ph.keyboard.press('ArrowDown');
+	await ph.waitForSelector('.langmenu [role="menu"]');
+	await ph.keyboard.press('ArrowDown');
+	ok((await ph.evaluate(() => document.activeElement?.getAttribute('lang'))) === 'en', 'strzałki przesuwają fokus w menu');
+	await ph.keyboard.press('Enter');
+	ok((await ph.getAttribute('.game', 'lang')) === 'en', 'Enter wybiera angielski');
+	ok(!(await ph.isVisible('.langmenu [role="menu"]')), 'menu zamyka się po wyborze');
+	// Kliknięcie obok zamyka menu bez zmiany języka.
+	await ph.click('.langpick');
+	await ph.waitForSelector('.langmenu [role="menu"]');
+	await ph.mouse.click(10, 400);
+	ok(!(await ph.isVisible('.langmenu [role="menu"]')) && (await ph.getAttribute('.game', 'lang')) === 'en', 'kliknięcie obok zamyka menu bez zmiany języka');
+	await ph.click('.langpick');
+	await ph.click('.langmenu [role="menuitemradio"][lang="uk"]');
 	ok(await ph.isVisible('text=Введіть PIN гри'), 'po wyborze ukraińskiego ekran PIN po ukraińsku');
 	await ph.fill('#pin', g1.pin);
 	await ph.click('button:has-text("Далі")');
