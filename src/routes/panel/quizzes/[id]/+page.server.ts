@@ -1,10 +1,11 @@
 import { error } from '@sveltejs/kit';
-import { asc, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
 import { db, schema } from '#lib/server/db/index.js';
 import { canEdit, canManageShares, loadQuiz, quizAccess } from '#lib/server/quizzes.js';
 import { DEFAULT_QUIZ_SETTINGS, LEGACY_MUSIC } from '#lib/server/db/schema.js';
 import { panelDict } from '#lib/i18n/panel.js';
+import { compareThemeLabels, themeLabel } from '#lib/theme-label.js';
 
 export const load: PageServerLoad = ({ params, locals }) => {
 	const access = quizAccess(locals.user!, params.id);
@@ -55,6 +56,8 @@ export const load: PageServerLoad = ({ params, locals }) => {
 			};
 		}),
 		media: Object.fromEntries(media.map((m) => [m.id, m])),
-		themes: db.select({ id: schema.themes.id, name: schema.themes.name, style: schema.themes.style }).from(schema.themes).orderBy(asc(schema.themes.name)).all()
+		themes: db.select({ id: schema.themes.id, name: schema.themes.name, style: schema.themes.style }).from(schema.themes).all()
+			.sort(compareThemeLabels(locals.lang))
+			.map((t) => ({ ...t, name: themeLabel(t, locals.lang) }))
 	};
 };

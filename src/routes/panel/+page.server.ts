@@ -68,7 +68,7 @@ export const load: PageServerLoad = ({ locals, url, cookies }) => {
 	for (const q of all) if (q.folderId) counts.set(q.folderId, (counts.get(q.folderId) ?? 0) + 1);
 	return {
 		// Okładki i liczba pytań tylko dla bieżącej strony (nie dla całej bazy).
-		quizzes: quizCardDetails(filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)),
+		quizzes: quizCardDetails(filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), locals.lang),
 		total: all.length,
 		found: filtered.length,
 		foundAll,
