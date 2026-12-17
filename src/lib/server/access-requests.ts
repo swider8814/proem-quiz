@@ -141,6 +141,34 @@ export function deleteAccessRequest(id: unknown): boolean {
 	return db.delete(schema.accessRequests).where(eq(schema.accessRequests.id, id)).run().changes > 0;
 }
 
+/** Najwięcej oczekujących próśb naraz. Powyżej formularz /access udaje sukces i nic nie zapisuje. */
+export const ACCESS_REQUEST_MAX_PENDING = 50;
+
+/**
+ * Mail o nowej prośbie do odbiorców maili o zgłoszeniach (ticketRecipients), każdy w języku swojego panelu.
+ * Nie rzuca. Zwraca liczbę wysłanych maili.
+ */
+export async function notifyAdminsAboutAccessRequest(id: string, origin: string): Promise<number> {
+	let sent = 0;
+	try {
+		// Import na żądanie: testy jednostkowe tego modułu nie ładują maili ani słowników panelu.
+		const [{ accessRequestMail, sendMail }, { ticketRecipients }] = await Promise.all([import('./mail.js'), import('./support.js')]);
+		const row = db.select().from(schema.accessRequests).where(eq(schema.accessRequests.id, id)).get();
+		if (!row) return 0;
+		const info = { name: row.name, email: row.email, locale: row.locale };
+		for (const admin of ticketRecipients()) {
+			try {
+				if (await sendMail(accessRequestMail(admin.email, info, `${origin}/panel/users`, admin.locale))) sent++;
+			} catch (e) {
+				console.error('[prośby o dostęp] mail do admina nie poszedł', (e as Error).message);
+			}
+		}
+	} catch (e) {
+		console.error('[prośby o dostęp] powiadomienie adminów nie powiodło się', (e as Error).message);
+	}
+	return sent;
+}
+
 /** Usuwa prośby starsze niż 30 dni. Zwraca liczbę usuniętych. */
 export function purgeOldAccessRequests(now = Date.now()): number {
 	return db.delete(schema.accessRequests).where(lt(schema.accessRequests.createdAt, new Date(now - ACCESS_REQUEST_MAX_AGE_MS))).run().changes;

@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import { panelDict } from '#lib/i18n/panel.js';
 	import LangSwitch from '#lib/i18n/LangSwitch.svelte';
-	let { form } = $props();
+	let { data, form } = $props();
 	const t = $derived(panelDict(page.data.lang));
 </script>
 
@@ -24,6 +24,10 @@
 		</form>
 		<p class="muted"><a href="/login/forgot">{t.auth.forgot}</a></p>
 	</div>
-	<p class="muted">{t.auth.noAccount}</p>
+	{#if data.accessEnabled}
+		<p class="muted"><a href="/access">{t.auth.requestAccess}</a></p>
+	{:else}
+		<p class="muted">{t.auth.noAccount}</p>
+	{/if}
 	<div class="lang-row"><LangSwitch /></div>
 </main>

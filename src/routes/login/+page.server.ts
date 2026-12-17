@@ -4,12 +4,13 @@ import { BusyError, checkCredentials, createSession, fullAfterPassword, setSessi
 import { IP_LIMIT, LOGIN_LIMIT, consume, refund, reset } from '#lib/server/auth/rate-limit.js';
 import { clientIp } from '#lib/server/net.js';
 import { panelDict } from '#lib/i18n/panel.js';
+import { accessRequestsEnabled } from '#lib/server/access-requests.js';
 
 const safeNext = (n: string | null) => (n && /^\/panel(\/[\w\-/]*)?$/.test(n) ? n : '/panel');
 
 export const load: PageServerLoad = ({ locals, url }) => {
 	if (locals.session?.mfaPassed) redirect(303, safeNext(url.searchParams.get('next')));
-	return {};
+	return { accessEnabled: accessRequestsEnabled() };
 };
 
 export const actions: Actions = {
