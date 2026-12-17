@@ -135,6 +135,12 @@ export function countAccessRequests(): number {
 	return db.select({ n: count() }).from(schema.accessRequests).get()?.n ?? 0;
 }
 
+/** Jedna prośba albo undefined (także przy błędnym id: nie string, pusty, za długi). */
+export function getAccessRequest(id: unknown) {
+	if (typeof id !== 'string' || !id || id.length > 64) return undefined;
+	return db.select().from(schema.accessRequests).where(eq(schema.accessRequests.id, id)).get();
+}
+
 /** Usunięcie prośby (po zatwierdzeniu albo odrzuceniu). false, gdy nie ma takiej prośby albo id jest błędne. */
 export function deleteAccessRequest(id: unknown): boolean {
 	if (typeof id !== 'string' || !id || id.length > 64) return false;

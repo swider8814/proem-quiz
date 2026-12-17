@@ -96,7 +96,8 @@ const pl = {
 		admin: 'admin',
 		simulator: 'Symulator graczy',
 		tickets: 'Zgłoszenia',
-		ticketsNew: (n: number) => `Zgłoszenia, nowe: ${n}`
+		ticketsNew: (n: number) => `Zgłoszenia, nowe: ${n}`,
+		usersRequests: (n: number) => `Użytkownicy, prośby o dostęp: ${n}`
 	},
 	simulator: {
 		title: 'Symulator graczy',
@@ -637,7 +638,16 @@ const pl = {
 			m < 1 ? 'aktywny przed chwilą' : m < 60 ? `aktywny ${m} min temu` : m < 1440 ? `aktywny ${Math.floor(m / 60)} godz. temu` : m < 2880 ? 'aktywny wczoraj' : `aktywny ${Math.floor(m / 1440)} dni temu`,
 		neverSeen: 'nie logował(a) się',
 		seenAt: (d: string) => `Ostatnia aktywność: ${d}`,
-		lastLogin: (d: string | null) => `Ostatnie logowanie: ${d ?? 'brak'}`
+		lastLogin: (d: string | null) => `Ostatnie logowanie: ${d ?? 'brak'}`,
+		// Prośby o dostęp (formularz /access) – sekcja nad listą kont.
+		requests: 'Prośby o dostęp',
+		requestRole: (n: string) => `Rola dla: ${n}`,
+		approve: 'Zatwierdź',
+		reject: 'Odrzuć',
+		rejectConfirm: (n: string, e: string, mail: boolean) => `Odrzucić prośbę od: ${n} (${e})?${mail ? ' Ta osoba dostanie e-mail bez podania powodu.' : ''}`,
+		rejected: (n: string, mailed: boolean) => (mailed ? `${n}: prośba odrzucona, e-mail wysłany.` : `${n}: prośba odrzucona. E-mail nie został wysłany.`),
+		requestGone: 'Tej prośby już nie ma. Może ktoś ją zatwierdził albo odrzucił.',
+		requestHadAccount: (e: string) => `Konto z adresem ${e} już istnieje, więc drugiego nie tworzymy. Prośba zniknęła z listy.`
 	},
 	themes: {
 		title: 'Motywy',
@@ -906,7 +916,9 @@ const pl = {
 		accessName: 'Imię i nazwisko',
 		accessEmail: 'E-mail',
 		accessLang: 'Język panelu',
-		accessButton: 'Otwórz listę użytkowników'
+		accessButton: 'Otwórz listę użytkowników',
+		rejectSubject: 'Prośba o dostęp do Proem Quiz',
+		rejectText: 'Dziękujemy za prośbę o konto w Proem Quiz. Tym razem nie możemy jej przyjąć.'
 	},
 	// Komunikaty błędów z serwera (klucze zwracają moduły w src/lib/server).
 	err: {
@@ -1082,7 +1094,8 @@ const en: PanelDict = {
 		admin: 'admin',
 		simulator: 'Player simulator',
 		tickets: 'Reports',
-		ticketsNew: (n: number) => `Reports, new: ${n}`
+		ticketsNew: (n: number) => `Reports, new: ${n}`,
+		usersRequests: (n: number) => `Users, access requests: ${n}`
 	},
 	simulator: {
 		title: 'Player simulator',
@@ -1622,7 +1635,15 @@ const en: PanelDict = {
 			m < 1 ? 'active just now' : m < 60 ? `active ${m} min ago` : m < 1440 ? `active ${Math.floor(m / 60)} h ago` : m < 2880 ? 'active yesterday' : `active ${Math.floor(m / 1440)} days ago`,
 		neverSeen: 'never signed in',
 		seenAt: (d: string) => `Last active: ${d}`,
-		lastLogin: (d: string | null) => `Last sign-in: ${d ?? 'none'}`
+		lastLogin: (d: string | null) => `Last sign-in: ${d ?? 'none'}`,
+		requests: 'Access requests',
+		requestRole: (n: string) => `Role for: ${n}`,
+		approve: 'Approve',
+		reject: 'Reject',
+		rejectConfirm: (n: string, e: string, mail: boolean) => `Reject the request from ${n} (${e})?${mail ? ' This person will get an email with no reason given.' : ''}`,
+		rejected: (n: string, mailed: boolean) => (mailed ? `${n}: request rejected, email sent.` : `${n}: request rejected. No email was sent.`),
+		requestGone: 'This request no longer exists. Someone may have approved or rejected it already.',
+		requestHadAccount: (e: string) => `An account with ${e} already exists, so no second one was created. The request was removed.`
 	},
 	themes: {
 		title: 'Themes',
@@ -1887,7 +1908,9 @@ const en: PanelDict = {
 		accessName: 'Full name',
 		accessEmail: 'Email',
 		accessLang: 'Panel language',
-		accessButton: 'Open user list'
+		accessButton: 'Open user list',
+		rejectSubject: 'Your access request to Proem Quiz',
+		rejectText: 'Thank you for asking for an account in Proem Quiz. We can’t accept your request this time.'
 	},
 	err: {
 		invalid: 'Invalid data.',
@@ -2065,7 +2088,8 @@ const uk: PanelDict = {
 		admin: 'адмін',
 		simulator: 'Симулятор гравців',
 		tickets: 'Повідомлення',
-		ticketsNew: (n: number) => `Повідомлення, нові: ${n}`
+		ticketsNew: (n: number) => `Повідомлення, нові: ${n}`,
+		usersRequests: (n: number) => `Користувачі, запити на доступ: ${n}`
 	},
 	simulator: {
 		title: 'Симулятор гравців',
@@ -2607,7 +2631,15 @@ const uk: PanelDict = {
 		},
 		neverSeen: 'ще не входив(-ла)',
 		seenAt: (d: string) => `Остання активність: ${d}`,
-		lastLogin: (d: string | null) => `Останній вхід: ${d ?? 'немає'}`
+		lastLogin: (d: string | null) => `Останній вхід: ${d ?? 'немає'}`,
+		requests: 'Запити на доступ',
+		requestRole: (n: string) => `Роль для: ${n}`,
+		approve: 'Схвалити',
+		reject: 'Відхилити',
+		rejectConfirm: (n: string, e: string, mail: boolean) => `Відхилити запит від: ${n} (${e})?${mail ? ' Ця людина отримає e-mail без зазначення причини.' : ''}`,
+		rejected: (n: string, mailed: boolean) => (mailed ? `${n}: запит відхилено, e-mail надіслано.` : `${n}: запит відхилено. E-mail не надіслано.`),
+		requestGone: 'Цього запиту вже немає. Можливо, хтось уже схвалив або відхилив його.',
+		requestHadAccount: (e: string) => `Обліковий запис з адресою ${e} уже існує, тому другий не створено. Запит видалено.`
 	},
 	themes: {
 		title: 'Теми',
@@ -2872,7 +2904,9 @@ const uk: PanelDict = {
 		accessName: 'Ім’я та прізвище',
 		accessEmail: 'E-mail',
 		accessLang: 'Мова панелі',
-		accessButton: 'Відкрити список користувачів'
+		accessButton: 'Відкрити список користувачів',
+		rejectSubject: 'Запит на доступ до Proem Quiz',
+		rejectText: 'Дякуємо за запит на обліковий запис у Proem Quiz. Цього разу ми не можемо його прийняти.'
 	},
 	err: {
 		invalid: 'Неправильні дані.',

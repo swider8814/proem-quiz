@@ -17,7 +17,7 @@
 		...(data.user.role === 'admin'
 			? [
 					{ href: '/panel/themes', label: t.nav.themes, icon: 'palette' as const },
-					{ href: '/panel/users', label: t.nav.users, icon: 'users' as const },
+					{ href: '/panel/users', label: t.nav.users, icon: 'users' as const, badge: data.accessRequests, badgeLabel: t.nav.usersRequests(data.accessRequests) },
 					{ href: '/panel/settings', label: t.nav.settings, icon: 'settings' as const },
 					{ href: '/panel/simulator', label: t.nav.simulator, icon: 'play' as const }
 				]
@@ -26,7 +26,7 @@
 		{ href: '/panel/help', label: t.nav.help, icon: 'help' as const },
 		// Admin: „Zgłoszenia” z licznikiem nowych zamiast „Zgłoś problem” (własny problem zgłasza przyciskiem na liście).
 		data.user.role === 'admin'
-			? { href: '/panel/support', label: t.nav.tickets, icon: 'inbox' as const, badge: data.newTickets }
+			? { href: '/panel/support', label: t.nav.tickets, icon: 'inbox' as const, badge: data.newTickets, badgeLabel: t.nav.ticketsNew(data.newTickets) }
 			: { href: '/panel/support/new', label: t.nav.report, icon: 'alertCircle' as const }
 	]);
 
@@ -61,7 +61,7 @@
 				{#if !setupOnly}
 					<nav>
 						{#each links as l}
-							<a href={l.href} data-tour={l.href === '/panel/help' ? 'help' : undefined} aria-label={l.badge ? t.nav.ticketsNew(l.badge) : undefined} aria-current={(l.href === '/panel' ? page.url.pathname === l.href || page.url.pathname.startsWith('/panel/quizzes') : page.url.pathname.startsWith(l.href)) ? 'page' : undefined}><Icon name={l.icon} size="1.15em" weight={2} /><span>{l.label}</span>{#if l.badge}<span class="badge" aria-hidden="true">{l.badge > 99 ? '99+' : l.badge}</span>{/if}</a>
+							<a href={l.href} data-tour={l.href === '/panel/help' ? 'help' : undefined} aria-label={l.badge ? l.badgeLabel : undefined} aria-current={(l.href === '/panel' ? page.url.pathname === l.href || page.url.pathname.startsWith('/panel/quizzes') : page.url.pathname.startsWith(l.href)) ? 'page' : undefined}><Icon name={l.icon} size="1.15em" weight={2} /><span>{l.label}</span>{#if l.badge}<span class="badge" aria-hidden="true">{l.badge > 99 ? '99+' : l.badge}</span>{/if}</a>
 						{/each}
 					</nav>
 				{/if}
