@@ -231,6 +231,20 @@ export function accessRequestMail(to: string, r: AccessRequestMailInfo, url: str
 	};
 }
 
+/**
+ * Odrzucona prośba o dostęp – do osoby z prośby, w języku wybranym w formularzu /access.
+ * Uprzejmie i bez podawania powodu. Imię wpisała ta osoba: w HTML tylko escapowane.
+ */
+export function accessRejectedMail(to: string, name: string, lang: Lang = 'pl'): Mail {
+	const m = dictFor(lang).mail;
+	return {
+		to,
+		subject: m.rejectSubject,
+		text: `${m.hi(name)}\n\n${m.rejectText}\n`,
+		html: layout(lang, m.rejectSubject, `<p>${esc(m.hi(name))}</p><p>${esc(m.rejectText)}</p>`)
+	};
+}
+
 export function resetMail(to: string, name: string, url: string, lang: Lang = 'pl'): Mail {
 	const m = dictFor(lang).mail;
 	return {

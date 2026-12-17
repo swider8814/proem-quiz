@@ -121,6 +121,36 @@
 {#if form?.message}<p class="success">{form.message}</p>{/if}
 {#if form?.actionError}<p class="error">{form.actionError}</p>{/if}
 
+{#if data.requests.length}
+	<section class="card requests" aria-labelledby="requests-title">
+		<h2 id="requests-title">{U.requests} <span class="req-count">{data.requests.length}</span></h2>
+		<ul>
+			{#each data.requests as r (r.id)}
+				<li>
+					<div class="req-who">
+						<strong>{r.name}</strong>
+						<span class="muted">{r.email}</span>
+						<span class="muted req-meta">{panelDict(r.locale).langName} · <time datetime={new Date(r.createdAt).toISOString()}>{fmtDate(r.createdAt)}</time></span>
+					</div>
+					<div class="req-acts">
+						<form method="POST" action={act('approveRequest')} class="approve" use:enhance={send()}>
+							<input type="hidden" name="id" value={r.id} />
+							<select name="role" aria-label={U.requestRole(r.name)}>
+								<option value="author" selected>{U.author}</option>
+								<option value="admin">{U.admin}</option>
+							</select>
+							<button><Icon name="check" weight={2} />{U.approve}</button>
+						</form>
+						<form method="POST" action={act('rejectRequest')} use:enhance={send({ confirm: () => ({ message: U.rejectConfirm(r.name, r.email, data.mail), confirmLabel: U.reject }) })}>
+							<input type="hidden" name="id" value={r.id} /><button class="secondary"><Icon name="close" weight={2} />{U.reject}</button>
+						</form>
+					</div>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
 <button type="button" class="invite-toggle" aria-expanded={inviteOpen} aria-controls="invite-box" onclick={() => (inviteOpen = !inviteOpen)}><Icon name="plus" weight={2} />{U.invite}</button>
 <div class="card invite-box" id="invite-box" class:open={inviteOpen}>
 	<h2>{U.invite}</h2>
@@ -309,6 +339,17 @@
 	.invite :global(label) { margin-top: 0; }
 	.hint { margin: 0; color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
 	.invite-toggle { display: none; }
+	/* Prośby o dostęp: osoba po lewej, akcje po prawej; na telefonie akcje pod spodem. */
+	.requests ul { list-style: none; margin: 0; padding: 0; }
+	.requests li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding: 0.75rem 0; border-top: 1px solid var(--line); }
+	.requests li:first-child { border-top: 0; padding-top: 0; }
+	.req-count { display: inline-block; min-width: 1.6em; padding: 0 0.45em; border-radius: 999px; background: var(--soft); font-size: 0.8em; text-align: center; vertical-align: middle; font-variant-numeric: tabular-nums; }
+	.req-who { display: flex; flex-direction: column; min-width: 0; flex: 1 1 16rem; overflow-wrap: anywhere; }
+	.req-meta { font-size: 0.85rem; }
+	.req-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+	.approve { display: flex; gap: 0.5rem; align-items: center; }
+	.req-acts select { width: auto; min-height: 2.5rem; padding: 0.3rem 0.5rem; }
+	.req-acts button { min-height: 2.5rem; padding: 0.3rem 0.8rem; font-size: 0.9rem; white-space: nowrap; }
 	.list { overflow-x: auto; padding: 0.5rem 1rem; }
 	/* Filtry nad listą */
 	.filters { margin-bottom: 1rem; }
@@ -351,6 +392,11 @@
 		.invite { grid-template-columns: 1fr; grid-template-areas: 'name' 'email' 'role' 'hint' 'locale' 'submit'; gap: 1rem; }
 		.f-submit { width: 100%; white-space: normal; }
 		.invite-toggle { display: flex; width: 100%; margin-bottom: 1rem; }
+		.req-acts, .approve { width: 100%; }
+		.approve select { flex: 1; min-height: 44px; }
+		.req-acts > form:not(.approve) { width: 100%; }
+		.req-acts button { min-height: 44px; }
+		.req-acts > form:not(.approve) button { width: 100%; }
 		.invite-box { display: none; }
 		.invite-box.open { display: block; }
 		/* Tabela → karty: każda osoba to osobna karta z podpisanymi polami. */
