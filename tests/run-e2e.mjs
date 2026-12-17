@@ -19,7 +19,8 @@ export const E2E_TESTS = [
 	'support-mine.test.mjs',
 	'support-notify.test.mjs',
 	'tours.test.mjs',
-	'access-settings.test.mjs'
+	'access-settings.test.mjs',
+	'access-form.test.mjs'
 ];
 
 if (isMain(import.meta.url)) {

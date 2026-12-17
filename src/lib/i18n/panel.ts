@@ -65,7 +65,23 @@ const pl = {
 		welcome: (name: string) => `Witaj, ${name}!`,
 		setPasswordFor: 'Ustaw hasło do konta',
 		adminNotice: 'Masz rolę administratora. Po ustawieniu hasła skonfigurujesz aplikację z kodami (np. Google Authenticator) – przygotuj telefon.',
-		activate: 'Aktywuj konto'
+		activate: 'Aktywuj konto',
+		requestAccess: 'Nie masz konta? Poproś o dostęp'
+	},
+	// Publiczny formularz /access (prośba o konto).
+	accessForm: {
+		pageTitle: 'Prośba o dostęp',
+		title: 'Poproś o dostęp',
+		intro: 'Poproś o konto w panelu Proem Quiz. Działa tylko adres e-mail w domenie fundacji. Prośbę sprawdzi administrator.',
+		name: 'Imię i nazwisko',
+		language: 'Język panelu',
+		submit: 'Wyślij prośbę',
+		sent: 'Prośba wysłana. Odezwiemy się mailem.',
+		disabled: 'Prośby o dostęp są teraz wyłączone.',
+		badDomain: (domains: string) => `Ten adres nie należy do domen fundacji. Dozwolone domeny: ${domains}.`,
+		badName: 'Podaj imię i nazwisko.',
+		privacy: 'Imienia, nazwiska i e-maila używamy tylko, żeby rozpatrzyć prośbę. Usuwamy ją po decyzji administratora albo po 30 dniach.',
+		trap: 'Zostaw to pole puste'
 	},
 	nav: {
 		menu: 'Menu',
@@ -884,7 +900,13 @@ const pl = {
 		replyButton: 'Otwórz zgłoszenie',
 		msgIntro: (from: string, title: string) => `Nowa wiadomość od ${from} w zgłoszeniu „${title}”:`,
 		msgButton: 'Otwórz zgłoszenie',
-		yes: 'tak'
+		yes: 'tak',
+		accessSubject: (name: string) => `Prośba o dostęp: ${name}`,
+		accessIntro: 'Nowa prośba o konto w panelu Proem Quiz.',
+		accessName: 'Imię i nazwisko',
+		accessEmail: 'E-mail',
+		accessLang: 'Język panelu',
+		accessButton: 'Otwórz listę użytkowników'
 	},
 	// Komunikaty błędów z serwera (klucze zwracają moduły w src/lib/server).
 	err: {
@@ -1030,7 +1052,22 @@ const en: PanelDict = {
 		welcome: (name: string) => `Welcome, ${name}!`,
 		setPasswordFor: 'Set a password for',
 		adminNotice: 'You have the administrator role. After setting your password you will be asked to set up an authenticator app (e.g. Google Authenticator) – have your phone ready.',
-		activate: 'Activate account'
+		activate: 'Activate account',
+		requestAccess: 'No account? Request access'
+	},
+	accessForm: {
+		pageTitle: 'Access request',
+		title: 'Request access',
+		intro: 'Ask for an account in the Proem Quiz panel. Only an email address in a foundation domain works. An administrator will review your request.',
+		name: 'Full name',
+		language: 'Panel language',
+		submit: 'Send request',
+		sent: 'Request sent. We will get back to you by email.',
+		disabled: 'Access requests are turned off right now.',
+		badDomain: (domains: string) => `This address is not in a foundation domain. Allowed domains: ${domains}.`,
+		badName: 'Enter your full name.',
+		privacy: 'We use your name and email only to review your request. We delete it after an administrator decides or after 30 days.',
+		trap: 'Leave this field empty'
 	},
 	nav: {
 		menu: 'Menu',
@@ -1844,7 +1881,13 @@ const en: PanelDict = {
 		replyButton: 'Open report',
 		msgIntro: (from: string, title: string) => `New message from ${from} in the report “${title}”:`,
 		msgButton: 'Open report',
-		yes: 'yes'
+		yes: 'yes',
+		accessSubject: (name: string) => `Access request: ${name}`,
+		accessIntro: 'New request for an account in the Proem Quiz panel.',
+		accessName: 'Full name',
+		accessEmail: 'Email',
+		accessLang: 'Panel language',
+		accessButton: 'Open user list'
 	},
 	err: {
 		invalid: 'Invalid data.',
@@ -1992,7 +2035,22 @@ const uk: PanelDict = {
 		welcome: (name: string) => `Вітаємо, ${name}!`,
 		setPasswordFor: 'Встановіть пароль для',
 		adminNotice: 'Ви маєте роль адміністратора. Після встановлення пароля потрібно буде налаштувати застосунок-автентифікатор (напр. Google Authenticator) – тримайте телефон напоготові.',
-		activate: 'Активувати обліковий запис'
+		activate: 'Активувати обліковий запис',
+		requestAccess: 'Немає облікового запису? Попросіть доступ'
+	},
+	accessForm: {
+		pageTitle: 'Запит на доступ',
+		title: 'Попросити доступ',
+		intro: 'Попросіть обліковий запис у панелі Proem Quiz. Підходить лише адреса ел. пошти в домені фонду. Запит перевірить адміністратор.',
+		name: 'Ім’я та прізвище',
+		language: 'Мова панелі',
+		submit: 'Надіслати запит',
+		sent: 'Запит надіслано. Ми відповімо електронною поштою.',
+		disabled: 'Запити на доступ зараз вимкнено.',
+		badDomain: (domains: string) => `Ця адреса не належить до доменів фонду. Дозволені домени: ${domains}.`,
+		badName: 'Вкажіть ім’я та прізвище.',
+		privacy: 'Ваше ім’я та адресу ел. пошти ми використовуємо лише для розгляду запиту. Запит видаляємо після рішення адміністратора або через 30 днів.',
+		trap: 'Залиште це поле порожнім'
 	},
 	nav: {
 		menu: 'Меню',
@@ -2808,7 +2866,13 @@ const uk: PanelDict = {
 		replyButton: 'Відкрити повідомлення',
 		msgIntro: (from: string, title: string) => `Новий допис від ${from} у повідомленні «${title}»:`,
 		msgButton: 'Відкрити повідомлення',
-		yes: 'так'
+		yes: 'так',
+		accessSubject: (name: string) => `Запит на доступ: ${name}`,
+		accessIntro: 'Новий запит на обліковий запис у панелі Proem Quiz.',
+		accessName: 'Ім’я та прізвище',
+		accessEmail: 'E-mail',
+		accessLang: 'Мова панелі',
+		accessButton: 'Відкрити список користувачів'
 	},
 	err: {
 		invalid: 'Неправильні дані.',

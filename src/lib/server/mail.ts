@@ -206,6 +206,31 @@ export function ticketMessageMail(to: string, t: TicketMessageInfo, url: string,
 	};
 }
 
+export type AccessRequestMailInfo = { name: string; email: string; locale: string };
+
+/**
+ * Nowa prośba o dostęp (/access) – do odbiorców maili o zgłoszeniach, w języku ich panelu.
+ * Imię i e-mail wpisuje dowolna osoba z internetu: w HTML tylko escapowane.
+ */
+export function accessRequestMail(to: string, r: AccessRequestMailInfo, url: string, lang: Lang = 'pl'): Mail {
+	const m = dictFor(lang).mail;
+	const subject = m.accessSubject(r.name);
+	const rows: [string, string][] = [
+		[m.accessName, r.name],
+		[m.accessEmail, r.email],
+		[m.accessLang, panelDict(langOf(r.locale)).langName]
+	];
+	const table = rows
+		.map(([k, v]) => `<tr><td style="color:#666a7a;padding:2px 12px 2px 0;vertical-align:top">${esc(k)}</td><td style="padding:2px 0">${esc(v)}</td></tr>`)
+		.join('');
+	return {
+		to,
+		subject,
+		text: `${m.accessIntro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${m.accessButton}: ${url}\n`,
+		html: layout(lang, subject, `<p>${esc(m.accessIntro)}</p><table style="border-collapse:collapse;font-size:14px;margin:0 0 16px">${table}</table>${button(lang, url, m.accessButton)}`)
+	};
+}
+
 export function resetMail(to: string, name: string, url: string, lang: Lang = 'pl'): Mail {
 	const m = dictFor(lang).mail;
 	return {
