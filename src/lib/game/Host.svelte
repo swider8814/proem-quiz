@@ -884,8 +884,10 @@
 	};
 	const fmtNum = (n: number | undefined) => (n == null ? '' : n.toLocaleString(hs?.locale === 'en' ? 'en-GB' : hs?.locale === 'uk' ? 'uk-UA' : 'pl-PL', { maximumFractionDigits: 2 }));
 	const maxCount = $derived(Math.max(1, ...(hs?.distribution?.counts ?? [1])));
+	// Następny krok kończy grę: ujawnienie ostatniego pytania albo ostatni slajd (tablica po ostatnim pytaniu – stare gry).
+	const nextEnds = $derived(!!hs && !!q && q.index + 1 >= q.total && (hs.state === 'reveal' || hs.state === 'leaderboard' || (hs.state === 'question' && q.type === 'slide')));
 	const nextLabel = $derived(
-		!hs ? '' : hs.state === 'lobby' ? L.start : hs.state === 'question' && q?.type === 'slide' ? L.next : hs.state === 'question' ? L.skip : hs.state === 'leaderboard' && q && q.index + 1 >= q.total ? L.podium : L.next
+		!hs ? '' : nextEnds ? L.showWinners : hs.state === 'lobby' ? L.start : hs.state === 'question' && q?.type === 'slide' ? L.next : hs.state === 'question' ? L.skip : L.next
 	);
 </script>
 

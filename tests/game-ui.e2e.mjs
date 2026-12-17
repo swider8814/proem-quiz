@@ -381,8 +381,9 @@ try {
 	ok(true, 'pytanie „kolejność” działa');
 
 	// ── Koniec ────────────────────────────────────────────────────────────
-	await host.keyboard.press('Space'); // ranking
-	await host.waitForSelector('.board');
+	// Wyniki ostatniego pytania: następny krok to od razu zwycięzcy, bez pośredniej tablicy (#272).
+	await host.waitForSelector('.controls button.primary:has-text("Pokaż zwycięzców")');
+	ok(true, 'ostatnie pytanie: przycisk „Pokaż zwycięzców”');
 	// Spacja przy otwartym oknie „Usunąć gracza?” klika zaznaczone „Anuluj”, a nie przechodzi dalej (review Codexa)
 	await host.click('.side li:has-text("Ola") .mini[aria-label^="Usuń gracza"]');
 	await host.waitForSelector('dialog.pq-dialog[open]');
@@ -395,7 +396,7 @@ try {
 	await host.keyboard.press('Space');
 	await host.waitForSelector('dialog.pq-dialog[open]', { state: 'detached' }).catch(() => {});
 	await sleep(400);
-	ok(!(await host.isVisible('dialog.pq-dialog[open]')) && (await host.isVisible('.board')) && !(await host.isVisible('.podium')) && (await host.$$('.side li')).length === 3,
+	ok(!(await host.isVisible('dialog.pq-dialog[open]')) && !(await host.isVisible('.board')) && !(await host.isVisible('.podium')) && (await host.$$('.side li')).length === 3,
 		'Spacja w oknie z pytaniem: zamyka je (Anuluj), gra nie przechodzi dalej, gracz zostaje');
 	// Wyrzucenie gracza w trakcie gry – z potwierdzeniem
 	hostDlg.once('dialog', (d) => d.dismiss());

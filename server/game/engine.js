@@ -504,6 +504,8 @@ export class Game {
 				if (this.activePlayers().length === 0) return 'no-players';
 				return this.startQuestion(0);
 			case 'reveal':
+				// Po ostatnim pytaniu od razu zwycięzcy – pośrednia tablica zepsułaby zaskoczenie.
+				if (this.index + 1 >= this.quiz.questions.length) return this.end();
 				this.state = 'leaderboard';
 				this.boardShown = true;
 				this.broadcastAll();

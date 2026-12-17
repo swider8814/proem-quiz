@@ -72,7 +72,7 @@ export const HELP: HelpSection[] = [
 				'Obrazek do pytania: **Dodaj obrazek**. Zdjęcie z telefonu zostanie samo zmniejszone. Zamiast tekstu odpowiedzi możesz dać obrazek: **obrazek zamiast tekstu**.',
 				'**Odsłaniaj obrazek stopniowo** (w ustawieniach pytania z obrazkiem): obrazek widać tylko na ekranie prowadzącego, a kolorowe kwadraty znikają w losowych miejscach, aż przed końcem czasu widać go w całości. Telefony pokazują wtedy „Patrz na ekran”. Pod przełącznikiem jest **Rozmiar siatki**: **Duże pola** (12) pasują do prostego obrazka, **Małe pola** (48) do obrazka z wieloma szczegółami, a domyślne są **Średnie** (24). Przy pionowym obrazku siatka się obraca, żeby pola były bliżej kwadratu. Ustaw co najmniej 10 s, przy krótszym czasie obrazek odsłania się za szybko.',
 				'Pytanie audio („jaka to piosenka?”): wgraj plik MP3, przeciągnij niebieskie pole na fali, żeby wybrać fragment, i sprawdź go przyciskiem **Odsłuchaj fragment**.',
-				'**Wyjaśnienie (opcjonalnie)** pod odpowiedziami: napisz krótko, dlaczego odpowiedź jest poprawna. Po zakończeniu pytania wyjaśnienie widać na ekranie i na telefonach, a ranking pojawia się dopiero po kliknięciu **Dalej**.',
+				'**Wyjaśnienie (opcjonalnie)** pod odpowiedziami: napisz krótko, dlaczego odpowiedź jest poprawna. Po zakończeniu pytania wyjaśnienie widać na ekranie i na telefonach, a ranking pojawia się dopiero po kliknięciu **Dalej**. Po ostatnim pytaniu nie ma rankingu: przycisk **Pokaż zwycięzców** od razu kończy grę.',
 				'Kolejność pytań zmienisz strzałkami albo przeciągając je na liście. **Duplikuj** kopiuje pytanie.'
 			],
 			tips: [
@@ -95,7 +95,7 @@ export const HELP: HelpSection[] = [
 				'Picture for the question: **Add image**. Photos from a phone are resized automatically. An answer can be a picture instead of text: **image instead of text**.',
 				'**Reveal the image gradually** (in the settings of a question with an image): the image is shown only on the host screen and coloured squares disappear in random places until it is fully visible before time runs out. Phones show “Watch the screen”. Below the switch is **Grid size**: **Large tiles** (12) suit a simple image, **Small tiles** (48) an image with lots of detail, and **Medium** (24) is the default. For a portrait image the grid is rotated so the tiles stay closer to squares. Set at least 10 s – with less time the image is revealed too quickly.',
 				'Audio question (“name that song”): upload an MP3, drag the blue area on the waveform to pick the clip and check it with **Play clip**.',
-				'**Explanation (optional)** under the answers: write briefly why the answer is correct. When the question ends, the explanation appears on the screen and on phones, and the leaderboard comes only after you click **Next**.',
+				'**Explanation (optional)** under the answers: write briefly why the answer is correct. When the question ends, the explanation appears on the screen and on phones, and the leaderboard comes only after you click **Next**. After the last question there is no leaderboard: **Show winners** ends the game straight away.',
 				'Reorder questions with the arrows or by dragging them in the list. **Duplicate** copies a question.'
 			],
 			tips: [
@@ -118,7 +118,7 @@ export const HELP: HelpSection[] = [
 				'Зображення до питання: **Додати зображення**. Фото з телефона буде зменшено автоматично. Замість тексту відповіді можна дати зображення: **зображення замість тексту**.',
 				'**Відкривати зображення поступово** (у налаштуваннях питання із зображенням): зображення видно лише на екрані ведучого, а кольорові квадрати зникають у випадкових місцях, аж поки перед кінцем часу його не буде видно повністю. Телефони тоді показують «Дивіться на екран». Під перемикачем є **Розмір сітки**: **Великі поля** (12) підходять для простого зображення, **Малі поля** (48) – для зображення з багатьма деталями, а типово вибрано **Середні** (24). Для вертикального зображення сітка повертається, щоб поля були ближчими до квадрата. Встановіть щонайменше 10 с – за коротшого часу зображення відкривається надто швидко.',
 				'Аудіопитання («вгадай пісню»): завантажте MP3, перетягніть синю область на хвилі, щоб вибрати фрагмент, і перевірте його кнопкою **Прослухати фрагмент**.',
-				'**Пояснення (необов’язково)** під відповідями: коротко напишіть, чому відповідь правильна. Після завершення питання пояснення видно на екрані й на телефонах, а рейтинг з’являється лише після натискання **Далі**.',
+				'**Пояснення (необов’язково)** під відповідями: коротко напишіть, чому відповідь правильна. Після завершення питання пояснення видно на екрані й на телефонах, а рейтинг з’являється лише після натискання **Далі**. Після останнього питання рейтингу немає: кнопка **Показати переможців** одразу завершує гру.',
 				'Порядок питань змінюйте стрілками або перетягуванням у списку. **Дублювати** копіює питання.'
 			],
 			tips: [
@@ -191,7 +191,7 @@ export const HELP: HelpSection[] = [
 				'**Zamknij dołączanie** nie wpuszcza nowych graczy – w poczekalni i w trakcie gry. Kto już gra, wraca po utracie zasięgu bez przeszkód. **Otwórz dołączanie** znowu wpuszcza nowych, także po **Start**, nawet jeśli quiz nie pozwala dołączać w trakcie gry.',
 				'**Ustawienia** w poczekalni zmieniają tylko tę grę, np. tryb drużynowy albo muzykę. W polu **Plansza na koniec gry** wybierasz, czy po ostatnim pytaniu ekran pokaże pierwszą dziesiątkę, czy tylko podium. Quiz w edytorze zostaje bez zmian. Tryb drużynowy przełączysz, dopóki nikt nie dołączył, a po **Start** ustawień już nie zmienisz.',
 				'Gdy wszyscy są, kliknij **Start**. Dalej: **spacja** lub strzałka w prawo przechodzi do kolejnego kroku, **R** odtwarza fragment piosenki ponownie.',
-				'Na końcu jest podium, a raport zapisuje się sam.'
+				'Po wynikach ostatniego pytania kliknij **Pokaż zwycięzców**. Ekran od razu pokaże podium, bez rankingu, żeby nie zepsuć niespodzianki. Raport zapisuje się sam.'
 			],
 			tips: [
 				'Przy pierwszej grze w poczekalni pokaże się krótki przewodnik (PIN i kod QR, **Otwórz ekran dla widzów**, **Ustawienia** i start). Widzisz go tylko ty, nie widzowie ani gracze. Żeby zobaczyć go jeszcze raz, na górze Pomocy kliknij **Przewodniki**, a potem **Poczekalnia gry**.',
@@ -217,7 +217,7 @@ export const HELP: HelpSection[] = [
 				'**Close joining** keeps new players out – in the lobby and during the game. Players who are already in come back after losing signal as usual. **Open joining** lets new players in again, also after **Start**, even if the quiz does not allow joining during the game.',
 				'**Settings** in the lobby change only this game, e.g. team mode or music. In **End-of-game board** you choose whether the screen shows the top 10 or only the podium after the last question. The quiz in the editor stays the same. Team mode can be switched only until someone joins, and after **Start** the settings can no longer be changed.',
 				'When everyone is in, click **Start**. Then **space** or the right arrow moves to the next step, **R** replays the song clip.',
-				'The game ends with a podium and the report is saved automatically.'
+				'After the results of the last question, click **Show winners**. The screen goes straight to the podium, without a leaderboard, so the surprise is not spoiled. The report is saved automatically.'
 			],
 			tips: [
 				'At your first game a short guide shows in the lobby (PIN and QR code, **Open audience screen**, **Settings** and start). Only you see it, not the audience or the players. To see it again, click **Guides** at the top of Help, then **Game lobby**.',
@@ -243,7 +243,7 @@ export const HELP: HelpSection[] = [
 				'**Закрити приєднання** не впускає нових гравців – у лобі й під час гри. Ті, хто вже грає, повертаються після втрати зв’язку як зазвичай. **Відкрити приєднання** знову впускає нових, також після **Починаємо**, навіть якщо вікторина не дозволяє приєднуватися під час гри.',
 				'**Налаштування** в лобі змінюють лише цю гру, напр. командний режим чи музику. У полі **Фінальний екран** ви вибираєте, чи після останнього питання екран покаже першу десятку, чи лише п’єдестал. Вікторина в редакторі не змінюється. Командний режим можна перемкнути, доки ніхто не приєднався, а після **Починаємо** налаштування вже не змінити.',
 				'Коли всі на місці, натисніть **Починаємо**. Далі **пробіл** або стрілка праворуч переходить до наступного кроку, **R** повторює фрагмент пісні.',
-				'Наприкінці – п’єдестал, а звіт зберігається автоматично.'
+				'Після результатів останнього питання натисніть **Показати переможців**. Екран одразу покаже п’єдестал, без рейтингу, щоб не зіпсувати сюрприз. Звіт зберігається автоматично.'
 			],
 			tips: [
 				'Під час першої гри в лобі з’явиться короткий путівник (PIN і QR-код, **Відкрити екран для глядачів**, **Налаштування** і старт). Його бачите лише ви, а не глядачі чи гравці. Щоб побачити його ще раз, угорі Допомоги натисніть **Путівники**, а потім **Лобі гри**.',

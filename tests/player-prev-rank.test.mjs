@@ -20,7 +20,8 @@ const q = (id) => ({ id, type: 'choice', prompt: `Pytanie ${id}`, timeLimit: 20,
 const quiz = {
 	quizId: 'q-prev', title: 'Test miejsc', locale: 'pl', theme: {}, blockedWords: [],
 	settings: { countdown: 0, streakBonus: false, nicknameMode: 'random-or-custom', teamMode: false, lateJoin: true, phoneAnswerText: true },
-	questions: [q('a'), q('b'), q('c')]
+	// Cztery pytania: po ostatnim nie ma rankingu (od razu zwycięzcy, #272), a test potrzebuje trzech rankingów.
+	questions: [q('a'), q('b'), q('c'), q('d')]
 };
 const { pin, hostToken } = registry().create(quiz, 'user-prev');
 
@@ -112,6 +113,11 @@ await emit(host, 'host:next', {});
 const b3 = await board([...players, d]);
 ok(b3[3].prevRank === sd.rank, `ranking 3: D (był już w rankingu 2) dostaje swoje miejsce z rankingu 2 (${b3[3].prevRank} = ${sd.rank})`);
 for (const [i, p] of players.entries()) ok(b3[i].prevRank === b2[i].rank, `ranking 3: ${p.nick} – poprzednie miejsce z rankingu 2`);
+// Pytanie 4 (ostatnie): po wynikach od razu koniec gry.
+await emit(host, 'host:next', {});
+await question(3);
+await emit(host, 'host:skip', {});
+await Promise.all(players.map((p) => waitFor(p, (s) => s.state === 'reveal' && s.question?.index === 3, 'wyniki pytania 4')));
 await emit(host, 'host:next', {});
 await Promise.all(players.map((p) => waitFor(p, (s) => s.state === 'ended', 'koniec gry')));
 ok(players.every((p) => !('prevRank' in p.last)), 'koniec gry: brak prevRank');
