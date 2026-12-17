@@ -269,6 +269,23 @@ export const appSettings = sqliteTable('app_settings', {
 	value: text('value').notNull()
 });
 
+// ── Prośby o dostęp (#262) ──────────────────────────────────────────────
+// Osoba z dozwolonej domeny prosi o konto w panelu, admin zatwierdza ręcznie. E-mail zapisany małymi literami.
+// ip: do limitów i diagnozy. Prośby starsze niż 30 dni są usuwane. Logika: src/lib/server/access-requests.ts.
+
+export const accessRequests = sqliteTable(
+	'access_requests',
+	{
+		id: text('id').primaryKey(),
+		email: text('email').notNull().unique(),
+		name: text('name').notNull(),
+		locale: text('locale', { enum: ['pl', 'en', 'uk'] }).notNull().default('pl'),
+		ip: text('ip'),
+		createdAt: createdAt()
+	},
+	(t) => [index('access_requests_created_idx').on(t.createdAt)]
+);
+
 /** Raport z rozegranej gry: nick, miejsce i punkty graczy + zbiorcze statystyki pytań. Bez przebiegu odpowiedzi graczy; usuwany po 90 dniach. */
 export type GameReportData = {
 	teamMode: boolean;

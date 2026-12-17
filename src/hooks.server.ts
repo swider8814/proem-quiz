@@ -13,6 +13,7 @@ import { sweepOrphanMedia } from '#lib/server/media-access.js';
 import { stripLegacyReportDetails, sweepOldReports } from '#lib/server/reports.js';
 import { LANG_COOKIE, resolveLang } from '#lib/server/lang.js';
 import { guardRestoredDb } from '#lib/server/restore-guard.js';
+import { purgeOldAccessRequests } from '#lib/server/access-requests.js';
 
 // Przed obsługą pierwszego żądania: baza odtworzona ze starszej kopii → bez sesji i nieużytych linków.
 // Błąd tej ochrony PRZERYWA start (rzucony dalej) – serwer nie może obsługiwać żądań z ważnymi linkami
@@ -39,6 +40,11 @@ setInterval(() => {
 		sweepOldReports();
 	} catch (e) {
 		console.error('[raporty] sprzątanie nie powiodło się', e);
+	}
+	try {
+		purgeOldAccessRequests();
+	} catch (e) {
+		console.error('[prośby o dostęp] sprzątanie nie powiodło się', e);
 	}
 }, 60 * 60 * 1000).unref();
 
