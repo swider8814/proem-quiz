@@ -429,6 +429,8 @@ try {
 	ok(early < 0.5 && (await op('.step.s1')) === 1, `podium wjeżdża po kolei: 1. miejsce na początku ukryte (${early}), potem widoczne`);
 	ok((await host.evaluate(() => window.__plays)).includes('/sounds/podium-fanfare.mp3'), 'na podium gra nagranie fanfary');
 	await phones[0].waitForSelector('text=Koniec gry!');
+	// Miejsce na telefonie dopiero po pokazaniu 1. miejsca na planszy zwycięzców (#273).
+	await phones[0].waitForSelector('.place-line', { timeout: 10000 });
 	await snap(host, '12-prowadzacy-podium');
 	await snap(phones[0], '13-telefon-koniec');
 	ok(/Twoje miejsce/.test(await phones[0].textContent('.msg')) && /^\d+ z \d+$/.test(await phones[0].textContent('.place-line')) && (await phones[0].textContent('.rows li.me .you')) === 'Ty',

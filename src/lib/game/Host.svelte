@@ -2,7 +2,7 @@
 	import { choose as chooseDialog, ask as askDialog, dialogState } from '#lib/dialog.svelte.js';
 	import { page } from '$app/state';
 	import { panelDict } from '#lib/i18n/panel.js';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import type { Socket } from 'socket.io-client';
 	import './game.css';
 	import Shape from './Shape.svelte';
@@ -162,6 +162,17 @@
 	const restAt = (i: number) => LIST_START + (restCount - 1 - i) * LIST_STEP;
 	/** Koniec wszystkich animacji planszy (medal 1. miejsca + pasek podsumowania). */
 	const podiumEnd = $derived(podiumAt(0) + 700 + PODIUM_COUNT + 500 + 600);
+	// Telefony poznają miejsca dopiero wtedy, gdy na planszy pojawi się 1. miejsce (#273). Sygnał wysyła okno prowadzącego
+	// (ma połączenie z serwerem) – także gdy plansza jest na osobnym ekranie widzów; czasy są te same w obu oknach.
+	const winnersPhase = $derived(!isScreen && hs?.state === 'ended');
+	$effect(() => {
+		if (!winnersPhase) return;
+		const at = untrack(() => podiumAt(0)) + 700 + PODIUM_COUNT;
+		const timer = setTimeout(() => {
+			if (socket) void ask(socket, 'host:winners-shown', {});
+		}, at);
+		return () => clearTimeout(timer);
+	});
 	let showPlayers = $state(false);
 	const disconnected = $derived(hs?.standings?.filter((r) => !r.connected).length ?? 0);
 

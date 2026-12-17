@@ -222,6 +222,8 @@ function hostConnection(socket, games) {
 	command('host:next', (g) => g.next());
 	command('host:skip', (g) => (g.state === 'question' ? g.closeQuestion() : 'invalid-state'));
 	command('host:end', (g) => g.end());
+	// Plansza zwycięzców pokazała 1. miejsce (#273) – telefony dostają miejsca. Argument bez znaczenia (niezaufany).
+	command('host:winners-shown', (g) => g.revealWinners());
 	// mode 'fix' – „Popraw nazwę” (bez blokady urządzenia, gracz może wrócić); domyślnie usunięcie z blokadą.
 	command('host:kick', (g, a) => {
 		const id = playerIdOf(a);
@@ -386,6 +388,8 @@ function playerConnection(socket, games) {
 		const player = game?.players.get(socket.data.playerId);
 		if (!game || !player || player.kicked || player.socketId !== socket.id) return reply(ack, { error: 'no-session' });
 		if (game.state !== 'ended') return reply(ack, { error: 'not-ended' });
+		// Przed pokazaniem 1. miejsca na planszy zwycięzców ranking zdradziłby wynik (#273).
+		if (!game.winnersRevealed) return reply(ack, { error: 'not-revealed' });
 		if (limited(`ranking:${socket.id}`, 3, 10_000)) return reply(ack, { error: 'rate-limited' });
 		reply(ack, { ranking: game.fullRanking(player) });
 	});
