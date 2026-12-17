@@ -23,8 +23,12 @@ import { panelDict } from '#lib/i18n/panel.js';
 
 const HOUR = 60 * 60 * 1000;
 const DONE = { sent: true };
+const ACCESS_REQUEST_IP_LIMIT = 100;
 
-export const load: PageServerLoad = () => ({ enabled: accessRequestsEnabled() });
+export const load: PageServerLoad = () => {
+	const enabled = accessRequestsEnabled();
+	return { enabled, domains: enabled ? accessRequestDomains().join(', ') : '' };
+};
 
 const field = (f: FormData, key: string, max: number) => {
 	const v = f.get(key);
@@ -76,9 +80,10 @@ export const actions: Actions = {
 		const domains = accessRequestDomains();
 		if (!isAllowedDomain(email, domains)) return fail(400, { ...values, error: t.accessForm.badDomain(domains.join(', ')) });
 
-		// Limity rezerwowane synchronicznie, przed jakąkolwiek pracą asynchroniczną: 3 na adres i 10 na IP na godzinę.
+		// Limity rezerwowane synchronicznie, przed jakąkolwiek pracą asynchroniczną: 3 na adres i 100 na IP na godzinę.
+		// Limit na IP równy limitowi czekających próśb: cała szkoła za jednym IP (szkolne Wi-Fi) zmieści się w nim.
 		const ip = clientIp(event);
-		if (consume(`access:${email}`, 3, HOUR) || consume(`access-ip:${ip}`, 10, HOUR)) return DONE;
+		if (consume(`access:${email}`, 3, HOUR) || consume(`access-ip:${ip}`, ACCESS_REQUEST_IP_LIMIT, HOUR)) return DONE;
 
 		// Zapis i mail dopiero po odpowiedzi i z losowym opóźnieniem – nowy adres, istniejące konto
 		// i czekająca prośba dostają tę samą odpowiedź w podobnym czasie.

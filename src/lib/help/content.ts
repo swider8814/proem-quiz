@@ -21,7 +21,7 @@ export const HELP: HelpSection[] = [
 			],
 			tips: [
 				'Zapomniane hasło: na stronie logowania kliknij „Nie pamiętasz hasła?” – link przyjdzie e-mailem.',
-				'Nie masz konta? Gdy administrator włączył prośby o dostęp, na stronie logowania jest link „Nie masz konta? Poproś o dostęp”. Wpisz **Imię i nazwisko**, **E-mail** w domenie fundacji i wybierz **Język panelu**. Potem kliknij **Wyślij prośbę**. Prośbę sprawdzi administrator, a odpowiedź przyjdzie e-mailem.',
+				'Nie masz konta? Gdy administrator włączył prośby o dostęp, na stronie logowania jest link „Nie masz konta? Poproś o dostęp”. Wpisz **Imię i nazwisko**, służbowy **E-mail** w jednej z dozwolonych domen (lista jest na stronie prośby) i wybierz **Język panelu**. Potem kliknij **Wyślij prośbę**. Prośbę sprawdzi administrator, a odpowiedź przyjdzie e-mailem.',
 				'Przy pierwszym wejściu do panelu przewodnik pokaże listę quizów, przycisk **Utwórz quiz** i Pomoc. Gdy go zamkniesz albo klikniesz **Pomiń**, sam już nie wróci. Chcesz go zobaczyć jeszcze raz? Na górze Pomocy kliknij **Przewodniki**, a potem **Panel**.'
 			]
 		},
@@ -37,7 +37,7 @@ export const HELP: HelpSection[] = [
 			],
 			tips: [
 				'Forgot your password? On the sign-in page click “Forgot your password?” – the link arrives by e-mail.',
-				'No account? When an administrator has turned on access requests, the sign-in page shows the link “No account? Request access”. Enter your **Full name** and an **Email** in a foundation domain, and choose the **Panel language**. Then click **Send request**. An administrator reviews the request and the answer arrives by e-mail.',
+				'No account? When an administrator has turned on access requests, the sign-in page shows the link “No account? Request access”. Enter your **Full name** and your work **Email** in one of the allowed domains (the list is on the request page), and choose the **Panel language**. Then click **Send request**. An administrator reviews the request and the answer arrives by e-mail.',
 				'The first time you open the panel, a guide shows the quiz list, the **Create quiz** button and Help. Once you close it or click **Skip**, it won’t come back on its own. Want to see it again? At the top of Help click **Guides**, then **Panel**.'
 			]
 		},
@@ -53,7 +53,7 @@ export const HELP: HelpSection[] = [
 			],
 			tips: [
 				'Забули пароль? На сторінці входу натисніть «Забули пароль?» – посилання прийде ел. поштою.',
-				'Немає облікового запису? Коли адміністратор увімкнув запити на доступ, на сторінці входу є посилання «Немає облікового запису? Попросіть доступ». Вкажіть **Ім’я та прізвище**, **Ел. пошта** в домені фонду й виберіть **Мова панелі**. Потім натисніть **Надіслати запит**. Запит перевірить адміністратор, а відповідь прийде ел. поштою.',
+				'Немає облікового запису? Коли адміністратор увімкнув запити на доступ, на сторінці входу є посилання «Немає облікового запису? Попросіть доступ». Вкажіть **Ім’я та прізвище**, у полі **Ел. пошта** – робочу адресу в одному з дозволених доменів (список є на сторінці запиту) – і виберіть **Мова панелі**. Потім натисніть **Надіслати запит**. Запит перевірить адміністратор, а відповідь прийде ел. поштою.',
 				'Коли ви вперше відкриєте панель, путівник покаже список вікторин, кнопку **Створити вікторину** і Допомогу. Якщо ви закриєте його або натиснете **Пропустити**, сам він більше не з’явиться. Хочете побачити його ще раз? Угорі Допомоги натисніть **Путівники**, а потім **Панель**.'
 			]
 		}

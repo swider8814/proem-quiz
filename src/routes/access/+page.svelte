@@ -22,7 +22,7 @@
 		{:else if form?.sent}
 			<p class="success" role="status">{A.sent}</p>
 		{:else}
-			<p class="muted">{A.intro}</p>
+			<p class="muted">{A.intro(data.domains)}</p>
 			{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 			<form method="POST" use:enhance={send()}>
 				<label for="name">{A.name}</label>
