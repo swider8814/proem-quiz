@@ -168,7 +168,11 @@ ok(r.error === 'no-session', 'fałszywy token odrzucony');
 
 const endState = nextState(p1new, (s) => s.state === 'ended');
 await emit(host, 'host:next', {}); // ended – po ostatnim pytaniu bez tablicy wyników (#272)
-const fin = await endState;
+const pending = await endState;
+ok(pending.winnersPending === true && !('rank' in pending), 'koniec gry: miejsce dopiero po planszy zwycięzców (#273)');
+const finState = nextState(p1new, (s) => s.state === 'ended' && !s.winnersPending);
+await emit(host, 'host:winners-shown', {});
+const fin = await finState;
 ok(fin.rank === 1, `koniec gry: Kasia na miejscu ${fin.rank} z ${fin.me.score} pkt`);
 {
 	// Raport (zapisywany w bazie): na graczu tylko nick, miejsce i punkty – bez przebiegu odpowiedzi.

@@ -75,6 +75,11 @@ const IDLE_TTL_MS = 2 * 60 * 60 * 1000;
 const ENDED_TTL_MS = 15 * 60 * 1000;
 /** Porzucona gra: tyle czasu bez żadnego okna prowadzącego (ekran widzów dostaje stan przez to okno) – #219. */
 export const HOST_GONE_TTL_MS = 15 * 60 * 1000;
+/**
+ * Zapas na wypadek braku sygnału `host:winners-shown` (#273): tyle po końcu gry telefony same dostają miejsca.
+ * Animacja planszy zwycięzców do 1. miejsca trwa najwyżej kilkanaście sekund.
+ */
+export const WINNERS_FALLBACK_MS = 45_000;
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
 const shaHex = (s) => createHash('sha256').update(String(s)).digest('hex');
@@ -176,6 +181,12 @@ export class Game {
 		this.hostSockets = 0;
 		this.hostGoneAt = Date.now();
 		this.endedAt = 0;
+		/**
+		 * Plansza zwycięzców pokazała już 1. miejsce (#273). Do tej chwili telefony po końcu gry nie dostają
+		 * miejsca ani rankingu – gracz nie może poznać wyniku wcześniej niż sala.
+		 */
+		this.winnersRevealed = false;
+		this.winnersTimer = null;
 		this.startedAt = 0;
 		/** Wywoływane raz po zakończeniu rozegranej gry z raportem (zapis do bazy po stronie aplikacji). */
 		this.onEnd = null;
@@ -573,6 +584,13 @@ export class Game {
 
 	end() {
 		this.clearTimer();
+		// Ponowne „Zakończ” po końcu gry nie może znów ukryć miejsc ani przesunąć zapasowego odsłonięcia.
+		if (this.state !== 'ended') {
+			this.winnersRevealed = false;
+			this.clearWinnersTimer();
+			this.winnersTimer = setTimeout(() => this.safely(() => this.revealWinners()), WINNERS_FALLBACK_MS);
+			this.winnersTimer.unref?.();
+		}
 		this.state = 'ended';
 		this.endedAt = Date.now();
 		this.broadcastAll();
@@ -580,6 +598,27 @@ export class Game {
 			this.reported = true;
 			this.safely(() => this.onEnd(this.report()));
 		}
+		return null;
+	}
+
+	clearWinnersTimer() {
+		if (this.winnersTimer) clearTimeout(this.winnersTimer);
+		this.winnersTimer = null;
+	}
+
+	/**
+	 * Plansza zwycięzców pokazała 1. miejsce (`host:winners-shown`) albo minął czas zapasowy – telefony dostają
+	 * miejsca i ranking. Tylko po końcu gry; powtórne wywołanie nic nie robi.
+	 * @returns {string|null} kod błędu albo null
+	 */
+	revealWinners() {
+		if (this.state !== 'ended') return 'invalid-state';
+		this.clearWinnersTimer();
+		if (this.winnersRevealed) return null;
+		this.winnersRevealed = true;
+		this.touch();
+		const idx = this.rankingIndex();
+		for (const p of this.activePlayers()) this.sendPlayerState(p, idx);
 		return null;
 	}
 
@@ -937,7 +976,17 @@ export class Game {
 			}
 			v.answered = p.answers.has(this.index);
 		}
-		if (this.state === 'reveal' || this.state === 'leaderboard' || this.state === 'ended') {
+		// Miejsce po ostatnim pytaniu gracz poznaje razem z salą – z planszy zwycięzców (#273). Do tej chwili telefon
+		// nie dostaje miejsca ani rankingu: ani w wynikach ostatniego pytania, ani po końcu gry (także po ponownym połączeniu).
+		const lastReveal = this.state === 'reveal' && this.index + 1 >= this.quiz.questions.length;
+		const winnersPending = this.state === 'ended' && !this.winnersRevealed;
+		if (winnersPending) {
+			v.winnersPending = true;
+			// Wynik sprzed ostatniego pytania – suma po nim nie może podpowiadać miejsca przed planszą.
+			const last = p.answers.get(this.index);
+			if (last) v.me = { ...v.me, score: last.before.score };
+		}
+		if ((this.state === 'reveal' || this.state === 'leaderboard' || this.state === 'ended') && !lastReveal && !winnersPending) {
 			// Przy 300 graczach zamknięcie pytania to 300 widoków – sortowanie i wyszukiwanie tylko raz (rankingIndex).
 			const { ranking, pos } = idx ?? this.rankingIndex();
 			const at = pos.get(p.id);
@@ -956,20 +1005,20 @@ export class Game {
 				v.top = ranking.slice(0, 3).map((r) => this.publicRow(r, p));
 				v.around = mine ? ranking.slice(Math.max(0, mine.rank - 3), mine.rank + 2).map((r) => this.publicRow(r, p)) : [];
 			}
-			if (this.state === 'reveal') {
-				const a = p.answers.get(this.index);
-				v.result = a ? { correct: a.correct, points: a.points, bonus: a.bonus } : { correct: false, points: 0, bonus: 0, missed: true };
-				if (this.question.type === 'poll') v.result = { poll: true, voted: !!a, correct: null, points: 0, bonus: 0 };
-				if (this.question.type === 'slider' && a) v.result = { ...v.result, value: a.value };
-				v.question = this.publicQuestion(false);
-				v.solution = this.solution();
-				// Tekst poprawnej odpowiedzi dla telefonu („Dobra odpowiedź: …”) – także gdy quiz nie pokazuje
-				// odpowiedzi na telefonie w trakcie pytania. Tylko tutaj, w fazie reveal.
-				const q = this.question;
-				if (q.type === 'choice' || q.type === 'audio') {
-					const d = q.data;
-					v.solution.labels = d.correct.map((i) => d.answers?.[i] || d.alts?.[i] || '').filter((x) => typeof x === 'string' && x);
-				}
+		}
+		if (this.state === 'reveal') {
+			const a = p.answers.get(this.index);
+			v.result = a ? { correct: a.correct, points: a.points, bonus: a.bonus } : { correct: false, points: 0, bonus: 0, missed: true };
+			if (this.question.type === 'poll') v.result = { poll: true, voted: !!a, correct: null, points: 0, bonus: 0 };
+			if (this.question.type === 'slider' && a) v.result = { ...v.result, value: a.value };
+			v.question = this.publicQuestion(false);
+			v.solution = this.solution();
+			// Tekst poprawnej odpowiedzi dla telefonu („Dobra odpowiedź: …”) – także gdy quiz nie pokazuje
+			// odpowiedzi na telefonie w trakcie pytania. Tylko tutaj, w fazie reveal.
+			const q = this.question;
+			if (q.type === 'choice' || q.type === 'audio') {
+				const d = q.data;
+				v.solution.labels = d.correct.map((i) => d.answers?.[i] || d.alts?.[i] || '').filter((x) => typeof x === 'string' && x);
 			}
 		}
 		return v;
@@ -1000,6 +1049,7 @@ export class Game {
 
 	dispose() {
 		this.clearTimer();
+		this.clearWinnersTimer();
 		if (this.hostTimer) clearTimeout(this.hostTimer);
 		this.hostTimer = null;
 		this.io.in(this.playerRoom).disconnectSockets(true);
