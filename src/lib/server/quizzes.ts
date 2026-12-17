@@ -7,6 +7,7 @@ import { canUseMedia } from './media-access.js';
 import type { User } from './auth/index.js';
 import { panelDict, type ErrKey } from '#lib/i18n/panel.js';
 import { UNIT_POSITIONS } from '#lib/game/slider.js';
+import { themeLabel } from '#lib/theme-label.js';
 
 const panelErrKeys = panelDict('pl').err as Record<string, unknown>;
 import { DEFAULT_QUIZ_SETTINGS, LEGACY_MUSIC, MUSIC_KINDS, PODIUM_SOUNDS, type MusicKind, type QuestionData, type QuizRevisionData, type QuizSettings } from './db/schema.js';
@@ -110,7 +111,7 @@ export function listQuizzes(user: User) {
  * Wcześniej liczba pytań była agregowana dla WSZYSTKICH quizów w bazie przy każdym otwarciu listy –
  * na tym samym procesie, który prowadzi gry.
  */
-export function quizCardDetails<T extends { id: string; themeId: string | null }>(page: T[]) {
+export function quizCardDetails<T extends { id: string; themeId: string | null }>(page: T[], lang: unknown = 'pl') {
 	const ids = page.map((q) => q.id);
 	const counts = new Map<string, number>();
 	if (ids.length) {
@@ -126,7 +127,7 @@ export function quizCardDetails<T extends { id: string; themeId: string | null }
 	return page.map(({ themeId, ...q }) => {
 		const theme = themeId ? themes.get(themeId) : undefined;
 		const c = theme?.colors ?? fallback;
-		return { ...q, themeName: theme?.name ?? null, cover: c ? { background: c.background, answers: c.answers } : null, questionCount: counts.get(q.id) ?? 0 };
+		return { ...q, themeName: theme ? themeLabel(theme, lang) : null, cover: c ? { background: c.background, answers: c.answers } : null, questionCount: counts.get(q.id) ?? 0 };
 	});
 }
 

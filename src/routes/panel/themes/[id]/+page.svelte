@@ -9,11 +9,14 @@
 	import ColorField from '#lib/editor/ColorField.svelte';
 	import { uploadFile } from '#lib/editor/model.js';
 	import { panelDict } from '#lib/i18n/panel.js';
+	import { themeLabel } from '#lib/theme-label.js';
 
 	let { data, form } = $props();
 	const D = $derived(panelDict(data.lang));
 	const T = $derived(D.themes);
 	let t = $state(structuredClone(data.theme));
+	// Nagłówek: wbudowany motyw z domyślną nazwą w języku panelu; pole „Nazwa” pokazuje nazwę z bazy.
+	const label = $derived(themeLabel(t, data.lang));
 	let uploadError = $state('');
 	let uploading = $state(false);
 
@@ -47,10 +50,10 @@
 	}
 </script>
 
-<svelte:head><title>{t.name} · {T.title} · Proem Quiz</title></svelte:head>
+<svelte:head><title>{label} · {T.title} · Proem Quiz</title></svelte:head>
 
 <BackLink href="/panel/themes" label={T.back} />
-<h1>{t.name} {#if data.theme.isDefault}<span class="tag ok">{T.default}</span>{/if}</h1>
+<h1>{label} {#if data.theme.isDefault}<span class="tag ok">{T.default}</span>{/if}</h1>
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 {#if form?.saved}<p class="success">{D.common.saved}</p>{/if}
 

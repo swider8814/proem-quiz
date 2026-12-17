@@ -127,6 +127,15 @@ try {
 		const left = polishLeft(r.text, allowed);
 		ok(r.status === 200 && left.length === 0, `admin ${page} bez polskich tekstów: ${left.join(' ')}`);
 	}
+	{
+		// #266: wbudowane motywy po angielsku (lista i nagłówek edytora); pole nazwy dalej z bazy.
+		const list = visibleText((await admin.req('/panel/themes')).text);
+		ok(['Poster', 'Vivid', 'Light', 'Christmas'].every((n) => list.includes(n)) && !list.includes('Bożego'), 'lista motywów: nazwy wbudowanych motywów po angielsku');
+		const ed = (await admin.req('/panel/themes/theme_proem')).text;
+		const h1 = visibleText(ed.match(/<h1[^>]*>[\s\S]*?<\/h1>/)?.[0] ?? '');
+		const nameInput = ed.match(/<input[^>]*id="name"[^>]*>/)?.[0] ?? '';
+		ok(h1.includes('Poster') && nameInput.includes('value="Plakatowy"'), `edytor: nagłówek po angielsku, pole nazwy z bazy (${h1.trim()} | ${nameInput})`);
+	}
 	const usersPage = await admin.req('/panel/users');
 	const johnId = usersPage.text.match(/name="id" value="(usr_[A-Za-z0-9_-]+)"[^]*?john@proem\.pl/)?.[1]
 		?? [...usersPage.text.matchAll(/<tr[^]*?<\/tr>/g)].map((m) => m[0]).find((r) => r.includes('john@proem.pl'))?.match(/value="(usr_[A-Za-z0-9_-]+)"/)?.[1];
@@ -189,6 +198,8 @@ try {
 			ok(r.status === 200 && left.length === 0, `admin UK ${page} bez polskich tekstów: ${left.join(' ')}`);
 		}
 		ok(/Користувачі/.test((await admin.req('/panel/users')).text), 'panel administratora po ukraińsku');
+		const themesUk = visibleText((await admin.req('/panel/themes')).text);
+		ok(['Плакатний', 'Яскравий', 'Світлий', 'Різдво'].every((n) => themesUk.includes(n)), 'lista motywów: nazwy wbudowanych motywów po ukraińsku');
 	}
 
 	ok(srv.alive(), 'serwer działa do końca testu');

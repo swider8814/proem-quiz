@@ -3,6 +3,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { createTheme, listThemes, themeUsage } from '#lib/server/themes.js';
 import { mediaUrl } from '#lib/server/media.js';
 import { panelDict } from '#lib/i18n/panel.js';
+import { compareThemeLabels, themeLabel } from '#lib/theme-label.js';
 
 const requireAdmin = (locals: App.Locals) => {
 	if (locals.user?.role !== 'admin') error(403, panelDict(locals.lang).err.adminsOnly);
@@ -13,8 +14,8 @@ export const load: PageServerLoad = ({ locals }) => {
 	const usage = themeUsage();
 	return {
 		styles: panelDict(locals.lang).themes.styles,
-		themes: listThemes().map((t) => ({
-			id: t.id, name: t.name, style: t.style, colors: t.colors, isDefault: t.isDefault,
+		themes: listThemes().sort(compareThemeLabels(locals.lang)).map((t) => ({
+			id: t.id, name: themeLabel(t, locals.lang), style: t.style, colors: t.colors, isDefault: t.isDefault,
 			logoUrl: mediaUrl(t.logoLight), logoDarkUrl: mediaUrl(t.logoDark), quizzes: usage.get(t.id) ?? 0
 		}))
 	};
