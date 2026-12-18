@@ -311,6 +311,54 @@ export const gameReports = sqliteTable(
 	(t) => [index('game_reports_quiz_idx').on(t.quizId, t.endedAt)]
 );
 
+// ── Trwałe statystyki (#283) ────────────────────────────────────────────
+// Dane pod roczne podsumowania. Bez kluczy obcych: wpisy zostają po usunięciu raportu, quizu, motywu i konta
+// i nie obejmuje ich sprzątanie raportów po 90 dniach. Tylko liczby zbiorcze – bez nicków, wyników i miejsc graczy.
+// Logika: src/lib/server/game-stats.ts.
+
+/** Jedna rozegrana gra (ta sama, dla której powstał raport; id = id raportu). */
+export const gameStats = sqliteTable(
+	'game_stats',
+	{
+		id: text('id').primaryKey(),
+		hostId: text('host_id'),
+		quizId: text('quiz_id'),
+		ownerId: text('owner_id'), // autor quizu w chwili gry
+		quizTitle: text('quiz_title').notNull(),
+		locale: text('locale'),
+		themeId: text('theme_id'),
+		themeSlug: text('theme_slug'),
+		startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
+		endedAt: integer('ended_at', { mode: 'timestamp_ms' }).notNull(),
+		playerCount: integer('player_count').notNull(),
+		teamMode: integer('team_mode', { mode: 'boolean' }).notNull().default(false),
+		/** Rozegrane pozycje quizu (pytania i slajdy) i ich liczba według typu, np. {"audio":3,"choice":7}. */
+		questionCount: integer('question_count').notNull(),
+		questionTypes: text('question_types', { mode: 'json' }).$type<Record<string, number>>().notNull(),
+		answerCount: integer('answer_count').notNull(),
+		correctCount: integer('correct_count').notNull(),
+		wrongCount: integer('wrong_count').notNull(),
+		avgAnswerMs: integer('avg_answer_ms'),
+		createdAt: createdAt()
+	},
+	(t) => [index('game_stats_ended_idx').on(t.endedAt), index('game_stats_owner_idx').on(t.ownerId, t.endedAt)]
+);
+
+export const QUIZ_EVENT_TYPES = ['created', 'deleted'] as const;
+
+/** Utworzenie (także kopia) i usunięcie quizu. userId = autor quizu. */
+export const quizEvents = sqliteTable(
+	'quiz_events',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		quizId: text('quiz_id').notNull(),
+		userId: text('user_id'),
+		type: text('type', { enum: QUIZ_EVENT_TYPES }).notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('quiz_events_quiz_idx').on(t.quizId, t.type), index('quiz_events_created_idx').on(t.createdAt)]
+);
+
 // ── Historia wersji quizu ───────────────────────────────────────────────
 // Stan quizu PO zapisie (tytuł, ustawienia, pytania). Autozapisy tej samej osoby w ciągu kilku minut
 // łączą się w jedną wersję (aktualizowana jest ostatnia), żeby historia nie puchła od zapisów co parę sekund.

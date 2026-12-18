@@ -3,17 +3,18 @@ import { and, desc, eq, lt } from 'drizzle-orm';
 import { db, schema } from './db/index.js';
 import { newId } from './auth/crypto.js';
 import type { GameReportInput } from './games.js';
+import { insertGameStats } from './game-stats.js';
 
 export const REPORT_RETENTION_DAYS = 90;
 
 export function saveReport(hostId: string, r: GameReportInput): string | null {
 	// Gra bez graczy niczego nie mówi – nie zapisujemy pustych raportów.
 	if (!r.data.players.length) return null;
-	const quiz = db.select({ id: schema.quizzes.id }).from(schema.quizzes).where(eq(schema.quizzes.id, r.quizId)).get();
-	if (!quiz) return null; // quiz usunięty w trakcie gry
-	const id = newId('rep');
-	db.insert(schema.gameReports)
-		.values({
+	return db.transaction((tx) => {
+		const quiz = tx.select({ id: schema.quizzes.id }).from(schema.quizzes).where(eq(schema.quizzes.id, r.quizId)).get();
+		if (!quiz) return null; // quiz usunięty w trakcie gry
+		const id = newId('rep');
+		const row = {
 			id,
 			quizId: r.quizId,
 			hostId,
@@ -22,9 +23,12 @@ export function saveReport(hostId: string, r: GameReportInput): string | null {
 			startedAt: new Date(r.startedAt),
 			endedAt: new Date(r.endedAt),
 			data: r.data
-		})
-		.run();
-	return id;
+		};
+		tx.insert(schema.gameReports).values(row).run();
+		// Trwały, anonimowy wpis pod roczne podsumowania (#283) – zostaje po usunięciu raportu i quizu.
+		insertGameStats(tx, row);
+		return id;
+	});
 }
 
 export function listReports(quizId: string) {
