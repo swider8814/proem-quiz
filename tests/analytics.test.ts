@@ -65,7 +65,7 @@ const s2 = a.analyticsSettings();
 ok(s2.enabled && s2.code === UMAMI && !s2.panel && s2.origins.length === 2, 'po wyczyszczeniu pamięci odczyt z bazy daje to samo');
 
 // ── Zakres tras ──────────────────────────────────────────────────────────
-const scopes: [string | null, string][] = [
+const scopes: [string | null, string | null][] = [
 	['/play', 'game'],
 	['/panel/quizzes/[id]/host', 'game'],
 	['/panel/quizzes/[id]/screen', 'game'],
@@ -74,16 +74,34 @@ const scopes: [string | null, string][] = [
 	['/panel', 'panel'],
 	['/panel/settings', 'panel'],
 	['/panel/quizzes/[id]', 'panel'],
-	['/login', 'panel'],
-	['/login/2fa', 'panel'],
+	['/login', null],
+	['/login/2fa', null],
+	['/login/forgot', null],
 	['/access', 'panel'],
-	['/invite/[token]', 'panel'],
-	['/reset/[token]', 'panel'],
+	['/invite/[token]', null],
+	['/reset/[token]', null],
+	['/logout', null],
+	['/panel/2fa-setup', null],
+	['/panel/security', null],
 	['/playground', 'game']
 ];
 for (const [id, want] of scopes) ok(a.analyticsScope(id) === want, `zakres ${id} → ${want}`);
 ok(a.analyticsFor('/play') === s2 && a.analyticsFor('/panel') === null && a.analyticsFor('/login') === null, 'odznaczony panel → kod tylko na stronach gry');
 ok(a.analyticsFor('/play', { ...s2, code: '' }) === null, 'pusty kod → nic do wstawienia');
+const both = { ...s2, panel: true };
+ok(a.analyticsFor('/panel', both) === both && a.analyticsFor('/login', both) === null && a.analyticsFor('/panel/2fa-setup', both) === null && a.analyticsFor('/panel/security', both) === null, 'strony logowania, hasła i 2FA bez kodu także przy obu zakresach');
+ok(a.analyticsScopes({ ...s2, enabled: false }) === null && a.analyticsScopes({ ...s2, code: '' }) === null, 'zakresy dla przeglądarki: null, gdy wyłączone albo pusty kod');
+
+// ── Przejścia w aplikacji przez granicę zakresu (pełne przeładowanie) ───
+const sc = await import('../src/lib/analytics-scope.ts');
+const onlyGame = { game: true, panel: false }, onlyPanel = { game: false, panel: true }, all = { game: true, panel: true };
+ok(sc.crossesAnalyticsBoundary('/panel/quizzes/[id]', '/panel/quizzes/[id]/host', onlyGame), 'tylko gra: edytor → ekran prowadzącego przeładowuje stronę');
+ok(sc.crossesAnalyticsBoundary('/panel/quizzes/[id]', '/panel/quizzes/[id]/host', onlyPanel), 'tylko panel: edytor → ekran prowadzącego przeładowuje stronę');
+ok(!sc.crossesAnalyticsBoundary('/panel/quizzes/[id]', '/panel/quizzes/[id]/host', all), 'oba zakresy: edytor → ekran prowadzącego bez przeładowania');
+ok(sc.crossesAnalyticsBoundary('/panel', '/panel/security', all), 'panel → Moje konto przeładowuje (strona bez kodu)');
+ok(sc.needsAnalyticsReload(true, '/panel/2fa-setup', null), 'kod załadowany, potem wyłączony w Ustawieniach → wejście na 2FA przeładowuje stronę');
+ok(sc.needsAnalyticsReload(false, '/panel', all) && !sc.needsAnalyticsReload(true, '/panel/settings', all) && !sc.needsAnalyticsReload(false, '/panel', null), 'przeładowanie wg stanu dokumentu, nie tylko ustawień');
+ok(!sc.crossesAnalyticsBoundary('/panel', '/panel/settings', onlyPanel) && !sc.crossesAnalyticsBoundary('/panel', '/panel/security', null), 'w tym samym zakresie albo przy wyłączonych statystykach bez przeładowania');
 
 // ── Wstawianie kodu ──────────────────────────────────────────────────────
 const page = `<html><head>\n<!--analytics-->\n</head><body><script nonce="AbC+/09=">boot()</script></body></html>`;
