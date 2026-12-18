@@ -19,6 +19,12 @@ try {
 		return id;
 	};
 	const id = await quizFor('Zimowy quiz', 'pl');
+	// „Więcej” ma wysokość przycisków-narzędzi (np. „Ustawienia”) i jest kwadratem – nie rozciąga się do większego „Start”.
+	const moreMatchesTools = (page) => page.evaluate(() => {
+		const m = document.querySelector('.controls .trigger')?.getBoundingClientRect();
+		const t = document.querySelector('.controls .g-btn.tool:not(.lock)')?.getBoundingClientRect();
+		return !!m && !!t && Math.abs(m.height - t.height) <= 1 && Math.abs(m.width - m.height) <= 1;
+	});
 
 	const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 	await ctx.addCookies([{ name: 'pq_session', value: admin.jar.pq_session, url: srv.base }]);
@@ -34,6 +40,7 @@ try {
 		await host.waitForTimeout(200);
 		const out = await host.evaluate(() => [...document.querySelectorAll('.controls .g-btn, .controls .trigger')].filter((b) => { const r = b.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.textContent.trim() || b.getAttribute('aria-label')));
 		ok(out.length === 0, `${w}×${h}: przyciski paska mieszczą się na ekranie (${out.join(', ')})`);
+		ok(await moreMatchesTools(host), `${w}×${h}: „Więcej” tej samej wysokości co narzędzia obok, nie jak „Start”`);
 	}
 	await host.setViewportSize({ width: 1280, height: 800 });
 

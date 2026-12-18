@@ -1485,11 +1485,13 @@
 	@media (prefers-reduced-motion: reduce) { .pin, .qr, .pinchip { transition: none; } }
 	.g-btn.tool.join-closed { background: #b3261e; color: #fff; }
 	/* „Więcej” (RowMenu) w pasku: kwadrat w stylu narzędzi gry, jak kłódka. */
-	.more-menu { display: contents; }
-	.more-menu :global(.trigger) { width: 52px; min-height: 52px; flex: none; padding: 0; font-size: 1.1rem; border: var(--bw) solid var(--line); border-radius: var(--radius); background: var(--surface); color: #111; box-shadow: none; align-self: stretch; }
+	/* Wysokość liczona tak jak przyciski-narzędzia (.g-btn.tool): min. 52 px albo wiersz tekstu (1.2em) + padding
+	   (2 × 0.7em) + ramka motywu, przy tej samej wielkości czcionki. Wcześniej „align-self: stretch” rozciągał przycisk
+	   do wysokości całego rzędu, czyli do większego przycisku „Start”/„Dalej”. */
+	.more-menu { display: contents; --more-h: max(52px, calc(2.6em + 2 * var(--bw))); }
+	.more-menu :global(.trigger) { font-size: 0.75em; width: var(--more-h); min-height: var(--more-h); height: var(--more-h); flex: none; padding: 0; border: var(--bw) solid var(--line); border-radius: var(--radius); background: var(--surface); color: #111; box-shadow: none; align-self: center; }
 	/* Kolor kropek jak tekst przycisków-narzędzi obok (g-btn.ghost) – „inherit” brał biały tekst paska i na jasnym tle
-	   przycisk wyglądał na pusty. Wysokość: „stretch” wyrównuje do przycisków w tym samym rzędzie (różne motywy mają
-	   różne ramki i odstępy, więc stała wysokość raz była za duża, raz za mała). */
+	   przycisk wyglądał na pusty. */
 	:global(.game[data-style='vivid']) .more-menu :global(.trigger) { color: #2a1a5e; border-radius: 10px; }
 	:global(.game[data-style='calm']) .more-menu :global(.trigger) { color: var(--text); border-color: var(--line); }
 	.more-menu :global(.trigger.on), .more-menu :global(.trigger.on:hover:not(:disabled)) { background: var(--accent); border-color: var(--line); color: #111; }
@@ -1512,7 +1514,8 @@
 	@media (pointer: coarse) {
 		.mini { width: 44px; height: 44px; font-size: 1em; }
 		.controls .g-btn.tool { min-height: 44px; min-width: 44px; font-size: 0.85em; }
-		.more-menu :global(.trigger) { min-height: 44px; }
+		.more-menu { --more-h: max(44px, calc(2.6em + 2 * var(--bw))); }
+		.more-menu :global(.trigger) { font-size: 0.85em; }
 		.gs-row { min-height: 44px; }
 		.gs-switch { width: 28px; height: 28px; }
 		.gsettings select { min-height: 44px; }
