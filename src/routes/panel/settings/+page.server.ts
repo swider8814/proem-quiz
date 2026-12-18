@@ -7,6 +7,7 @@ import { appVersion, fmtBuiltAt } from '#lib/server/version.js';
 import { mediaUsage } from '#lib/server/media.js';
 import { activeAdmins, setTicketRecipients } from '#lib/server/support.js';
 import { ACCESS_REQUEST_LIMITS, accessRequestDomains, accessRequestsEnabled, setAccessRequestSettings } from '#lib/server/access-requests.js';
+import { ANALYTICS_LIMITS, analyticsSettings, setAnalyticsSettings } from '#lib/server/analytics.js';
 
 const requireAdmin = (locals: App.Locals) => {
 	if (locals.user?.role !== 'admin') error(403, panelDict(locals.lang).err.adminsOnly);
@@ -18,7 +19,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const about = { ...v, builtAt: fmtBuiltAt(v.builtAt, locals.lang), node: process.version, startedAt: fmtBuiltAt(new Date(Date.now() - process.uptime() * 1000).toISOString(), locals.lang), media: await mediaUsage() };
 	const ticketAdmins = activeAdmins().map((a) => ({ id: a.id, name: a.name, email: a.email, chosen: a.supportMail }));
 	const access = { enabled: accessRequestsEnabled(), domains: accessRequestDomains(), maxDomains: ACCESS_REQUEST_LIMITS.domains };
-	return { mail: mailConfigured(), mailFrom: process.env.MAIL_FROM ?? null, backup: readBackupStatus(), about, ticketAdmins, access };
+	const a = analyticsSettings();
+	const analytics = { enabled: a.enabled, code: a.code, domains: a.domains.join(', '), game: a.game, panel: a.panel, maxCode: ANALYTICS_LIMITS.code };
+	return { mail: mailConfigured(), mailFrom: process.env.MAIL_FROM ?? null, backup: readBackupStatus(), about, ticketAdmins, access, analytics };
 };
 
 export const actions: Actions = {
@@ -37,6 +40,22 @@ export const actions: Actions = {
 				return fail(400, { accessError: msg, domainsDraft: typeof domains === 'string' ? domains.slice(0, ACCESS_REQUEST_LIMITS.domainsRaw) : '' });
 			}
 			return { savedAccess: true };
+		}
+		if (section === 'analytics') {
+			const str = (v: FormDataEntryValue | null) => (typeof v === 'string' ? v : '');
+			const draft = { enabled: f.get('enabled') === 'on', code: str(f.get('code')), domains: str(f.get('domains')), game: f.get('game') === 'on', panel: f.get('panel') === 'on' };
+			const r = setAnalyticsSettings(draft);
+			if (!r.ok) {
+				const msg =
+					r.error === 'tooLong' ? S.analyticsTooLong(ANALYTICS_LIMITS.code)
+					: r.error === 'tooMany' ? S.analyticsTooMany(ANALYTICS_LIMITS.domains)
+					: r.error === 'badSrc' ? S.analyticsBadSrc(r.bad)
+					: S.analyticsBadDomain(r.bad);
+				// Szkic wraca do formularza przycięty do limitów (bez odsyłania dowolnie długiego tekstu).
+				const analyticsDraft = { ...draft, code: draft.code.slice(0, ANALYTICS_LIMITS.code * 2), domains: draft.domains.slice(0, ANALYTICS_LIMITS.domainsRaw) };
+				return fail(400, { analyticsError: msg, analyticsDraft });
+			}
+			return { savedAnalytics: true };
 		}
 		if (section !== 'tickets') return fail(400, { error: panelDict(locals.lang).err.invalid });
 		const ids = f.getAll('recipient').filter((v): v is string => typeof v === 'string');

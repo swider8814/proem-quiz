@@ -45,7 +45,7 @@ za reverse proxy Nginx (Cytrus). Stan gier w pamięci procesu.
 | Wulgarne nicki na rzutniku | filtr PL/EN/UK (NFKC, leet, cyrylica), moderacja przez prowadzącego |
 | Wyczerpanie zasobów przez uploady | limity rozmiaru, długości, kolejka ffmpeg, kwota dysku |
 | Dostęp do cudzych plików | `canUseMedia` (właściciel / admin / dostęp do quizu, który używa pliku) |
-| XSS | Svelte escapuje treści; CSP z nonce; kolory motywu tylko `#hex`; brak `{@html}` |
+| XSS | Svelte escapuje treści; CSP z nonce; kolory motywu tylko `#hex`; brak `{@html}`. Wyjątek świadomy: kod statystyk z Ustawień (tylko admin z 2FA, domyślnie wyłączony) trafia do `<head>` z nonce, a jego originy `https://` – do `script-src`/`connect-src`/`img-src` |
 | CSRF | kontrola Origin (SvelteKit + własna dla `/panel/api`), SameSite=Lax |
 | Obrazki odpowiedzi dla telefonów bez logowania | `/game-media/<PIN>/<id>`: tylko obrazki odpowiedzi BIEŻĄCEGO pytania trwającej gry, miniatury 480 px |
 | Metadane zdjęć (np. GPS), „bomby” pikselowe | każdy obrazek przekodowany bez metadanych; > 40 Mpx odrzucane przed dekodowaniem |

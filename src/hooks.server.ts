@@ -14,6 +14,7 @@ import { stripLegacyReportDetails, sweepOldReports } from '#lib/server/reports.j
 import { LANG_COOKIE, resolveLang } from '#lib/server/lang.js';
 import { guardRestoredDb } from '#lib/server/restore-guard.js';
 import { purgeOldAccessRequests } from '#lib/server/access-requests.js';
+import { analyticsFor, extendCsp, injectAnalytics } from '#lib/server/analytics.js';
 
 // Przed obsługą pierwszego żądania: baza odtworzona ze starszej kopii → bez sesji i nieużytych linków.
 // Błąd tej ochrony PRZERYWA start (rzucony dalej) – serwer nie może obsługiwać żądań z ważnymi linkami
@@ -103,11 +104,18 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 
+	// Kod statystyk (Ustawienia → Statystyki) dla tej trasy albo null. Z pamięci podręcznej, bez zapytania do bazy.
+	const analytics = analyticsFor(routeId);
 	const response = await resolve(event, {
 		// Strony panelu i logowania: <html lang> w języku panelu (gra ustawia swój język sama).
 		// Czytane przy renderowaniu – strona zaproszenia/resetu ustawia język konta w load().
-		transformPageChunk: isPrivateRoute(routeId) ? ({ html }) => html.replace('<html lang="pl">', `<html lang="${event.locals.lang}">`) : undefined
+		// Na każdej stronie znacznik <!--analytics--> zamieniamy na kod statystyk albo usuwamy.
+		transformPageChunk: ({ html }) =>
+			injectAnalytics(isPrivateRoute(routeId) ? html.replace('<html lang="pl">', `<html lang="${event.locals.lang}">`) : html, analytics?.code ?? null)
 	});
+	// CSP tylko dla stron HTML (endpointy i /media nie mają tego nagłówka): originy skryptu statystyk.
+	const csp = analytics?.origins.length ? response.headers.get('content-security-policy') : null;
+	if (csp && analytics) response.headers.set('content-security-policy', extendCsp(csp, analytics.origins));
 	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('Referrer-Policy', 'same-origin');
 	response.headers.set('X-Content-Type-Options', 'nosniff');
