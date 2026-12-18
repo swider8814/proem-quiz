@@ -99,6 +99,8 @@ ok(sc.crossesAnalyticsBoundary('/panel/quizzes/[id]', '/panel/quizzes/[id]/host'
 ok(sc.crossesAnalyticsBoundary('/panel/quizzes/[id]', '/panel/quizzes/[id]/host', onlyPanel), 'tylko panel: edytor → ekran prowadzącego przeładowuje stronę');
 ok(!sc.crossesAnalyticsBoundary('/panel/quizzes/[id]', '/panel/quizzes/[id]/host', all), 'oba zakresy: edytor → ekran prowadzącego bez przeładowania');
 ok(sc.crossesAnalyticsBoundary('/panel', '/panel/security', all), 'panel → Moje konto przeładowuje (strona bez kodu)');
+ok(sc.needsAnalyticsReload(true, '/panel/2fa-setup', null), 'kod załadowany, potem wyłączony w Ustawieniach → wejście na 2FA przeładowuje stronę');
+ok(sc.needsAnalyticsReload(false, '/panel', all) && !sc.needsAnalyticsReload(true, '/panel/settings', all) && !sc.needsAnalyticsReload(false, '/panel', null), 'przeładowanie wg stanu dokumentu, nie tylko ustawień');
 ok(!sc.crossesAnalyticsBoundary('/panel', '/panel/settings', onlyPanel) && !sc.crossesAnalyticsBoundary('/panel', '/panel/security', null), 'w tym samym zakresie albo przy wyłączonych statystykach bez przeładowania');
 
 // ── Wstawianie kodu ──────────────────────────────────────────────────────

@@ -34,3 +34,11 @@ export function analyticsOn(routeId: string | null, scopes: AnalyticsScopes): bo
 export function crossesAnalyticsBoundary(from: string | null, to: string | null, scopes: AnalyticsScopes): boolean {
 	return !!scopes && analyticsOn(from, scopes) !== analyticsOn(to, scopes);
 }
+
+/**
+ * Czy przejście w aplikacji na `to` wymaga pełnego załadowania strony. `loaded`: czy bieżący dokument ma kod
+ * statystyk (ustalone raz, przy załadowaniu dokumentu – zmiana ustawień nie usuwa już uruchomionego skryptu).
+ */
+export function needsAnalyticsReload(loaded: boolean, to: string | null, scopes: AnalyticsScopes): boolean {
+	return analyticsOn(to, scopes) !== loaded;
+}

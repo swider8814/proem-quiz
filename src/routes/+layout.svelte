@@ -3,7 +3,8 @@
 	import { onNavigate } from '$app/navigation';
 	import type { LayoutProps } from './$types';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
-	import { crossesAnalyticsBoundary } from '#lib/analytics-scope.js';
+	import { page } from '$app/state';
+	import { analyticsOn, needsAnalyticsReload } from '#lib/analytics-scope.js';
 
 	let { children, data }: LayoutProps = $props();
 
@@ -13,9 +14,13 @@
 	// onNavigate, nie beforeNavigate: działa dopiero, gdy żadna strona nie anulowała przejścia (np. edytor
 	// najpierw zapisuje zmiany i sam ponawia przejście). Niespełniona obietnica wstrzymuje przejście w aplikacji
 	// do chwili, gdy przeglądarka załaduje nową stronę.
+	// Czy ten dokument ma kod statystyk – ustalone przy jego załadowaniu i niezmienne do następnego załadowania:
+	// po wyłączeniu statystyk w Ustawieniach skrypt i tak działa dalej, więc wyjście na stronę bez kodu
+	// (np. konfiguracja 2FA) też musi przeładować stronę.
+	const loaded = (() => analyticsOn(page.route.id, data.analytics))();
 	onNavigate((nav) => {
 		if (!nav.to?.url || nav.to.url.origin !== location.origin) return;
-		if (!crossesAnalyticsBoundary(nav.from?.route.id ?? null, nav.to.route.id ?? null, data.analytics)) return;
+		if (!needsAnalyticsReload(loaded, nav.to.route.id ?? null, data.analytics)) return;
 		location.href = nav.to.url.href;
 		return new Promise<void>(() => {});
 	});
