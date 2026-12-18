@@ -10,7 +10,15 @@
 	// Prośby o dostęp: po błędzie zostaje wpisany tekst, po zapisie – lista z serwera (po jednej domenie w wierszu).
 	let accessOn = $derived(data.access.enabled);
 	let domains = $derived(form?.domainsDraft ?? data.access.domains.join('\n'));
-	const gb = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`);
+	// Statystyki: po błędzie zostaje szkic z formularza, po zapisie – wartości z serwera.
+	const an = $derived(form?.analyticsDraft ?? data.analytics);
+	let anOn = $derived(an.enabled);
+	let anCode = $derived(an.code);
+	let anDomains = $derived(an.domains);
+	let anGame = $derived(an.game);
+	let anPanel = $derived(an.panel);
+	const UMAMI_PLACEHOLDER = '<script defer src="https://cloud.umami.is/script.js" data-website-id="…"><\/script>';
+	const gb =(n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`);
 </script>
 
 <svelte:head><title>{S.title} · Proem Quiz</title></svelte:head>
@@ -59,6 +67,29 @@
 	<div class="row">
 		<button class="save">{D.common.save}</button>
 		{#if form?.savedAccess}<p class="success" role="status">{S.accessSaved}</p>{/if}
+	</div>
+</form>
+
+<form method="POST" class="card analytics" use:enhance={send()}>
+	<h2>{S.analytics}</h2>
+	<input type="hidden" name="section" value="analytics" />
+	<p class="muted intro">{S.analyticsIntro}</p>
+	<label class="check"><input type="checkbox" name="enabled" bind:checked={anOn} /> {S.analyticsEnabled}</label>
+	<label class="field" for="analytics-code">{S.analyticsCode}</label>
+	<textarea id="analytics-code" class="code" name="code" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder={UMAMI_PLACEHOLDER} aria-describedby="analytics-code-hint" aria-invalid={form?.analyticsError ? 'true' : undefined} bind:value={anCode}></textarea>
+	<p id="analytics-code-hint" class="note muted">{S.analyticsCodeHint(data.analytics.maxCode)}</p>
+	<label class="field" for="analytics-domains">{S.analyticsDomains}</label>
+	<input id="analytics-domains" name="domains" type="text" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="analytics-domains-hint" bind:value={anDomains} />
+	<p id="analytics-domains-hint" class="note muted">{S.analyticsDomainsHint}</p>
+	<fieldset class="scope">
+		<legend>{S.analyticsScope}</legend>
+		<label class="check"><input type="checkbox" name="game" bind:checked={anGame} /> {S.analyticsScopeGame}</label>
+		<label class="check"><input type="checkbox" name="panel" bind:checked={anPanel} /> {S.analyticsScopePanel}</label>
+	</fieldset>
+	{#if form?.analyticsError}<p class="error" role="alert">{form.analyticsError}</p>{/if}
+	<div class="row">
+		<button class="save">{D.common.save}</button>
+		{#if form?.savedAnalytics}<p class="success" role="status">{S.analyticsSaved}</p>{/if}
 	</div>
 </form>
 
@@ -116,4 +147,12 @@
 	.access .domains { display: block; margin: 0.9rem 0 0.35rem; }
 	.access textarea { width: 100%; box-sizing: border-box; resize: vertical; font-family: inherit; }
 	.access .error { margin: 0.6rem 0 0; }
+	.analytics .row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+	.analytics .row .save { margin-top: 1.25rem; }
+	.analytics .row .success { margin: 1.25rem 0 0; }
+	.analytics .intro { margin: 0 0 0.6rem; }
+	.analytics .field { display: block; margin: 0.9rem 0 0.35rem; }
+	.analytics textarea, .analytics input[type='text'] { width: 100%; box-sizing: border-box; }
+	.analytics textarea { resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+	.analytics .scope { margin-top: 0.9rem; }	.analytics .error { margin: 0.6rem 0 0; }
 </style>
