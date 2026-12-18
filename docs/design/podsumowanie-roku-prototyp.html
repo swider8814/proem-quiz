@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Proem Quiz Wrapped – prototyp</title>
+<meta name="claude:search" content="Klikalny prototyp rocznego podsumowania aplikacji quizowej w formie stories: pionowe slajdy jak na telefonie, paski postępu u góry, przejście dotknięciem lub strzałkami. Granatowo-żółte slajdy z animowanymi liczbami, kalendarzem, siatką pytań i podium. Na komputerze slajd stoi na środku na rozmytym, kolorowym tle. Podobne do Spotify Wrapped.">
+<!-- Czcionki: w aplikacji Inter i Space Grotesk z @fontsource-variable (lokalnie); prototyp używa ich, jeśli są zainstalowane w systemie. -->
+<style>
+:root{--navy:#1b1f3b;--gold:#f5b700;--blue:#1b4fb8;--paper:#f4f5f8;--ease:cubic-bezier(.22,1,.36,1);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#0d0f1f;color:#fff;font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
+::selection{background:var(--gold);color:var(--navy)}
+h2,.big{font-family:'Space Grotesk',Inter,sans-serif;font-weight:700;letter-spacing:-.03em;line-height:1.02;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+
+</head>
+<body>
+<style>
+.bg{position:fixed;inset:0;overflow:hidden;transition:background-color .8s var(--ease)}
+.blob{position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(90px);opacity:.75;transition:background-color .9s var(--ease),transform 1.6s var(--ease)}
+.b1{left:-20vmax;top:-25vmax}.b2{right:-25vmax;bottom:-30vmax}
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:28px;padding:16px}
+.phone{position:relative;height:min(calc(100dvh - 32px),900px);aspect-ratio:9/16;border-radius:22px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45);background:var(--navy)}
+.side{width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px)}
+.side:hover{background:rgba(255,255,255,.28)}.side:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.side:disabled{opacity:.3;cursor:default}
+@media (max-width:640px){.stage{padding:0}.phone{height:100dvh;width:100vw;aspect-ratio:auto;border-radius:0}.side{display:none}}
+.bars{position:absolute;z-index:5;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));display:flex;gap:4px}
+.bars i{flex:1;height:3px;border-radius:2px;background:rgba(127,127,127,.35);overflow:hidden}
+.bars b{display:block;height:100%;width:0;background:currentColor}
+.top{position:absolute;z-index:5;left:16px;right:12px;top:calc(22px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600}
+.top span{display:flex;align-items:center;gap:8px}
+.logo{width:24px;height:24px;border-radius:6px;background:var(--navy);display:grid;place-items:center;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.logo i{width:12px;height:10px;border-radius:3px;background:var(--gold)}
+.ib{width:44px;height:44px;border:0;background:none;color:inherit;display:grid;place-items:center;cursor:pointer;border-radius:50%}
+.ib:focus-visible{outline:2px solid currentColor}
+.slide{position:absolute;inset:0;padding:calc(84px + env(safe-area-inset-top)) 28px calc(40px + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:safe center;gap:18px;visibility:hidden;overflow:hidden}
+.slide.on{visibility:visible;animation:sin .7s var(--ease)}
+@keyframes sin{from{transform:scale(1.06);filter:blur(10px);opacity:0}}
+.a{opacity:1}
+.slide.on .a{animation:up .8s var(--ease) both;animation-delay:var(--d,0s)}
+@keyframes up{from{opacity:0;transform:translateY(28px)}}
+.lead{font-size:clamp(17px,2.4vh,21px);font-weight:600;opacity:.85;margin:0}
+.big{font-size:clamp(96px,17vh,150px)}
+h2{font-size:clamp(34px,5.6vh,50px)}
+p{margin:0}
+.note{position:absolute;left:28px;right:28px;bottom:calc(16px + env(safe-area-inset-bottom));font-size:12px;opacity:.6}
+.tap{position:absolute;inset:0;z-index:1}
+.slide{pointer-events:none;z-index:2}.go,.row{pointer-events:auto}
+</style>
+<div class="bg" id="bg"><div class="blob b1" id="b1"></div><div class="blob b2" id="b2"></div></div>
+<div class="stage">
+  <button class="side" id="prev" aria-label="Poprzedni slajd"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+  <div class="phone" id="phone" role="region" aria-roledescription="opowieść" aria-label="Proem Quiz Wrapped 2026">
+    <div class="tap" id="tap"></div>
+    <div class="bars" id="bars" aria-hidden="true"></div>
+    <div class="top" id="top"><span><span class="logo"><i></i></span>Proem Quiz · 2026</span><button class="ib" id="pause" aria-label="Pauza"><svg id="pic" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button></div>
+
+<style>
+.s0{background:var(--navy)}.s0 .big{font-size:clamp(64px,11vh,104px)}.s0 em{font-style:normal;color:var(--gold)}
+.go{align-self:flex-start;position:relative;z-index:3;margin-top:12px;min-height:52px;padding:0 26px;border:0;border-radius:999px;background:var(--gold);color:var(--navy);font:700 18px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;gap:10px}
+.go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.spark{position:absolute;right:-60px;top:16%;width:260px;height:260px;border-radius:50%;border:2px solid rgba(245,183,0,.5);animation:spin 18s linear infinite}
+.spark::after{content:"";position:absolute;inset:40px;border-radius:50%;border:2px dashed rgba(255,255,255,.25)}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+    <section class="slide s0" data-fl="circle-help" data-c="#1b1f3b" data-x="#1b4fb8" data-y="#f5b700" data-t="0">
+      <div class="spark" aria-hidden="true"></div>
+      <p class="lead a">Proem Quiz</p>
+      <h2 class="big a" style="--d:.1s">Wrapped <em>2026</em></h2>
+      <p class="a" style="--d:.2s;font-size:19px;max-width:22ch;opacity:.85">Pierwsze dwa tygodnie quizów w kilku slajdach.</p>
+      <button class="go a" style="--d:.3s" id="go">Zaczynamy <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+      <div class="tick" style="top:13%;background:var(--gold);color:var(--navy)" aria-hidden="true"><div data-tick="pytanie · odpowiedź · punkty · podium · zagadka · "></div></div>
+      <p class="note">Dane przykładowe</p>
+    </section>
+
+<style>.s1{background:var(--gold);color:var(--navy)}.s1 .tiny{font-size:clamp(26px,4vh,34px)}</style>
+    <section class="slide s1" data-fl="star" data-c="#f5b700" data-x="#ff8a00" data-y="#1b1f3b" data-t="5000">
+      <p class="lead a">W grudniu do gry dołączyło</p>
+      <p class="big a" style="--d:.1s" data-count="287">0</p>
+      <h2 class="tiny a" style="--d:.25s">osób.</h2>
+      <p class="a" style="--d:1s;font-size:19px;font-weight:600">W 9 grach, przez 8 dni.</p>
+      <div class="tick" style="top:16%;--rot:5deg;--sp:10s;background:var(--navy);color:var(--gold)" aria-hidden="true"><div data-tick="287 graczy · 9 gier · 148 pytań · "></div></div>
+    </section>
+
+<style>
+.s2{background:#fff;color:var(--navy)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:6px 0}
+.cal span{aspect-ratio:1;border-radius:7px;background:#eef0f6;display:grid;place-items:center;font-size:12px;font-weight:600;color:#5b6072}
+.cal .x{background:transparent}
+.cal .g{color:var(--navy)}
+.slide.on .cal .g{animation:pop .5s var(--ease) both;animation-delay:var(--d)}
+.cal .g{background:var(--gold)}.cal .g.h{background:var(--navy);color:#fff}
+@keyframes pop{from{background:#eef0f6;color:#5b6072;transform:scale(.6)}60%{transform:scale(1.15)}}
+.wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;font-size:11px;font-weight:600;color:#5b6072;text-align:center}
+</style>
+    <section class="slide s2" data-fl="book" data-c="#ffffff" data-x="#f5b700" data-y="#c9cde0" data-t="5500">
+      <p class="lead a">Grudzień 2026</p>
+      <h2 class="a" style="--d:.1s">8 dni z grami.<br>Zaczęliśmy 16.12.</h2>
+      <div class="a" style="--d:.2s"><div class="wd"><span>Pn</span><span>Wt</span><span>Śr</span><span>Cz</span><span>Pt</span><span>So</span><span>Nd</span></div><div class="cal" id="cal"></div></div>
+      <p class="a" style="--d:1.6s;font-size:17px;color:#5b6072">Najwięcej grało 16 grudnia: 102 osoby w 2 grach.</p>
+    </section>
+
+<style>
+.s3{background:var(--blue)}
+.crowd{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px;margin-top:8px}
+.crowd i{aspect-ratio:1;border-radius:50%;background:#fff}
+.crowd i:nth-child(5n+2){background:var(--gold)}
+.slide.on .crowd i{animation:drop .5s var(--ease) both;animation-delay:calc(var(--i) * 18ms + .3s)}
+@keyframes drop{from{opacity:0;transform:translateY(-60px) scale(.4)}}
+</style>
+    <section class="slide s3" data-fl="trophy" data-c="#1b4fb8" data-x="#1b1f3b" data-y="#4f8bff" data-t="5000">
+      <p class="lead a">Rekordowa gra</p>
+      <p class="big a" style="--d:.1s" data-count="64">0</p>
+      <h2 class="a" style="--d:.2s">graczy naraz</h2>
+      <div class="crowd" id="crowd" aria-hidden="true"></div>
+      <p class="a" style="--d:1.8s;font-size:17px;opacity:.9">16 grudnia, na pierwszym wydarzeniu. Grali w Świąteczny quiz rodzinny.</p>
+    </section>
+
+<style>
+.s4{background:var(--navy)}
+.qs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.qs i{aspect-ratio:1;border-radius:3px;background:rgba(255,255,255,.18)}
+.slide.on .qs i{animation:qin .35s var(--ease) both;animation-delay:calc(var(--i) * 6ms + .15s)}
+.slide.on .qs i.au{animation:qin .35s var(--ease) both,flash .6s var(--ease) both;animation-delay:calc(var(--i) * 6ms + .15s),calc(1.3s + var(--i) * 4ms)}
+@keyframes qin{from{opacity:0;transform:scale(0)}}
+@keyframes flash{to{background:var(--gold)}}
+.s4 em{font-style:normal;color:var(--gold)}
+</style>
+    <section class="slide s4" data-fl="music" data-c="#1b1f3b" data-x="#f5b700" data-y="#1b4fb8" data-t="5500">
+      <p class="lead a">148 pytań w grach</p>
+      <div class="qs" id="qs" aria-hidden="true"></div>
+      <h2 class="a" style="--d:1.7s">W co piątym <em>grała muzyka.</em></h2>
+      <p class="a" style="--d:1.9s;font-size:17px;opacity:.85">To 31 pytań audio.</p>
+    </section>
+
+<style>
+.s5{background:var(--gold);color:var(--navy)}
+.pod{display:flex;align-items:flex-end;gap:10px;height:42%;margin-top:6px}
+.pod div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;height:100%}
+.pod b{display:block;border-radius:12px 12px 4px 4px;background:var(--navy);color:var(--gold);font:700 clamp(28px,4.5vh,40px) 'Space Grotesk',sans-serif;padding:10px;transform-origin:bottom;height:var(--h)}
+.slide.on .pod b{animation:grow .9s var(--ease) both;animation-delay:var(--d)}
+@keyframes grow{from{transform:scaleY(0)}}
+.pod span{font-size:13px;font-weight:600;line-height:1.25}
+.pod small{display:block;font-weight:400;opacity:.8}
+</style>
+    <section class="slide s5" data-fl="star" data-c="#f5b700" data-x="#ffffff" data-y="#ff8a00" data-t="5500">
+      <p class="lead a">Najczęściej grane quizy</p>
+      <h2 class="a" style="--d:.1s">Święta wygrały.</h2>
+      <div class="pod">
+        <div><span class="a" style="--d:1.1s">Kolędy – zgadnij melodię<small>72 graczy</small></span><b style="--h:62%;--d:.5s">2</b></div>
+        <div><span class="a" style="--d:1.5s">Świąteczny quiz rodzinny<small>118 graczy</small></span><b style="--h:100%;--d:.9s">1</b></div>
+        <div><span class="a" style="--d:.7s">Christmas Vocabulary<small>41 graczy</small></span><b style="--h:38%;--d:.2s">3</b></div>
+      </div>
+    </section>
+
+<style>
+.s6{background:#fff;color:var(--navy)}
+.clock{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:clamp(96px,17vh,150px);letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.clock small{font-size:.4em;letter-spacing:0}
+.meter{height:18px;border-radius:9px;background:#eef0f6;overflow:hidden}
+.meter i{display:block;height:100%;width:64%;background:var(--navy);border-radius:9px;transform-origin:left}
+.slide.on .meter i{animation:fill 1.4s var(--ease) both;animation-delay:1.2s}
+@keyframes fill{from{transform:scaleX(0)}}
+</style>
+    <section class="slide s6" data-fl="timer" data-c="#ffffff" data-x="#1b4fb8" data-y="#f5b700" data-t="5000">
+      <p class="lead a">Średni czas odpowiedzi</p>
+      <p class="clock a" style="--d:.1s"><span data-count="6.8" data-dec="1">0</span><small> s</small></p>
+      <h2 class="a" style="--d:.9s">64% odpowiedzi było poprawnych.</h2>
+      <div class="meter a" style="--d:1s" role="img" aria-label="64% poprawnych odpowiedzi"><i></i></div>
+    </section>
+
+<style>
+.s7{background:#eef0f6;color:var(--navy)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;background:#fff;font-weight:600;font-size:15px}
+.chips b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:11px}
+.slide.on .chips span{animation:chip .55s var(--ease) both;animation-delay:calc(var(--i) * 110ms + .6s)}
+@keyframes chip{from{opacity:0;transform:scale(.5) rotate(-8deg)}}
+</style>
+    <section class="slide s7" data-fl="pencil" data-c="#eef0f6" data-x="#f5b700" data-y="#1b4fb8" data-t="5500">
+      <p class="lead a">Za kulisami</p>
+      <h2 class="a" style="--d:.1s"><span data-count="11">0</span> autorów napisało <span data-count="23">0</span> quizy.</h2>
+      <div class="chips" id="chips"></div>
+      <p class="a" style="--d:2s;font-size:17px;color:#5b6072">Dziękujemy. Bez Was nie byłoby w co grać.</p>
+    </section>
+
+<style>
+.s8{background:var(--navy)}.s8 em{font-style:normal;color:var(--gold)}
+.conf{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.conf i{position:absolute;top:-20px;width:9px;height:14px;border-radius:2px;left:var(--x);background:var(--c)}
+.slide.on .conf i{animation:fall var(--t) linear both;animation-delay:var(--d)}
+@keyframes fall{to{transform:translateY(120vh) rotate(var(--r))}}
+.row{display:flex;flex-wrap:wrap;gap:10px;position:relative;z-index:3;margin-top:10px}
+.btn2{min-height:48px;padding:0 20px;border-radius:999px;border:2px solid rgba(255,255,255,.4);background:none;color:#fff;font:600 16px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;gap:8px}
+.btn2.p{background:var(--gold);border-color:var(--gold);color:var(--navy)}
+.btn2:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+    <section class="slide s8" data-fl="cap" data-c="#1b1f3b" data-x="#f5b700" data-y="#1b4fb8" data-t="0">
+      <div class="conf" id="conf" aria-hidden="true"></div>
+      <div class="tick" style="bottom:2%;--rot:-4deg;background:var(--gold);color:var(--navy)" aria-hidden="true"><div data-tick="dziękujemy · thank you · дякуємо · "></div></div>
+      <p class="lead a">To był dobry początek.</p>
+      <h2 class="big a" style="--d:.15s;font-size:clamp(46px,7.2vh,76px)">Do zobaczenia w <em>2027</em>.</h2>
+      <p class="a" style="--d:.3s;font-size:18px;opacity:.85;max-width:26ch">Pełne podsumowanie roku pokażemy na początku grudnia.</p>
+      <div class="row a" style="--d:.5s">
+        <button class="btn2 p" id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>Zapisz slajd</button>
+        <button class="btn2" id="again"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Jeszcze raz</button>
+      </div>
+      <p id="savenote" style="font-size:13px;opacity:.75;position:relative;z-index:3;min-height:1em"></p>
+    </section>
+  </div>
+  <button class="side" id="next" aria-label="Następny slajd"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+</div>
+
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const slides = [...document.querySelectorAll('.slide')];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dark = new Set(['#1b1f3b', '#1b4fb8']);
+
+// Treść generowana: kalendarz, tłum, siatka pytań, autorzy, konfetti.
+const games = { 16: 'h', 17: 1, 18: 1, 19: 1, 20: 1, 21: 1, 22: 1, 23: 1 };
+let cal = '<span class="x"></span>', k = 0;
+for (let d = 1; d <= 31; d++) { const g = games[d]; cal += `<span class="${g ? 'g' + (g === 'h' ? ' h' : '') : ''}" style="--d:${g ? (0.5 + k++ * 0.18) + 's' : '0s'}">${d}</span>`; }
+$('#cal').innerHTML = cal;
+$('#crowd').innerHTML = Array.from({ length: 64 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+$('#qs').innerHTML = Array.from({ length: 148 }, (_, i) => `<i class="${i % 5 === 2 || i === 145 ? 'au' : ''}" style="--i:${i}"></i>`).join('');
+const names = ['Anna K.', 'Joanna W.', 'Michał T.', 'Daniel Ś.', 'Kasia P.', 'Tomek R.', 'Ola M.', 'Piotr L.', 'Ewa S.', 'Kuba N.', 'Marta Z.'];
+const pal = [['#f5b700', '#1b1f3b'], ['#1b1f3b', '#fff'], ['#1b4fb8', '#fff']];
+$('#chips').innerHTML = names.map((n, i) => `<span style="--i:${i}"><b style="background:${pal[i % 3][0]};color:${pal[i % 3][1]}">${n.split(' ').map((w) => w[0]).join('')}</b>${n}</span>`).join('');
+const cc = ['#f5b700', '#fff', '#4f8bff', '#ff8a00'];
+$('#conf').innerHTML = Array.from({ length: 60 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--c:${cc[i % 4]};--t:${2.6 + (i % 5) * 0.5}s;--d:${(i % 12) * 0.12}s;--r:${(i % 2 ? 1 : -1) * (180 + i * 13)}deg"></i>`).join('');
+
+
+// Ikony z Lucide.
+const IC = {
+  'circle-help': '<circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>',
+  lightbulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  book: '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>',
+  cap: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+  puzzle: '<path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/>',
+  brain: '<path d="M12 18V5"/><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"/><path d="M17.707 6.294A3 3 0 1 0 12 5a3 3 0 1 0-5.707 1.294"/><path d="M17.996 5.125a4 4 0 0 1 2.526 5.77"/><path d="M18 18a4 4 0 0 0 2-7.465"/><path d="M19.967 17.482a4 4 0 1 1-7.967.517 4 4 0 1 1-7.967-.517"/><path d="M6 18a4 4 0 0 1-2-7.465"/><path d="M6.004 5.125a4 4 0 0 0-2.526 5.77"/>',
+  music: '<path d="m19 6-5.2-3.9a.5.5 0 0 0-.8.4V18"/><circle cx="9" cy="18" r="4"/>',
+  timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+  trophy: '<path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/>',
+  pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>'
+};
+// Jedna wielka ikona na slajd, wysunięta zza krawędzi, w odcieniu tła; wjeżdża od tej krawędzi i powoli dryfuje.
+const EDGE = {
+  br: { gx: '38%', gy: '48%', fx: '40%', fy: '30%', fr: '25deg', dx: '-6%', dy: '-5%', dr: '-10deg' },
+  tr: { gx: '42%', gy: '-22%', fx: '40%', fy: '-30%', fr: '-25deg', dx: '-6%', dy: '6%', dr: '10deg' },
+  bl: { gx: '-38%', gy: '50%', fx: '-40%', fy: '30%', fr: '-20deg', dx: '6%', dy: '-5%', dr: '9deg' },
+  r: { gx: '48%', gy: '18%', fx: '45%', fy: '0%', fr: '30deg', dx: '-7%', dy: '5%', dr: '-9deg' }
+};
+const ORDER = ['br', 'tr', 'r', 'bl', 'br', 'tr', 'bl', 'r', 'br'];
+const TONE = { '#1b1f3b': '#2c3260', '#1b4fb8': '#2a62d1', '#f5b700': '#e2a400', '#ffffff': '#e3ebfb', '#eef0f6': '#dfe3ee' };
+slides.forEach((sl, n) => {
+  const nm = (sl.dataset.fl || '').split(' ').find((x) => IC[x]);
+  if (!nm) return;
+  const e = { ...EDGE[ORDER[n % ORDER.length]], ...(nm === 'music' ? { gx: '20%', gy: '24%' } : {}) };
+  const fl = document.createElement('div');
+  fl.className = 'fl'; fl.setAttribute('aria-hidden', 'true');
+  fl.innerHTML = `<span class="giant" style="--gs:115%;--gx:${e.gx};--gy:${e.gy};--fx:${e.fx};--fy:${e.fy};--fr:${e.fr};--dx:${e.dx};--dy:${e.dy};--dr:${e.dr};--gc:${TONE[sl.dataset.c] || 'rgba(127,127,127,.15)'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${IC[nm]}</svg></span>`;
+  sl.prepend(fl);
+});
+// Taśmy z tekstem: treść dwa razy, żeby przesuw był płynny.
+// Stała prędkość ~50 px/s niezależnie od długości tekstu, żeby dało się go przeczytać.
+const ticks = [...document.querySelectorAll('[data-tick]')];
+ticks.forEach((el) => { el.textContent = el.dataset.tick.repeat(4).repeat(2); });
+const tickSpeed = () => ticks.forEach((el) => { const half = el.scrollWidth / 2; if (half) el.style.setProperty('--sp', (half / 50).toFixed(1) + 's'); });
+tickSpeed(); document.fonts?.ready.then(tickSpeed);
+// Kinetyczne nagłówki: każde słowo wchodzi osobno.
+document.querySelectorAll('.slide h2').forEach((h) => {
+  let wi = 0;
+  [...h.childNodes].forEach((nd) => {
+    if (nd.nodeType === 3) {
+      const frag = document.createDocumentFragment();
+      nd.textContent.split(/(\s+)/).forEach((part) => {
+        if (!part) return;
+        if (/^\s+$/.test(part)) { frag.append(part); return; }
+        const sp = document.createElement('span'); sp.className = 'w'; sp.style.setProperty('--wi', wi++); sp.textContent = part; frag.append(sp);
+      });
+      nd.replaceWith(frag);
+    } else if (nd.nodeType === 1 && nd.tagName !== 'BR') { nd.classList.add('w'); nd.style.setProperty('--wi', wi++); }
+  });
+  h.classList.remove('a'); h.style.opacity = 1;
+});
+let lastX = null, lastY = null;
+
+$('#bars').innerHTML = slides.map(() => '<i><b></b></i>').join('');
+const fills = [...document.querySelectorAll('#bars b')];
+
+let cur = -1, t0 = 0, elapsed = 0, paused = false, raf = 0;
+
+function countUp(root) {
+  root.querySelectorAll('[data-count]').forEach((el) => {
+    const end = parseFloat(el.dataset.count), dec = +(el.dataset.dec || 0);
+    const fmt = (v) => v.toFixed(dec).replace('.', ',');
+    if (reduce) { el.textContent = fmt(end); return; }
+    const start = performance.now(), dur = 1300, delay = 250;
+    const step = (now) => {
+      const p = Math.min(1, Math.max(0, (now - start - delay) / dur));
+      el.textContent = fmt(end * (1 - Math.pow(1 - p, 4)));
+      if (p < 1 && el.isConnected) requestAnimationFrame(step);
+      else { el.classList.remove('punch'); void el.offsetWidth; el.classList.add('punch'); }
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+function show(i) {
+  i = Math.max(0, Math.min(slides.length - 1, i));
+  if (i === cur) return;
+  setPause(false);
+  const back = i < cur;
+  if (cur >= 0) { const o = slides[cur]; o.classList.remove('on'); o.classList.add('out'); setTimeout(() => o.classList.remove('out'), 700); }
+  cur = i;
+  const s = slides[cur];
+  const r = $('#phone').getBoundingClientRect();
+  s.style.setProperty('--cx', lastX != null ? ((lastX - r.left) / r.width * 100) + '%' : (back ? '10%' : '90%'));
+  s.style.setProperty('--cy', lastY != null ? ((lastY - r.top) / r.height * 100) + '%' : '50%');
+  lastX = lastY = null;
+  void s.offsetWidth; // restart animacji przy powrocie do slajdu
+  s.classList.add('on');
+  $('#bg').style.backgroundColor = s.dataset.c;
+  $('#b1').style.backgroundColor = s.dataset.x;
+  $('#b2').style.backgroundColor = s.dataset.y;
+  $('#b1').style.transform = `translate(${(cur % 3) * 6}vmax, ${(cur % 2) * 8}vmax)`;
+  $('#b2').style.transform = `translate(${-(cur % 2) * 8}vmax, ${-(cur % 3) * 5}vmax)`;
+  const onDark = dark.has(s.dataset.c);
+  $('#bars').style.color = $('#top').style.color = onDark ? '#fff' : '#1b1f3b';
+  fills.forEach((f, j) => (f.style.width = j < cur ? '100%' : '0%'));
+  $('#prev').disabled = cur === 0;
+  $('#next').disabled = cur === slides.length - 1;
+  s.setAttribute('aria-hidden', 'false');
+  slides.forEach((o, j) => j !== cur && o.setAttribute('aria-hidden', 'true'));
+  countUp(s);
+  elapsed = 0; t0 = performance.now();
+}
+
+function tick(now) {
+  const dur = +slides[cur].dataset.t;
+  if (dur && !paused && !reduce && !document.hidden) {
+    const e = elapsed + (now - t0);
+    fills[cur].style.width = Math.min(100, (e / dur) * 100) + '%';
+    if (e >= dur) show(cur + 1);
+  } else if (!dur) fills[cur].style.width = '100%';
+  raf = requestAnimationFrame(tick);
+}
+
+function setPause(p) {
+  if (p === paused) return;
+  if (p) elapsed += performance.now() - t0; else t0 = performance.now();
+  paused = p;
+  document.querySelectorAll('.slide').forEach((s) => (s.style.animationPlayState = ''));
+  $('#phone').style.setProperty('--ps', p ? 'paused' : 'running');
+  $('#pause').setAttribute('aria-label', p ? 'Wznów' : 'Pauza');
+  $('#pic').innerHTML = p ? '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>' : '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
+}
+
+// Dotyk jak w stories: lewa trzecia część = wstecz, reszta = dalej, przytrzymanie = pauza.
+let downAt = 0, holdT = 0, held = false;
+const tap = $('#tap');
+tap.addEventListener('pointerdown', (e) => { downAt = e.clientX; held = false; holdT = setTimeout(() => { held = true; setPause(true); }, 220); });
+tap.addEventListener('pointerup', (e) => {
+  clearTimeout(holdT);
+  lastX = e.clientX; lastY = e.clientY;
+  if (held) { setPause(false); return; }
+  const r = tap.getBoundingClientRect();
+  (e.clientX - r.left) < r.width / 3 ? show(cur - 1) : show(cur + 1);
+});
+tap.addEventListener('pointercancel', () => { clearTimeout(holdT); if (held) setPause(false); });
+$('#prev').addEventListener('click', () => show(cur - 1));
+$('#next').addEventListener('click', () => show(cur + 1));
+$('#go').addEventListener('click', () => show(1));
+$('#again').addEventListener('click', () => show(1));
+$('#pause').addEventListener('click', () => setPause(!paused));
+$('#save').addEventListener('click', () => { $('#savenote').textContent = 'W aplikacji ten przycisk zapisze obraz 1080×1920, gotowy do wrzucenia jako story.'; });
+addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') show(cur + 1);
+  else if (e.key === 'ArrowLeft') show(cur - 1);
+  else if (e.key === ' ' && e.target === document.body) { e.preventDefault(); setPause(!paused); }
+});
+// Karta w tle: zatrzymuje tylko licznik slajdu (animacje CSS przeglądarka i tak wstrzymuje sama).
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!paused) elapsed += performance.now() - t0; } else t0 = performance.now(); });
+
+show(0);
+raf = requestAnimationFrame(tick);
+}
+</script>
+<style>
+/* Ruch: pływające ikony o quizach, kinetyczne słowa, wejście slajdu kołem od miejsca dotknięcia, przesuwające się taśmy. */
+.slide.out{visibility:visible;z-index:1}
+.slide.on{z-index:2;animation:wipe .65s cubic-bezier(.7,0,.2,1)}
+@keyframes wipe{from{clip-path:circle(0 at var(--cx,85%) var(--cy,50%))}to{clip-path:circle(150% at var(--cx,85%) var(--cy,50%))}}
+.fl{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.slide > :not(.fl,.tick,.conf,.note){position:relative;z-index:1}
+.giant{position:absolute;width:var(--gs);aspect-ratio:1;left:var(--gx);top:var(--gy);color:var(--gc)}
+.giant svg{width:100%;height:100%;display:block}
+.giant svg{animation:sway 5.5s ease-in-out infinite alternate}
+.slide.on .giant{animation:gin 1.1s cubic-bezier(.16,1,.3,1) both,drift 7s ease-in-out 1.1s infinite alternate}
+@keyframes gin{from{transform:translate(var(--fx),var(--fy)) rotate(var(--fr)) scale(.85)}}
+@keyframes drift{to{transform:translate(var(--dx),var(--dy)) rotate(var(--dr))}}
+@keyframes sway{from{transform:rotate(-5deg) scale(.97)}to{transform:rotate(5deg) scale(1.04)}}
+.w{display:inline-block}
+.slide.on .w{animation:wd .6s cubic-bezier(.34,1.56,.64,1) both;animation-delay:calc(var(--d,0s) + var(--wi) * 60ms)}
+@keyframes wd{from{opacity:0;transform:translateY(.6em) rotate(6deg) scale(.9)}}
+.slide.on .punch{animation:punch .45s cubic-bezier(.34,1.56,.64,1)}
+.punch{display:inline-block}@keyframes punch{50%{transform:scale(1.12)}}
+.tick{position:absolute;left:-20%;right:-20%;padding:10px 0;white-space:nowrap;overflow:hidden;font:700 15px 'Space Grotesk',sans-serif;letter-spacing:.02em;transform:rotate(var(--rot,-6deg));pointer-events:none}
+.tick div{display:inline-block;animation:tk var(--sp,40s) linear infinite}
+@keyframes tk{to{transform:translateX(-50%)}}
+</style>
+<style>.phone .slide.on, .phone .slide.on *{animation-play-state:var(--ps,running)}</style>
+</body>
+</html>
