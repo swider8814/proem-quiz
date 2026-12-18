@@ -32,7 +32,7 @@ try {
 	// ── Karta tylko dla admina ───────────────────────────────────────────
 	const s1 = (await admin.req(SET)).text;
 	ok(s1.includes('Statystyki') && s1.includes('Kod do osadzenia w &lt;head') && s1.includes('Dodatkowe domeny'), 'admin: karta „Statystyki”');
-	ok(s1.includes('Strony gry (gracze, projektor)') && s1.includes('Panel i logowanie'), 'admin: zakres stron');
+	ok(s1.includes('Strony gry (gracze, projektor)') && /name="panel"[^>]*>\s*Panel\s*<\/label>/.test(s1), 'admin: zakres stron');
 	ok(/<input[^>]*name="game"[^>]*\schecked/.test(s1) && /<input[^>]*name="panel"[^>]*\schecked/.test(s1), 'oba zakresy domyślnie zaznaczone');
 	ok(s1.includes('cloud.umami.is/script.js'), 'podpowiedź z kodem Umami w polu');
 	const forbidden = await save(author, { enabled: 'on', code: UMAMI, game: 'on', panel: 'on' });
@@ -68,7 +68,7 @@ try {
 		ok(directive(r, 'default-src') === "default-src 'self'" && directive(r, 'frame-ancestors') === "frame-ancestors 'none'", `${p}: reszta CSP bez zmian`);
 	}
 	const login = await anon.req('/login');
-	ok(head(login.text).includes('cloud.umami.is'), '/login: kod też na stronie logowania');
+	ok(!login.text.includes('umami') && !csp(login).includes('umami') && !login.text.includes('<!--analytics-->'), '/login: bez kodu i bez domen w CSP mimo zaznaczonego panelu');
 	const second = await anon.req('/play');
 	ok(nonceOf(second) !== nonceOf(play0) && head(second.text).includes(`nonce="${nonceOf(second)}" defer`), 'każde żądanie ma własny nonce');
 	const health = await anon.req('/health', { headers: { accept: 'application/json' } });

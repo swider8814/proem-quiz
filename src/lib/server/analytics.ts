@@ -5,6 +5,7 @@
 // Wszystkie wejścia są niezaufane (unknown): sprawdzamy typ i długość, funkcje nie rzucają przy złych danych.
 import { eq } from 'drizzle-orm';
 import { db, schema } from './db/index.js';
+import { analyticsOn, analyticsScope, type AnalyticsScopes } from '../analytics-scope.js';
 
 export const ANALYTICS_LIMITS = { code: 5000, domainsRaw: 2000, domains: 20 } as const;
 export const ANALYTICS_MARKER = '<!--analytics-->';
@@ -15,7 +16,7 @@ const KEY_DOMAINS = 'analytics_domains';
 const KEY_GAME = 'analytics_scope_game';
 const KEY_PANEL = 'analytics_scope_panel';
 
-export type AnalyticsScope = 'game' | 'panel';
+export type { AnalyticsScope } from '../analytics-scope.js';
 export type AnalyticsSettings = {
 	enabled: boolean;
 	code: string;
@@ -153,19 +154,17 @@ export function setAnalyticsSettings(input: { enabled: unknown; code: unknown; d
 
 // ── Osadzanie (hooks.server.ts) ─────────────────────────────────────────
 
-const GAME_ROUTES = new Set(['/play', '/panel/quizzes/[id]/host', '/panel/quizzes/[id]/screen']);
-const PRIVATE_RE = /^\/(panel|login|invite|logout|reset|access)(\/|$)/;
+export { analyticsScope };
 
-/** Zakres trasy: ekran gracza, prowadzącego i projektora → 'game'; reszta panelu i logowanie → 'panel'; pozostałe strony → 'game'. */
-export function analyticsScope(routeId: string | null): AnalyticsScope {
-	if (routeId && GAME_ROUTES.has(routeId)) return 'game';
-	return routeId && PRIVATE_RE.test(routeId) ? 'panel' : 'game';
+/** Zaznaczone zakresy dla przeglądarki (główny layout): null, gdy kod nie trafia nigdzie. */
+export function analyticsScopes(s: AnalyticsSettings = analyticsSettings()): AnalyticsScopes {
+	return s.enabled && s.code ? { game: s.game, panel: s.panel } : null;
 }
 
-/** Ustawienia, gdy kod ma trafić na tę trasę (włączone, niepusty kod, zakres obejmuje trasę); inaczej null. */
+/** Ustawienia, gdy kod ma trafić na tę trasę (włączone, niepusty kod, zakres obejmuje trasę); inaczej null.
+ *  Strony logowania, hasła i 2FA – zawsze null. */
 export function analyticsFor(routeId: string | null, s: AnalyticsSettings = analyticsSettings()): AnalyticsSettings | null {
-	if (!s.enabled || !s.code) return null;
-	return s[analyticsScope(routeId)] ? s : null;
+	return analyticsOn(routeId, analyticsScopes(s)) ? s : null;
 }
 
 /** Podmienia znacznik <!--analytics--> na kod (z nonce z tej strony w każdym <script>) albo go usuwa. */
