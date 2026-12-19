@@ -52,7 +52,7 @@ try {
 	const [p1, p2, p3, p4] = phones;
 	await host.waitForFunction(() => document.querySelectorAll('.players li').length === 4);
 
-	const all = (sel) => Promise.all(phones.map((p) => p.waitForSelector(sel, { timeout: 8000 })));
+	const all = (sel, timeout = 8000) => Promise.all(phones.map((p) => p.waitForSelector(sel, { timeout })));
 	const place = async (p) => Number((await p.textContent('.place')).replace(/\D/g, ''));
 	const toBoard = async () => {
 		await host.keyboard.press('Space'); // koniec pytania → wyniki
@@ -137,7 +137,9 @@ try {
 	await host.keyboard.press('Space'); // koniec pytania → wyniki
 	await all('main.result');
 	await host.keyboard.press('Space'); // → zwycięzcy
-	await all('text=Koniec gry!');
+	// Telefony pokazują koniec dopiero po odsłonięciu podium (miejsca 4–10, potem 3 → 2 → 1) – na wolnym runnerze CI
+	// trwa to blisko 8 s, więc tu dłuższy limit.
+	await all('text=Koniec gry!', 20000);
 	ok((await Promise.all(phones.map((p) => p.locator('.moved').count()))).every((n) => n === 0), 'ekran końcowy: bez linii zmiany miejsca');
 	await sleep(100);
 } catch (e) {

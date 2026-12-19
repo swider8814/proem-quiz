@@ -4,6 +4,7 @@ import { db, schema } from './db/index.js';
 import { newId } from './auth/crypto.js';
 import { MediaError, cutClip, mediaUrl } from './media.js';
 import { canUseMedia } from './media-access.js';
+import { recordQuizEvent } from './game-stats.js';
 import type { User } from './auth/index.js';
 import { panelDict, type ErrKey } from '#lib/i18n/panel.js';
 import { UNIT_POSITIONS } from '#lib/game/slider.js';
@@ -137,10 +138,25 @@ export function defaultThemeId() {
 
 export function createQuiz(user: User, title: string) {
 	const id = newId('quiz');
-	db.insert(schema.quizzes)
-		.values({ id, ownerId: user.id, title: title.slice(0, 120) || 'Nowy quiz', themeId: defaultThemeId(), locale: user.locale, settings: DEFAULT_QUIZ_SETTINGS })
-		.run();
+	const themeId = defaultThemeId();
+	db.transaction((tx) => {
+		tx.insert(schema.quizzes)
+			.values({ id, ownerId: user.id, title: title.slice(0, 120) || 'Nowy quiz', themeId, locale: user.locale, settings: DEFAULT_QUIZ_SETTINGS })
+			.run();
+		recordQuizEvent(tx, id, user.id, 'created');
+	});
 	return id;
+}
+
+/** Usuwa quiz (raporty, pytania i udostępnienia kaskadowo). Zdarzenie „deleted” zostaje w statystykach (#283). */
+export function deleteQuiz(quizId: string) {
+	return db.transaction((tx) => {
+		const quiz = tx.select({ ownerId: schema.quizzes.ownerId }).from(schema.quizzes).where(eq(schema.quizzes.id, quizId)).get();
+		if (!quiz) return false;
+		tx.delete(schema.quizzes).where(eq(schema.quizzes.id, quizId)).run();
+		recordQuizEvent(tx, quizId, quiz.ownerId, 'deleted');
+		return true;
+	});
 }
 
 export function duplicateQuiz(user: User, quizId: string) {
@@ -152,6 +168,7 @@ export function duplicateQuiz(user: User, quizId: string) {
 		for (const q of tx.select().from(schema.questions).where(eq(schema.questions.quizId, quizId)).all()) {
 			tx.insert(schema.questions).values({ ...q, id: newId('qst'), quizId: id }).run();
 		}
+		recordQuizEvent(tx, id, user.id, 'created');
 	});
 	return id;
 }

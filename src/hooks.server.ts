@@ -11,6 +11,7 @@ import {
 
 import { sweepOrphanMedia } from '#lib/server/media-access.js';
 import { stripLegacyReportDetails, sweepOldReports } from '#lib/server/reports.js';
+import { backfillStats } from '#lib/server/game-stats.js';
 import { LANG_COOKIE, resolveLang } from '#lib/server/lang.js';
 import { guardRestoredDb } from '#lib/server/restore-guard.js';
 import { purgeOldAccessRequests } from '#lib/server/access-requests.js';
@@ -32,6 +33,13 @@ try {
 	if (n) console.log(`[raporty] usunięto szczegóły odpowiedzi graczy z ${n} starszych raportów`);
 } catch (e) {
 	console.error('[raporty] przycinanie starszych raportów nie powiodło się', e);
+}
+
+try {
+	const b = backfillStats();
+	if (b.games || b.quizzes) console.log(`[statystyki] przepisano ${b.games} gier z raportów, dopisano utworzenie ${b.quizzes} quizów`);
+} catch (e) {
+	console.error('[statystyki] przepisanie istniejących danych nie powiodło się', e);
 }
 
 setInterval(() => {

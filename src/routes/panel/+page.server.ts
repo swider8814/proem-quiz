@@ -1,8 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { eq } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
-import { db, schema } from '#lib/server/db/index.js';
-import { canEdit, createQuiz, duplicateQuiz, listQuizzes, quizAccess, quizCardDetails } from '#lib/server/quizzes.js';
+import { canEdit, createQuiz, deleteQuiz, duplicateQuiz, listQuizzes, quizAccess, quizCardDetails } from '#lib/server/quizzes.js';
 import { createFolder, deleteFolder, folderOfQuizzes, listFolders, moveQuiz, renameFolder } from '#lib/server/folders.js';
 import { sweepOrphanMedia } from '#lib/server/media-access.js';
 import { panelDict } from '#lib/i18n/panel.js';
@@ -112,7 +110,7 @@ export const actions: Actions = {
 		const [id] = await field(request, 'id');
 		const access = quizAccess(locals.user!, id);
 		if (access !== 'owner' && locals.user!.role !== 'admin') return fail(403, { error: panelDict(locals.lang).err.onlyOwnQuizzes });
-		db.delete(schema.quizzes).where(eq(schema.quizzes.id, id)).run();
+		deleteQuiz(id);
 		// Pliki usuniętego quizu znikną przy sprzątaniu (po dobie od wgrania, o ile nic ich nie używa).
 		sweepOrphanMedia().catch(() => {});
 		return { message: panelDict(locals.lang).list.deleted };
