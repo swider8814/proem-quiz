@@ -52,17 +52,25 @@ try {
 	const [p1, p2, p3, p4] = phones;
 	await host.waitForFunction(() => document.querySelectorAll('.players li').length === 4);
 
+	// Spacja u prowadzącego działa według stanu gry, który zna jego ekran. Telefony dostają nowy stan czasem wcześniej niż
+	// ekran prowadzącego – Spacja naciśnięta w tej chwili wysyła polecenie dla poprzedniego stanu, serwer je odrzuca
+	// i gra stoi (niestabilne w CI, #292). Dlatego przed każdą Spacją czekamy, aż główny przycisk prowadzącego pokaże
+	// właściwy krok.
+	const hostPress = async (label) => {
+		await host.locator('button.g-btn.primary', { hasText: label }).waitFor({ timeout: 8000 });
+		await host.keyboard.press('Space');
+	};
 	const all = (sel, timeout = 8000) => Promise.all(phones.map((p) => p.waitForSelector(sel, { timeout })));
 	const place = async (p) => Number((await p.textContent('.place')).replace(/\D/g, ''));
 	const toBoard = async () => {
-		await host.keyboard.press('Space'); // koniec pytania → wyniki
+		await hostPress('Zakończ pytanie'); // koniec pytania → wyniki
 		await all('main.result');
-		await host.keyboard.press('Space'); // → ranking
+		await hostPress('Dalej'); // → ranking
 		await all('.place');
 	};
 
 	// Pytanie 1: odpowiada tylko gracz 1. Ranking: 1, 2, 3, 4.
-	await host.keyboard.press('Space');
+	await hostPress('Zaczynamy');
 	await all('.tiles .g-tile');
 	await p1.click('.tiles .g-tile.a1');
 	await p1.waitForSelector('text=Odpowiedź wysłana!');
@@ -71,7 +79,7 @@ try {
 	ok((await Promise.all(phones.map((p) => p.locator('.moved').count()))).every((n) => n === 0), 'ranking po pierwszym pytaniu: bez linii zmiany miejsca');
 
 	// Pytanie 2 (×2): odpowiada tylko gracz 3. Ranking: 3, 1, 2, 4.
-	await host.keyboard.press('Space');
+	await hostPress('Dalej');
 	await all('.tiles .g-tile');
 	await p3.click('.tiles .g-tile.a1');
 	await p3.waitForSelector('text=Odpowiedź wysłana!');
@@ -132,11 +140,11 @@ try {
 	}
 
 	// Pytanie 3 (ostatnie) bez odpowiedzi, po wynikach od razu koniec gry: bez linii zmiany miejsca.
-	await host.keyboard.press('Space');
+	await hostPress('Dalej');
 	await all('.tiles .g-tile');
-	await host.keyboard.press('Space'); // koniec pytania → wyniki
+	await hostPress('Zakończ pytanie'); // koniec pytania → wyniki
 	await all('main.result');
-	await host.keyboard.press('Space'); // → zwycięzcy
+	await hostPress('Pokaż zwycięzców'); // → zwycięzcy
 	// Telefony pokazują koniec dopiero po odsłonięciu podium (miejsca 4–10, potem 3 → 2 → 1) – na wolnym runnerze CI
 	// trwa to blisko 8 s, więc tu dłuższy limit.
 	await all('text=Koniec gry!', 20000);
