@@ -66,6 +66,13 @@ ok(s.top[1].title === 'Zwierzęta lasu' && s.top[1].author === 'Ala Testowa' && 
 ok(s.list.length === 5 && s.list[0].id === 'g5' && s.list[4].id === 'g1', 'lista gier od najnowszej');
 ok(s.statsStart === '2026-06-10' && s.today === '2026-12-19', `start statystyk i dzisiaj (${s.statsStart}, ${s.today})`);
 ok(!JSON.stringify(s).includes('example.test'), 'bez adresów e-mail w danych strony');
+// #289: typy pytań i plakietki autorów do stories.
+ok(s.questionTypes?.choice === 15 && s.questionTypes?.audio === 9 && !('slide' in (s.questionTypes ?? {})), `typy pytań bez slajdów (${JSON.stringify(s.questionTypes)})`);
+ok(JSON.stringify(s.authors) === JSON.stringify(['Bob P.', 'Ala T.', 'Cyla P.']), `autorzy: „Imię N.”, najaktywniejsi pierwsi (${JSON.stringify(s.authors)})`);
+{
+	const { shortName } = await import('../src/lib/server/summary.ts');
+	ok(shortName('  Anna   Maria Kowalska ') === 'Anna K.' && shortName('Ania') === 'Ania' && shortName('   ') === '' && shortName('żaneta łąka') === 'żaneta Ł.', 'shortName: imię i pierwsza litera nazwiska');
+}
 
 const n = yearSummary(2027, now);
 ok(n.games === 1 && n.players === 70 && n.calendar['2027-01-01']?.games === 1, '2027: gra z 23:30 UTC 31.12');

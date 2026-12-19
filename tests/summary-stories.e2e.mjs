@@ -23,6 +23,9 @@ try {
 		const at = Date.UTC(year, m, day, 17);
 		ins.run(`sui_${i}`, `quiz_sui_${i}`, `Quiz testowy ${i + 1}`, at, at + 600_000, players, players * 6, players * 4, players * 2, Date.now());
 	});
+	// Rok wcześniej: jedna gra (jeden miesiąc w kalendarzu, jeden quiz na podium) – #289.
+	const one = Date.UTC(year - 1, 5, 14, 17);
+	ins.run('sui_one', 'quiz_sui_one', 'Quiz o wiewiórkach i innych zwierzętach z parku miejskiego', one, one + 600_000, 7, 42, 28, 14, Date.now());
 } finally {
 	d.close();
 }
@@ -50,27 +53,76 @@ const overflowing = (p) =>
 		return out;
 	});
 
+/** Bloki treści bieżącego slajdu (także grafika aria-hidden: kalendarz, kropki, kwadraty, podium), które wychodzą poza slajd. */
+const blocksOut = (p) =>
+	p.evaluate(() => {
+		const phone = document.querySelector('.phone').getBoundingClientRect();
+		return [...document.querySelectorAll('.slide.on .body > *')]
+			.filter((el) => {
+				const r = el.getBoundingClientRect();
+				return r.left < phone.left - 1 || r.right > phone.right + 1 || r.top < phone.top - 1 || r.bottom > phone.bottom + 1;
+			})
+			.map((el) => `${el.tagName}.${el.className}`);
+	});
+
+const SLIDES = ['Początek', 'Gracze', 'Kalendarz', 'Rekord', 'Pytania', 'Podium', 'Czas i poprawne odpowiedzi', 'Autorzy', 'Koniec'];
+
 try {
 	const { browser: admin } = await makeAdmin(srv, 'admin-stories-ui@example.test');
+	// Autor gier = admin („Test Admin” → plakietka „Test A.”), żeby był slajd autorów.
+	{
+		const db = new Database(path.join(srv.dataDir, 'quiz.db'));
+		try {
+			db.prepare(`UPDATE game_stats SET owner_id = (SELECT id FROM users WHERE email = ?)`).run('admin-stories-ui@example.test');
+		} finally {
+			db.close();
+		}
+	}
 	for (const [label, viewport] of [['telefon', { width: 360, height: 640 }], ['komputer', { width: 1280, height: 640 }]]) {
 		const touch = label === 'telefon';
-		const open = async (opts = {}) => {
+		const open = async (opts = {}, urlPath = URL_PATH) => {
 			const ctx = await browser.newContext({ viewport, isMobile: touch, hasTouch: touch, ...opts });
 			await ctx.addCookies([{ name: 'pq_session', value: admin.jar.pq_session, url: srv.base }]);
 			const p = waitForHydration(await ctx.newPage());
-			await p.goto(`${srv.base}${URL_PATH}`);
+			await p.goto(`${srv.base}${urlPath}`);
 			await p.waitForSelector('.phone');
 			return { ctx, p };
 		};
+
+		// ── Ograniczony ruch, jedna gra: kalendarz z jednym miesiącem, podium z jednym quizem; wszystko mieści się ──
+		{
+			const { ctx, p } = await open({ reducedMotion: 'reduce' }, `/panel/summary/${year - 1}/stories`);
+			const names = await p.locator('.phone .slide').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+			ok(JSON.stringify(names) === JSON.stringify(SLIDES), `${label}, 1 gra: komplet slajdów (${names.join(', ')})`);
+			for (let i = 0; i < names.length; i++) {
+				const bad = [...(await overflowing(p)), ...(await blocksOut(p))];
+				ok(bad.length === 0, `${label}, 1 gra: slajd ${names[i]} mieści się${bad.length ? ` (${bad.join('; ')})` : ''}`);
+				if (names[i] === 'Kalendarz') ok((await p.locator('.slide.on .big-cal .g').count()) === 1, `${label}, 1 gra: jeden miesiąc, jeden dzień z grami`);
+				if (names[i] === 'Podium') ok((await p.locator('.slide.on .pod li').count()) === 1, `${label}, 1 gra: podium z jednym quizem`);
+				if (names[i] === 'Autorzy') ok((await p.locator('.slide.on .chips li').innerText()).includes('Test A.'), `${label}: plakietka „Test A.”`);
+				if (i < names.length - 1) {
+					await p.keyboard.press('ArrowRight');
+					await waitCur(p, i + 1);
+				}
+			}
+			await ctx.close();
+		}
 
 		// ── Ograniczony ruch: bez auto-przejścia, stan końcowy; tekst w granicach slajdu ─────────────
 		{
 			const { ctx, p } = await open({ reducedMotion: 'reduce' });
 			const n = await p.locator('.phone .slide').count();
-			ok(n >= 3, `${label}: co najmniej 3 slajdy (${n})`);
+			ok(n === SLIDES.length, `${label}: wszystkie slajdy (${n})`);
 			for (let i = 0; i < n; i++) {
-				const bad = await overflowing(p);
-				ok(bad.length === 0, `${label}: slajd ${i} – tekst w granicach slajdu${bad.length ? ` (${bad.join('; ')})` : ''}`);
+				const bad = [...(await overflowing(p)), ...(await blocksOut(p))];
+				ok(bad.length === 0, `${label}: slajd ${i} – treść w granicach slajdu${bad.length ? ` (${bad.join('; ')})` : ''}`);
+				if (i === 2) ok((await p.locator('.slide.on .year .mini').count()) === 12 && (await p.locator('.slide.on .year .g').count()) === 3, `${label}: kalendarz – 12 małych miesięcy, 3 dni z grami`);
+				if (i === 3) {
+					const dots = await p.locator('.slide.on .crowd i').count();
+					ok(dots > 0 && dots <= 100 && (await p.locator('.slide.on .per').innerText()) === '1 kropka = 13 graczy', `${label}: rekord 1275 graczy – ${dots} kropek z podpisem`);
+				}
+				if (i === 4) ok((await p.locator('.slide.on .qs i').count()) === 18 && (await p.locator('.slide.on .qs i.hit').count()) === 6, `${label}: pytania – 18 kwadratów, 6 audio`);
+				if (i === 6) ok((await p.locator('.slide.on .clock').innerText()).startsWith('4,2'), `${label}: średni czas z przecinkiem`);
 				if (i < n - 1) {
 					await p.keyboard.press('ArrowRight');
 					ok(await waitCur(p, i + 1), `${label}: ograniczony ruch – strzałka w prawo → slajd ${i + 1}`);
@@ -106,6 +158,12 @@ try {
 		await p.getByRole('button', { name: 'Zaczynamy' }).click();
 		ok(await waitCur(p, 1), `${label}: „Zaczynamy” → slajd graczy`);
 		ok(await waitCur(p, 2, 9000), `${label}: auto-przejście po ~5 s`);
+		const last = (await p.locator('.phone .slide').count()) - 1;
+		for (let guard = 0; (await cur(p)) < last && guard < 20; guard++) {
+			const c = await cur(p);
+			await p.keyboard.press('ArrowRight');
+			await waitCur(p, c + 1);
+		}
 		ok(await p.getByRole('button', { name: 'Jeszcze raz' }).isVisible(), `${label}: finał z „Jeszcze raz”`);
 		await p.getByRole('button', { name: 'Jeszcze raz' }).click();
 		ok(await waitCur(p, 1), `${label}: „Jeszcze raz” → od slajdu graczy`);

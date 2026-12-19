@@ -5,9 +5,10 @@
 	 * W pauzie slajdu liczba stoi; po wznowieniu liczy dalej od zatrzymanej wartości (czas pauzy się nie liczy).
 	 */
 	import { onMount } from 'svelte';
-	let { value, locale, paused = false }: { value: number; locale: string; paused?: boolean } = $props();
+	let { value, locale, paused = false, decimals = 0 }: { value: number; locale: string; paused?: boolean; decimals?: number } = $props();
 
-	const fmt = (v: number) => Math.round(v).toLocaleString(locale);
+	/** decimals > 0: stała liczba miejsc po przecinku (separator z języka, np. „6,8” po polsku). */
+	const fmt = (v: number) => (decimals > 0 ? v.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) : Math.round(v).toLocaleString(locale));
 	/** null = wartość końcowa (serwer, ograniczony ruch). */
 	let shown = $state<string | null>(null);
 	let punch = $state(false);
