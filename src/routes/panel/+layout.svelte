@@ -19,7 +19,8 @@
 					{ href: '/panel/themes', label: t.nav.themes, icon: 'palette' as const },
 					{ href: '/panel/users', label: t.nav.users, icon: 'users' as const, badge: data.accessRequests, badgeLabel: t.nav.usersRequests(data.accessRequests) },
 					{ href: '/panel/settings', label: t.nav.settings, icon: 'settings' as const },
-					{ href: '/panel/simulator', label: t.nav.simulator, icon: 'play' as const }
+					{ href: '/panel/simulator', label: t.nav.simulator, icon: 'play' as const },
+					{ href: '/panel/summary', label: t.nav.summary, icon: 'chart' as const }
 				]
 			: []),
 		{ href: '/panel/security', label: t.nav.security, icon: 'user' as const },
@@ -136,6 +137,11 @@
 	.acts button { min-height: 2.5rem; padding: 0.3rem 0.8rem; font-size: 0.87rem; }
 	/* Dotyk (telefon w poziomie, tablet): 44 px jak przycisk języka. */
 	@media (pointer: coarse) { .acts button { min-height: 44px; } }
+	/* Niski ekran (tablet w poziomie, 1024×600): mniejsze odstępy, żeby karta konta z „Wyloguj” mieściła się bez przewijania menu. */
+	@media (min-width: 861px) and (max-height: 640px) {
+		.sidebar { gap: 1rem; padding-top: 1rem; }
+		.menu { gap: 1rem; }
+	}
 	main { flex: 1; min-width: 0; box-sizing: border-box; padding: 2rem max(clamp(1rem, 4vw, 3rem), env(safe-area-inset-right)) max(3rem, calc(env(safe-area-inset-bottom) + 1.5rem)) clamp(1rem, 4vw, 3rem); }
 	.inner { max-width: 65rem; margin: 0 auto; }
 	/* Edytor (cała szerokość): wcięcia ekranu (boki – iPhone w poziomie, dół – pasek „home”) na wspólnym kontenerze –
