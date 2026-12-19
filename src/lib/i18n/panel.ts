@@ -178,7 +178,9 @@ const pl = {
 		newPhone: 'Nowy telefon / nowe kody zapasowe',
 		reconfigNote: 'Po ponownej konfiguracji stary kod w aplikacji i stare kody zapasowe przestaną działać.',
 		recommend: 'Zalecamy włączenie – chroni konto, nawet jeśli ktoś pozna Twoje hasło.',
-		enable: 'Włącz weryfikację dwuetapową'
+		enable: 'Włącz weryfikację dwuetapową',
+		summaries: 'Twoje podsumowania',
+		summaryYear: (y: number) => `Podsumowanie ${y}`
 	},
 	list: {
 		title: 'Quizy',
@@ -227,7 +229,15 @@ const pl = {
 		next: 'Następna ›',
 		pageOf: (p: number, n: number) => `Strona ${p} z ${n}`,
 		pagination: 'Strony listy quizów',
-		dateLocale: 'pl-PL'
+		dateLocale: 'pl-PL',
+		// Belka podsumowania roku (#297): tekst przed rokiem i po nim (rok wyróżniony kolorem).
+		summaryReady: ['Twoje podsumowanie ', ' jest gotowe'] as [string, string],
+		summaryReadyApp: ['Podsumowanie ', ' jest gotowe'] as [string, string],
+		summaryLead: 'Zobacz, jak minął Twój rok z quizami.',
+		summaryWatch: 'Obejrzyj',
+		summaryRewatch: 'Obejrzyj ponownie',
+		summaryApp: 'Podsumowanie aplikacji',
+		summaryHide: 'Ukryj do końca roku'
 	},
 	editor: {
 		title: 'Edytor',
@@ -1292,7 +1302,9 @@ const en: PanelDict = {
 		newPhone: 'New phone / new recovery codes',
 		reconfigNote: 'After setting it up again, the old app code and old recovery codes will stop working.',
 		recommend: 'We recommend turning it on – it protects your account even if someone learns your password.',
-		enable: 'Turn on two-step verification'
+		enable: 'Turn on two-step verification',
+		summaries: 'Your summaries',
+		summaryYear: (y: number) => `${y} summary`
 	},
 	list: {
 		title: 'Quizzes',
@@ -1341,7 +1353,14 @@ const en: PanelDict = {
 		next: 'Next ›',
 		pageOf: (p: number, n: number) => `Page ${p} of ${n}`,
 		pagination: 'Quiz list pages',
-		dateLocale: 'en-GB'
+		dateLocale: 'en-GB',
+		summaryReady: ['Your ', ' summary is ready'],
+		summaryReadyApp: ['The ', ' summary is ready'],
+		summaryLead: 'See how your year with quizzes went.',
+		summaryWatch: 'Watch',
+		summaryRewatch: 'Watch again',
+		summaryApp: 'App summary',
+		summaryHide: 'Hide until the end of the year'
 	},
 	editor: {
 		title: 'Editor',
@@ -2395,7 +2414,9 @@ const uk: PanelDict = {
 		newPhone: 'Новий телефон / нові резервні коди',
 		reconfigNote: 'Після повторного налаштування старий код із застосунку та старі резервні коди перестануть діяти.',
 		recommend: 'Радимо ввімкнути – це захищає обліковий запис, навіть якщо хтось дізнається ваш пароль.',
-		enable: 'Увімкнути двоетапну перевірку'
+		enable: 'Увімкнути двоетапну перевірку',
+		summaries: 'Ваші підсумки',
+		summaryYear: (y: number) => `Підсумок ${y} року`
 	},
 	list: {
 		title: 'Вікторини',
@@ -2444,7 +2465,14 @@ const uk: PanelDict = {
 		next: 'Наступна ›',
 		pageOf: (p: number, n: number) => `Сторінка ${p} з ${n}`,
 		pagination: 'Сторінки списку вікторин',
-		dateLocale: 'uk-UA'
+		dateLocale: 'uk-UA',
+		summaryReady: ['Ваш підсумок ', ' року готовий'],
+		summaryReadyApp: ['Підсумок ', ' року готовий'],
+		summaryLead: 'Подивіться, яким був ваш рік із вікторинами.',
+		summaryWatch: 'Переглянути',
+		summaryRewatch: 'Переглянути ще раз',
+		summaryApp: 'Підсумок застосунку',
+		summaryHide: 'Сховати до кінця року'
 	},
 	editor: {
 		title: 'Редактор',

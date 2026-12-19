@@ -4,6 +4,7 @@ import { canEdit, createQuiz, deleteQuiz, duplicateQuiz, listQuizzes, quizAccess
 import { createFolder, deleteFolder, folderOfQuizzes, listFolders, moveQuiz, renameFolder } from '#lib/server/folders.js';
 import { sweepOrphanMedia } from '#lib/server/media-access.js';
 import { panelDict } from '#lib/i18n/panel.js';
+import { hideSummaryBanner, summaryBanner } from '#lib/server/summary-banner.js';
 
 const PAGE_SIZE = 20;
 
@@ -76,7 +77,9 @@ export const load: PageServerLoad = ({ locals, url, cookies }) => {
 		query,
 		folders: folders.map((f) => ({ ...f, count: counts.get(f.id) ?? 0 })),
 		noFolderCount: all.filter((q) => !q.folderId).length,
-		mineCount: mineFilter ? all.filter((q) => q.mine).length : null
+		mineCount: mineFilter ? all.filter((q) => q.mine).length : null,
+		// Belka „Twoje podsumowanie jest gotowe” (#297) – null, gdy nie ma czego pokazać albo autor ją schował.
+		summaryBanner: summaryBanner(user)
 	};
 };
 
@@ -134,6 +137,10 @@ export const actions: Actions = {
 		const t = panelDict(locals.lang).list;
 		if (!r.ok) return fail(r.error === 'notFound' ? 404 : 400, { error: r.error === 'notFound' ? t.folderMissing : t.folderName });
 		return { message: t.folderRenamed };
+	},
+	// Krzyżyk na belce podsumowania: chowa ją dla tego konta do końca roku (zapis na serwerze, także dla innych urządzeń).
+	summaryHide: async ({ locals }) => {
+		hideSummaryBanner(locals.user!);
 	},
 	folderDelete: async ({ request, locals }) => {
 		const [id] = await field(request, 'id');

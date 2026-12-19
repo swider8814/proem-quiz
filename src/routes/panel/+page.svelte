@@ -100,6 +100,30 @@
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 {#if form?.message}<p class="success">{form.message}</p>{/if}
 
+<!-- Podsumowanie roku (#297): od publikacji do 31 grudnia, dopóki autor nie schowa belki krzyżykiem. Bez liczb – to niespodzianka w stories. -->
+{#if data.summaryBanner}
+	{@const b = data.summaryBanner}
+	{@const head = b.mine ? t.list.summaryReady : t.list.summaryReadyApp}
+	<section class="sb" aria-labelledby="sb-title">
+		<span class="sb-deco" aria-hidden="true"><Icon name="help" size="100%" weight={2} /></span>
+		<div class="sb-body">
+			<h2 id="sb-title">{head[0]}<span class="sb-year">{b.year}</span>{head[1]}</h2>
+			{#if b.mine}<p>{t.list.summaryLead}</p>{/if}
+			<div class="sb-acts">
+				{#if b.mine}
+					<a class="sb-btn" class:again={b.seen} href="/panel/summary/{b.year}/me"><Icon name={b.seen ? 'replay' : 'play'} weight={2} />{b.seen ? t.list.summaryRewatch : t.list.summaryWatch}</a>
+				{/if}
+				{#if b.app}
+					<a class="sb-btn" class:again={b.mine} href="/panel/summary/{b.year}/stories"><Icon name="chart" weight={2} />{t.list.summaryApp}</a>
+				{/if}
+			</div>
+		</div>
+		<form method="POST" action={act('summaryHide')} class="sb-close" use:enhance={send()}>
+			<button aria-label={t.list.summaryHide} title={t.list.summaryHide}><Icon name="close" weight={2} size="1.25rem" /></button>
+		</form>
+	</section>
+{/if}
+
 {#if data.total === 0 && data.folders.length === 0}
 	<div class="card empty" data-tour="quizzes">
 		<h2>{t.list.empty}</h2>
@@ -277,6 +301,28 @@
 	@media (max-width: 720px) { .empty { padding: 2rem 1.25rem; } .empty-acts > button:not(.link) { align-self: stretch; } }
 	.pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.5rem; flex-wrap: wrap; }
 	.head-tools { display: none; }
+	/* Belka podsumowania roku (#297). Ozdoba pod tekstem (z-index), treść odsunięta od krzyżyka (padding-right). */
+	.sb { position: relative; overflow: hidden; isolation: isolate; margin-bottom: 1.5rem; padding: 1.5rem 4rem 1.5rem 1.5rem; border-radius: 18px; background: #1b1f3b; color: #fff; }
+	.sb-deco { position: absolute; z-index: -1; top: 50%; right: -3.5rem; width: 12rem; height: 12rem; margin-top: -6rem; color: #2c3260; animation: sb-drift 14s ease-in-out infinite alternate; pointer-events: none; }
+	@keyframes sb-drift { from { transform: translate(0, -6px) rotate(-8deg); } to { transform: translate(-14px, 6px) rotate(6deg); } }
+	@media (prefers-reduced-motion: reduce) { .sb-deco { animation: none; } }
+	.sb-body { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+	.sb h2 { margin: 0; font: 700 1.75rem/1.15 'Space Grotesk Variable', 'Inter Variable', Inter, system-ui, sans-serif; letter-spacing: -0.02em; color: #fff; overflow-wrap: anywhere; }
+	.sb-year { color: #f5b700; }
+	.sb p { margin: 0; color: rgba(255, 255, 255, 0.85); }
+	.sb-acts { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
+	.sb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px; padding: 0 1.25rem; box-sizing: border-box; border: 2px solid #f5b700; border-radius: 12px; background: #f5b700; color: #1b1f3b; font-weight: 700; text-decoration: none; }
+	.sb-btn.again { background: transparent; border-color: rgba(255, 255, 255, 0.7); color: #fff; }
+	@media (hover: hover) { .sb-btn:hover { filter: brightness(1.08); } .sb-btn.again:hover { background: rgba(255, 255, 255, 0.1); filter: none; } }
+	.sb-btn:focus-visible, .sb-close button:focus-visible { outline: 3px solid #f5b700; outline-offset: 2px; }
+	.sb-close { position: absolute; top: 0.5rem; right: 0.5rem; margin: 0; }
+	.sb-close button { display: flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #fff; }
+	@media (hover: hover) { .sb-close button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); filter: none; } }
+	@media (max-width: 520px) {
+		.sb { padding: 1.25rem 3.5rem 1.25rem 1.25rem; }
+		.sb h2 { font-size: 1.45rem; }
+		.sb-btn { flex: 1 1 auto; }
+	}
 	/* Telefon: „Quizy” + lupa + plus w jednym rzędzie; pola rozwijane; filtry w jednym rzędzie przewijanym w bok. */
 	@media (max-width: 720px) {
 		.head { flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
