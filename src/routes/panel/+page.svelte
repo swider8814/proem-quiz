@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { flushSync, onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import { send } from '#lib/forms.js';
 	import Icon from '#lib/Icon.svelte';
 	import RowMenu from '#lib/RowMenu.svelte';
@@ -74,6 +74,9 @@
 		if (which === 'search' && searchOpen) searchInput?.focus();
 	}
 	let renaming = $state(false);
+	// Podgląd belki (#310): krzyżyk chowa ją tylko na ekranie; po przejściu na inny adres (np. drugi wariant) wraca.
+	let previewHidden = $state(false);
+	afterNavigate(() => (previewHidden = false));
 
 </script>
 
@@ -101,26 +104,40 @@
 {#if form?.message}<p class="success">{form.message}</p>{/if}
 
 <!-- Podsumowanie roku (#297): od publikacji do 31 grudnia, dopóki autor nie schowa belki krzyżykiem. Bez liczb – to niespodzianka w stories. -->
-{#if data.summaryBanner}
+{#if data.summaryBanner && !(data.summaryBanner.preview && previewHidden)}
 	{@const b = data.summaryBanner}
 	{@const head = b.mine ? t.list.summaryReady : t.list.summaryReadyApp}
 	<section class="sb" aria-labelledby="sb-title">
 		<span class="sb-deco" aria-hidden="true"><Icon name="help" size="100%" weight={2} /></span>
 		<div class="sb-body">
-			<h2 id="sb-title">{head[0]}<span class="sb-year">{b.year}</span>{head[1]}</h2>
+			<h2 id="sb-title">{head[0]}<span class="sb-year">{b.year}</span>{head[1]}{#if b.preview}{' '}<span class="sb-tag">{t.list.summaryPreview}</span>{/if}</h2>
 			{#if b.mine}<p>{t.list.summaryLead}</p>{/if}
 			<div class="sb-acts">
 				{#if b.mine}
-					<a class="sb-btn" class:again={b.seen} href="/panel/summary/{b.year}/me"><Icon name={b.seen ? 'replay' : 'play'} weight={2} />{b.seen ? t.list.summaryRewatch : t.list.summaryWatch}</a>
+					<!-- Z podglądu (#310) stories nie zapisują „obejrzane” – prawdziwa belka admina zostaje bez zmian. -->
+					<a class="sb-btn" class:again={b.seen} href="/panel/summary/{b.year}/me{b.preview ? '?podglad-belki=1' : ''}"><Icon name={b.seen ? 'replay' : 'play'} weight={2} />{b.seen ? t.list.summaryRewatch : t.list.summaryWatch}</a>
 				{/if}
 				{#if b.app}
 					<a class="sb-btn" class:again={b.mine} href="/panel/summary/{b.year}/stories"><Icon name="chart" weight={2} />{t.list.summaryApp}</a>
 				{/if}
 			</div>
+			{#if b.preview}
+				<nav class="sb-variant" aria-label={t.list.summaryPreviewVariant} data-sveltekit-replacestate data-sveltekit-noscroll>
+					<a href="/panel?podglad-belki=1" aria-current={b.seen ? undefined : 'page'}>{t.list.summaryPreviewBefore}</a>
+					<a href="/panel?podglad-belki=obejrzane" aria-current={b.seen ? 'page' : undefined}>{t.list.summaryPreviewAfter}</a>
+				</nav>
+			{/if}
 		</div>
-		<form method="POST" action={act('summaryHide')} class="sb-close" use:enhance={send()}>
-			<button aria-label={t.list.summaryHide} title={t.list.summaryHide}><Icon name="close" weight={2} size="1.25rem" /></button>
-		</form>
+		{#if b.preview}
+			<!-- Podgląd: krzyżyk chowa belkę tylko na tym ekranie, bez zapisu na serwerze. -->
+			<div class="sb-close">
+				<button type="button" aria-label={t.list.summaryPreviewClose} title={t.list.summaryPreviewClose} onclick={() => (previewHidden = true)}><Icon name="close" weight={2} size="1.25rem" /></button>
+			</div>
+		{:else}
+			<form method="POST" action={act('summaryHide')} class="sb-close" use:enhance={send()}>
+				<button aria-label={t.list.summaryHide} title={t.list.summaryHide}><Icon name="close" weight={2} size="1.25rem" /></button>
+			</form>
+		{/if}
 	</section>
 {/if}
 
@@ -318,6 +335,13 @@
 	.sb-close { position: absolute; top: 0.5rem; right: 0.5rem; margin: 0; }
 	.sb-close button { display: flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #fff; }
 	@media (hover: hover) { .sb-close button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); filter: none; } }
+	/* Podgląd belki (#310): znacznik przy tytule – nie łamie się w środku, przy braku miejsca przechodzi cały do nowej linii. */
+	.sb-tag { display: inline-block; vertical-align: 0.3em; padding: 0.15rem 0.5rem; border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 999px; font: 700 0.75rem/1.2 'Inter Variable', Inter, system-ui, sans-serif; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; overflow-wrap: normal; color: #fff; }
+	.sb-variant { display: flex; flex-wrap: wrap; gap: 0.25rem; align-self: flex-start; max-width: 100%; margin-top: 0.5rem; padding: 0.25rem; border-radius: 12px; background: rgba(255, 255, 255, 0.1); }
+	.sb-variant a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.9rem; border-radius: 9px; color: rgba(255, 255, 255, 0.85); font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+	.sb-variant a[aria-current='page'] { background: #fff; color: #1b1f3b; }
+	.sb-variant a:focus-visible { outline: 3px solid #f5b700; outline-offset: 2px; }
+	@media (hover: hover) { .sb-variant a:not([aria-current='page']):hover { background: rgba(255, 255, 255, 0.12); color: #fff; } }
 	@media (max-width: 520px) {
 		.sb { padding: 1.25rem 3.5rem 1.25rem 1.25rem; }
 		.sb h2 { font-size: 1.45rem; }

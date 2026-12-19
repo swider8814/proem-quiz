@@ -7,7 +7,7 @@ import { db, schema } from './db/index.js';
 import { warsawYear } from './summary.js';
 import { isPublished, isShared, readSnapshot } from './summary-publish.js';
 
-export type SummaryBanner = { year: number; mine: boolean; seen: boolean; app: boolean };
+export type SummaryBanner = { year: number; mine: boolean; seen: boolean; app: boolean; preview?: boolean };
 
 const viewRow = (year: number, userId: string) =>
 	db
@@ -26,6 +26,16 @@ export function summaryBanner(user: { id: string; role: string }, now = new Date
 	const v = viewRow(year, user.id);
 	if (v?.hiddenAt) return null;
 	return { year, mine, seen: !!v?.seenAt, app };
+}
+
+/**
+ * Podgląd belki dla admina (#310): /panel?podglad-belki=1 („Obejrzyj”) albo =obejrzane („Obejrzyj ponownie”).
+ * Belka bieżącego roku tak, jak zobaczy ją autor – niezależnie od publikacji, przełącznika, migawki i schowania.
+ * Niczego nie zapisuje. Inna rola albo inna wartość parametru = null (zwykła belka, bez błędu).
+ */
+export function previewSummaryBanner(user: { role: string }, param: string | null, now = new Date()): SummaryBanner | null {
+	if (user.role !== 'admin' || (param !== '1' && param !== 'obejrzane')) return null;
+	return { year: warsawYear(now), mine: true, seen: param === 'obejrzane', app: false, preview: true };
 }
 
 function saveView(year: number, userId: string, set: { seenAt?: Date; hiddenAt?: Date }): void {

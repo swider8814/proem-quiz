@@ -4,7 +4,7 @@ import { canEdit, createQuiz, deleteQuiz, duplicateQuiz, listQuizzes, quizAccess
 import { createFolder, deleteFolder, folderOfQuizzes, listFolders, moveQuiz, renameFolder } from '#lib/server/folders.js';
 import { sweepOrphanMedia } from '#lib/server/media-access.js';
 import { panelDict } from '#lib/i18n/panel.js';
-import { hideSummaryBanner, summaryBanner } from '#lib/server/summary-banner.js';
+import { hideSummaryBanner, previewSummaryBanner, summaryBanner } from '#lib/server/summary-banner.js';
 
 const PAGE_SIZE = 20;
 
@@ -79,7 +79,8 @@ export const load: PageServerLoad = ({ locals, url, cookies }) => {
 		noFolderCount: all.filter((q) => !q.folderId).length,
 		mineCount: mineFilter ? all.filter((q) => q.mine).length : null,
 		// Belka „Twoje podsumowanie jest gotowe” (#297) – null, gdy nie ma czego pokazać albo autor ją schował.
-		summaryBanner: summaryBanner(user)
+		// Admin z ?podglad-belki=1|obejrzane (#310) widzi podgląd belki; u innych ról parametr nic nie zmienia.
+		summaryBanner: previewSummaryBanner(user, url.searchParams.get('podglad-belki')) ?? summaryBanner(user)
 	};
 };
 

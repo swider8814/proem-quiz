@@ -68,4 +68,16 @@ ok(B.mySummaryYears('u_dan').length === 0, 'nieaktywny: brak lat (sekcja ukryta)
 P.setSummaryShare(2027, false);
 ok(JSON.stringify(B.mySummaryYears('u_ala')) === '[2026]' && B.summaryBanner(adm, dec10) === null, 'wyłączenie przełącznika chowa rok z listy i belkę');
 
+// Podgląd belki dla admina (#310): rok 2028 nieopublikowany, bez przełącznika i migawki – belka „jak u autora”.
+const jun2028 = new Date('2028-06-10T12:00:00Z');
+const pv = B.previewSummaryBanner(adm, '1', jun2028);
+ok(pv?.year === 2028 && pv.mine && !pv.seen && !pv.app && pv.preview === true, `podgląd „Przed obejrzeniem” (${JSON.stringify(pv)})`);
+ok(B.previewSummaryBanner(adm, 'obejrzane', jun2028)?.seen === true, 'podgląd „Po obejrzeniu”');
+ok(B.previewSummaryBanner(ala, '1', jun2028) === null && B.previewSummaryBanner(ala, 'obejrzane', jun2028) === null, 'autor: parametr ignorowany');
+ok(B.previewSummaryBanner(adm, null, jun2028) === null && B.previewSummaryBanner(adm, 'tak', jun2028) === null, 'admin bez parametru albo z inną wartością: bez podglądu');
+// 2027 ma wyłączony przełącznik (wyżej) – podgląd i tak się pokazuje i niczego nie zapisuje.
+const viewsBefore = db.select().from(schema.summaryViews).all().length;
+ok(B.previewSummaryBanner(adm, '1', dec10)?.year === 2027, 'podgląd niezależny od wyłączonego przełącznika');
+ok(db.select().from(schema.summaryViews).all().length === viewsBefore, 'podgląd nie tworzy wpisów w summary_views');
+
 process.exit(finish() ? 1 : 0);

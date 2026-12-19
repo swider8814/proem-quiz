@@ -167,6 +167,11 @@
 			{#if form?.ysTestError}<p class="error" role="alert">{form.ysTestError}</p>{/if}
 		</div>
 	</form>
+	<!-- Podgląd belki z listy quizów (#310): tylko na ekranie admina, niczego nie publikuje ani nie zapisuje. -->
+	<div class="preview">
+		<p class="note muted">{S.ys.bannerPreviewHint}</p>
+		<div class="row"><a class="btn secondary save" href="/panel?podglad-belki=1">{S.ys.bannerPreview}</a></div>
+	</div>
 </div>
 
 <div class="card">
@@ -237,7 +242,7 @@
 	.ys .field { display: block; margin: 0.9rem 0 0.35rem; }
 	.ys input[type='date'] { min-height: 44px; }
 	.ys .error { margin: 0.6rem 0 0; }
-	.ys .test, .ys .share { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line-strong); }	.ys .unsent { margin: 0.6rem 0 0; }
+	.ys .test, .ys .share, .ys .preview { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line-strong); }	.ys .unsent { margin: 0.6rem 0 0; }
 	.ys .unsent summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 	.ys .unsent ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
 	.ys .unsent li { overflow-wrap: anywhere; }

@@ -52,6 +52,27 @@ try {
 	ok(!(await author.req('/panel')).text.includes(BANNER), 'przed publikacją: bez belki');
 	ok(!(await author.req('/panel/security')).text.includes('Twoje podsumowania'), 'przed publikacją: bez listy w Moim koncie');
 
+	// ── Podgląd belki dla admina (#310) – przed publikacją i bez „Udostępnij autorom” ──
+	const adminId = userId('admin-belka@example.test');
+	ok((await admin.req('/panel/settings')).text.includes('href="/panel?podglad-belki=1"'), 'Ustawienia: link „Podgląd belki”');
+	let pv = (await admin.req('/panel?podglad-belki=1')).text;
+	ok(pv.includes(BANNER) && pv.includes('class="sb-tag') && pv.includes('>Podgląd</span>'), 'admin z ?podglad-belki=1: belka ze znacznikiem „Podgląd”');
+	ok(new RegExp(`Twoje podsumowanie <span class="sb-year[^"]*">${year}</span> jest gotowe`).test(pv), 'podgląd: belka jak u autora (bieżący rok)');
+	ok(pv.includes(`href="${me}?podglad-belki=1"`) && pv.includes('Obejrzyj') && !pv.includes('Obejrzyj ponownie'), 'podgląd „Przed obejrzeniem”: „Obejrzyj”');
+	ok(!pv.includes(`/panel/summary/${year}/stories`), 'podgląd: bez przycisku podsumowania aplikacji (jak u autora)');
+	ok(!pv.includes('/summaryHide') && pv.includes('aria-label="Zamknij podgląd"'), 'podgląd: krzyżyk bez akcji summaryHide');
+	ok(pv.includes('Przed obejrzeniem') && pv.includes('Po obejrzeniu'), 'podgląd: przełącznik wariantów');
+	pv = (await admin.req('/panel?podglad-belki=obejrzane')).text;
+	ok(pv.includes(BANNER) && pv.includes('Obejrzyj ponownie'), 'podgląd „Po obejrzeniu”: „Obejrzyj ponownie”');
+	ok(!(await admin.req('/panel')).text.includes(BANNER), 'admin bez parametru przed publikacją: bez belki');
+	const authorPv = await author.req('/panel?podglad-belki=1');
+	ok(authorPv.status === 200 && !authorPv.text.includes(BANNER), `autor z ?podglad-belki=1: bez belki i bez błędu (${authorPv.status})`);
+	ok((await admin.req(me)).status === 200, 'admin: podsumowanie otwiera się przed publikacją');
+	await admin.req(`${me}?/seen`, { method: 'POST', form: {}, headers: { 'x-sveltekit-action': 'true' } });
+	await admin.req('/panel?/summaryHide', { method: 'POST', form: {} });
+	const adminViews = () => sql((d) => d.prepare('SELECT COUNT(*) AS n FROM summary_views WHERE user_id = ?').get(adminId).n);
+	ok(adminViews() === 0, 'przed publikacją: ?/seen i krzyżyk nie zapisują nic w summary_views');
+
 	// ── Publikacja ──────────────────────────────────────────────────────
 	sql((d) => d.prepare('INSERT INTO app_settings (key, value) VALUES (?, ?)').run(`summary_date_${year}`, `${year}-01-01`));
 	const pub = await admin.req('/panel/settings', { method: 'POST', form: { section: 'summaryShare', enabled: 'on', publishNow: 'yes' } });
