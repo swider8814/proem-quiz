@@ -46,6 +46,15 @@ try {
 		const cell = await p.locator('.day.high').first().boundingBox();
 		ok(!!cell && cell.width >= 30, `${label}: komórka dnia czytelna (${cell?.width} px)`);
 		ok(await p.locator('.legend').isVisible(), `${label}: legenda widoczna`);
+		// #293: na telefonie granatowa karta nad kalendarzem, na komputerze obok niego (po prawej).
+		const hero = await p.locator('.hero').boundingBox();
+		const cal = await p.locator('.cal').first().boundingBox();
+		if (label === 'telefon') {
+			ok(!!hero && !!cal && hero.y < cal.y, `${label}: karta z liczbą graczy nad kalendarzem (${hero?.y} < ${cal?.y})`);
+		} else {
+			ok(!!hero && !!cal && hero.x >= cal.x + cal.width && hero.y < cal.y + cal.height,
+				`${label}: karta z liczbą graczy obok kalendarza (x ${hero?.x} vs ${cal ? cal.x + cal.width : '?'})`);
+		}
 		await ctx.close();
 	}
 } catch (e) {
