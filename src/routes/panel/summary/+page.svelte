@@ -58,6 +58,46 @@
 	{/if}
 {:else}
 	<div class="grid">
+		<!-- Liczby przed kalendarzem w DOM: na telefonie (jedna kolumna) są na górze, a kolejność czytania zgadza się z ekranem. -->
+		<aside class="side">
+			<div class="hero">
+				<strong>{fmtNum(s.players)}</strong>
+				<span>{S.players(s.players)}</span>
+				<p>{S.gamesDays(s.games, s.days)}</p>
+			</div>
+
+			<section class="card" aria-labelledby="sum-facts">
+				<h2 id="sum-facts">{S.facts}</h2>
+				<dl class="facts">
+					{#if s.record}
+						<div><dt>{S.record}</dt><dd><strong>{fmtNum(s.record.players)} {S.players(s.record.players)}</strong><span>{s.record.title}, {fmtDay(s.record.day)}</span></dd></div>
+					{/if}
+					{#if s.bestDay}
+						<div><dt>{S.bestDay}</dt><dd><strong>{fmtDay(s.bestDay.day)}</strong><span>{S.topMeta(s.bestDay.games, s.bestDay.players)}</span></dd></div>
+					{/if}
+					<div><dt>{S.quizzesCreated}</dt><dd><strong>{fmtNum(s.quizzesCreated)}</strong></dd></div>
+					<div><dt>{S.activeAuthors}</dt><dd><strong>{fmtNum(s.activeAuthors)}</strong></dd></div>
+					<div><dt>{S.audio}</dt><dd><strong>{fmtPct(s.audioPct)}</strong></dd></div>
+					<div><dt>{S.correct}</dt><dd><strong>{fmtPct(s.correctPct)}</strong></dd></div>
+					<div><dt>{S.avgTime}</dt><dd><strong>{fmtSec(s.avgAnswerMs)}</strong></dd></div>
+				</dl>
+			</section>
+
+			{#if s.top.length}
+				<section class="card" aria-labelledby="sum-top">
+					<h2 id="sum-top">{S.top}</h2>
+					<ol class="top">
+						{#each s.top as q, i}
+							<li>
+								<span class="rank" aria-hidden="true">{i + 1}</span>
+								<span class="tq"><strong>{q.title}</strong><span>{S.topMeta(q.games, q.players)} · {q.author ?? S.noAuthor}</span></span>
+							</li>
+						{/each}
+					</ol>
+				</section>
+			{/if}
+		</aside>
+
 		<div class="main">
 			<section class="card" aria-labelledby="sum-cal">
 				<h2 id="sum-cal">{S.calendar}</h2>
@@ -104,45 +144,6 @@
 				</table>
 			</section>
 		</div>
-
-		<aside class="side">
-			<div class="hero">
-				<strong>{fmtNum(s.players)}</strong>
-				<span>{S.players(s.players)}</span>
-				<p>{S.gamesDays(s.games, s.days)}</p>
-			</div>
-
-			<section class="card" aria-labelledby="sum-facts">
-				<h2 id="sum-facts">{S.facts}</h2>
-				<dl class="facts">
-					{#if s.record}
-						<div><dt>{S.record}</dt><dd><strong>{fmtNum(s.record.players)} {S.players(s.record.players)}</strong><span>{s.record.title}, {fmtDay(s.record.day)}</span></dd></div>
-					{/if}
-					{#if s.bestDay}
-						<div><dt>{S.bestDay}</dt><dd><strong>{fmtDay(s.bestDay.day)}</strong><span>{S.topMeta(s.bestDay.games, s.bestDay.players)}</span></dd></div>
-					{/if}
-					<div><dt>{S.quizzesCreated}</dt><dd><strong>{fmtNum(s.quizzesCreated)}</strong></dd></div>
-					<div><dt>{S.activeAuthors}</dt><dd><strong>{fmtNum(s.activeAuthors)}</strong></dd></div>
-					<div><dt>{S.audio}</dt><dd><strong>{fmtPct(s.audioPct)}</strong></dd></div>
-					<div><dt>{S.correct}</dt><dd><strong>{fmtPct(s.correctPct)}</strong></dd></div>
-					<div><dt>{S.avgTime}</dt><dd><strong>{fmtSec(s.avgAnswerMs)}</strong></dd></div>
-				</dl>
-			</section>
-
-			{#if s.top.length}
-				<section class="card" aria-labelledby="sum-top">
-					<h2 id="sum-top">{S.top}</h2>
-					<ol class="top">
-						{#each s.top as q, i}
-							<li>
-								<span class="rank" aria-hidden="true">{i + 1}</span>
-								<span class="tq"><strong>{q.title}</strong><span>{S.topMeta(q.games, q.players)} · {q.author ?? S.noAuthor}</span></span>
-							</li>
-						{/each}
-					</ol>
-				</section>
-			{/if}
-		</aside>
 	</div>
 {/if}
 
@@ -158,9 +159,12 @@
 	.empty { padding: 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); }
 	.solo { max-width: 20rem; margin-top: 1.25rem; }
 
-	.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); gap: 1.25rem; align-items: start; }
+	/* W DOM liczby (.side) są przed kalendarzem; na szerokim ekranie stoją w prawej kolumnie. */
+	.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); grid-template-areas: 'main side'; gap: 1.25rem; align-items: start; }
+	.main { grid-area: main; }
+	.side { grid-area: side; }
 	.main, .side { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
-	@media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+	@media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'side' 'main'; } }
 	.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; min-width: 0; }
 	.card h2 { margin: 0 0 1rem; font-size: 1.1rem; }
 
