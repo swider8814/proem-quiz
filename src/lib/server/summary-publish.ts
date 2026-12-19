@@ -243,7 +243,7 @@ export function sendTestSummaryMail(user: { email: string; name: string; locale?
 /**
  * Wysyła maile z kolejki ('pending'). Przed wysyłką status 'sending' – po restarcie w trakcie mail nie wyjdzie drugi raz.
  * Przy 'sending' kolumna sent_at trzyma początek próby (po niej „Wyślij ponownie niewysłane” rozpoznaje przerwane wysyłki).
- * Lata z wyłączonym przełącznikiem „Udostępnij autorom” czekają w kolejce.
+ * Lata z wyłączonym przełącznikiem „Udostępnij autorom” czekają w kolejce – także gdy admin wyłączy go w trakcie wysyłki.
  */
 async function sendPending(): Promise<number> {
 	const m = schema.summaryMails;
@@ -253,11 +253,10 @@ async function sendPending(): Promise<number> {
 		.innerJoin(schema.users, eq(schema.users.id, m.userId))
 		.where(eq(m.status, 'pending'))
 		.all();
-	const shared = new Map<number, boolean>();
 	let sent = 0;
 	for (const r of rows) {
-		if (!shared.has(r.year)) shared.set(r.year, isShared(r.year));
-		if (!shared.get(r.year)) continue;
+		// Przełącznik sprawdzany przed każdym mailem: wyłączenie w trakcie wysyłki zatrzymuje resztę ('pending' zostaje).
+		if (!isShared(r.year)) continue;
 		const where = and(eq(m.year, r.year), eq(m.userId, r.userId), eq(m.status, 'pending'));
 		if (db.update(m).set({ status: 'sending', sentAt: new Date() }).where(where).run().changes !== 1) continue;
 		let okSent = false;

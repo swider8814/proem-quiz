@@ -179,6 +179,17 @@ ok(mailRow('u_dan')?.status === 'sending', 'świeże sending (< 10 min) bez zmia
 const retry2 = P.retryUnsentMails(2027, nowR);
 ok(retry2.ok && retry2.queued === 0 && outbox().length === mailsBefore + 2, 'drugie kliknięcie: bez dubli');
 ok(!P.retryUnsentMails(2026, nowR).ok, 'rok nieopublikowany: ponowna wysyłka odrzucona');
+// Wyłączenie w trakcie wysyłki: mail już wysyłany kończy się, reszta zostaje w kolejce ('pending').
+db.update(M).set({ status: 'pending', sentAt: null }).where(eq(M.userId, 'u_dan')).run();
+db.insert(M).values({ year: 2027, userId: 'u_zed', status: 'pending' }).run();
+const midOutbox = outbox().length;
+const midJob = P.runSummarySchedule(nowR); // synchronicznie: pierwszy mail 'sending', sendMail czeka
+P.shareSummary(false, false, nowR);
+const midRun = await midJob;
+const midStatuses = [mailRow('u_dan')?.status, mailRow('u_zed')?.status].sort();
+ok(midRun.sent === 1 && outbox().length === midOutbox + 1 && JSON.stringify(midStatuses) === JSON.stringify(['pending', 'sent']),
+	`wyłączenie w trakcie wysyłki: wychodzi tylko mail w toku, reszta czeka (${midRun.sent}, ${midStatuses})`);
+db.delete(M).where(eq(M.userId, 'u_zed')).run();
 
 // ── #302: wyłączony w dniu daty → bez publikacji; włączenie po dacie → publikacja po potwierdzeniu ──
 db.insert(schema.appSettings).values({ key: 'summary_date_2028', value: '2028-03-01' }).run();
