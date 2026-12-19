@@ -63,6 +63,10 @@
 		prev = reduced ? -1 : cur;
 		if (!reduced) outTimer = setTimeout(() => (prev = -1), OUT_MS);
 		visits[i] = (visits[i] ?? 0) + 1;
+		// Fokus w opuszczanym slajdzie (np. po „Zaczynamy” albo „Jeszcze raz”) przenosimy na region stories:
+		// inaczej Spacja trafia w ukryty przycisk i nie pauzuje (a czytnik ekranu zostaje na niewidocznym elemencie).
+		const fa = document.activeElement;
+		if (phone && fa instanceof HTMLElement && fa !== phone && phone.contains(fa) && fa.closest('.slide')) phone.focus({ preventScroll: true });
 		cur = i;
 		paused = false;
 		elapsed = 0;
@@ -172,6 +176,7 @@
 			role="region"
 			aria-roledescription={labels.roledescription}
 			aria-label={labels.region}
+			tabindex="-1"
 			data-current={cur}
 			data-paused={paused ? 'true' : 'false'}
 			style:--ps={paused ? 'paused' : 'running'}
@@ -233,6 +238,7 @@
 	}
 	.side { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 0; background: rgb(255 255 255 / 0.16); color: #fff; display: grid; place-items: center; cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 	@media (hover: hover) { .side:hover:not(:disabled) { background: rgb(255 255 255 / 0.28); } }
+	.phone:focus { outline: none; }
 	.side:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 	.side:disabled { opacity: 0.3; cursor: default; }
 	/* Telefon: slajd na cały ekran, bez strzałek (dotyk). */

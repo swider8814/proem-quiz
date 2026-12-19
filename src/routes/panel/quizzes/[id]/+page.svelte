@@ -3,6 +3,7 @@
 	import RowMenu from '#lib/RowMenu.svelte';
 	import HelpTip from '#lib/help/HelpTip.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import AudioClipEditor from '#lib/editor/AudioClipEditor.svelte';
 	import Shape from '#lib/game/Shape.svelte';
 	import { BUILTIN_MUSIC, Music, playPodium, type MusicKind, type PodiumSound } from '#lib/game/sounds.js';
@@ -330,9 +331,19 @@
 		cancel();
 		void leaveTo(to.url, type === 'popstate' ? (nav.delta ?? 0) : 0);
 	});
-	function go(url: URL, delta: number) {
+	/** Po anulowanym „Wstecz” SvelteKit przywraca adres edytora osobnym history.go(); dopóki ten skok trwa, nasz
+	 *  history.go(delta) mógłby go przerwać albo zostać przez niego przerwany i edytor zostałby na miejscu
+	 *  (niestabilne w CI, #292). Czekamy więc, aż w pasku adresu znów będzie edytor (najwyżej 1 s). */
+	async function restored() {
+		const here = page.url.pathname;
+		for (let i = 0; i < 20 && location.pathname !== here; i++) await new Promise((r) => setTimeout(r, 50));
+	}
+	async function go(url: URL, delta: number) {
 		leaving = true;
-		if (delta) history.go(delta);
+		if (delta) {
+			await restored();
+			history.go(delta);
+		}
 		else if (url.origin !== location.origin) location.href = url.href;
 		else goto(url).finally(() => (leaving = false));
 	}
