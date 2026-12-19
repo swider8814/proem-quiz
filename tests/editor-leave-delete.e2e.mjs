@@ -161,6 +161,12 @@ async function run(name, device, email) {
 	await prompt.fill('Zmiana przed Wstecz');
 	await p.evaluate(() => history.back());
 	await p.waitForURL(/\/panel$/);
+	// Adres /panel pojawia się od razu po Wstecz, ale edytor anuluje to przejście (SvelteKit wraca history.go(1)),
+	// zapisuje zmiany i dopiero wtedy cofa przez history.go(-1). Czekamy, aż lista quizów się wyrenderuje – inaczej
+	// history.forward() poniżej trafia w środek tej sekwencji, końcowe go(-1) zostawia przeglądarkę na /panel
+	// i edytor się nie pokazuje (niestabilne w CI na wolnym runnerze, #292).
+	// Formularz nowego quizu jest na liście zwinięty (są już quizy), więc czekamy na jego obecność, nie widoczność.
+	await p.waitForSelector('#list-new', { state: 'attached' });
 	ok((await p.evaluate(() => history.length)) === len, `${name}: Wstecz nie dodaje wpisu do historii`);
 	await p.evaluate(() => history.forward());
 	await p.waitForURL(editorUrl);
