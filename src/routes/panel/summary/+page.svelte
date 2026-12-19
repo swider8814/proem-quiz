@@ -46,6 +46,16 @@
 
 {#if s.games === 0}
 	<p class="empty">{S.empty(s.year)}</p>
+	<!-- Quizy i autorzy liczą się niezależnie od gier – pokazujemy je także w roku bez gier. -->
+	{#if s.quizzesCreated || s.activeAuthors}
+		<section class="card solo" aria-labelledby="sum-facts">
+			<h2 id="sum-facts">{S.facts}</h2>
+			<dl class="facts">
+				<div><dt>{S.quizzesCreated}</dt><dd><strong>{fmtNum(s.quizzesCreated)}</strong></dd></div>
+				<div><dt>{S.activeAuthors}</dt><dd><strong>{fmtNum(s.activeAuthors)}</strong></dd></div>
+			</dl>
+		</section>
+	{/if}
 {:else}
 	<div class="grid">
 		<div class="main">
@@ -146,6 +156,7 @@
 	@media (pointer: coarse) { .chip { min-height: 44px; } }
 	.intro { color: var(--muted); margin: 0.5rem 0 1.25rem; }
 	.empty { padding: 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); }
+	.solo { max-width: 20rem; margin-top: 1.25rem; }
 
 	.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); gap: 1.25rem; align-items: start; }
 	.main, .side { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }

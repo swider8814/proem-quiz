@@ -54,6 +54,21 @@ try {
 	ok(/class="day high[ "]/.test(prev.text) && /class="day mid[ "]/.test(prev.text), 'kalendarz: dni pokolorowane według graczy');
 	ok(prev.text.includes(`aria-current="page"`) && new RegExp(`aria-current="page"[^>]*>${past}<`).test(prev.text), 'zaznaczony wybrany rok');
 	ok((await admin.req(`${PAGE}?year=${past - 1}`)).text.includes(`W ${past - 1} roku nie było jeszcze gier.`), 'rok bez gier spoza listy: komunikat');
+	ok(!(await admin.req(`${PAGE}?year=${past - 1}`)).text.includes('Rok w liczbach'), 'rok bez gier i bez quizów: bez „Rok w liczbach”');
+
+	// Rok bez gier, ale z nowym quizem: komunikat o braku gier i mimo to „Nowe quizy” / „Aktywni autorzy”.
+	{
+		const d = new Database(path.join(srv.dataDir, 'quiz.db'));
+		try {
+			d.prepare(`INSERT INTO quiz_events (quiz_id, user_id, type, created_at) VALUES (?, NULL, 'created', ?)`).run('quiz_bez_gier', Date.UTC(past - 1, 5, 10, 12));
+		} finally {
+			d.close();
+		}
+	}
+	const noGames = (await admin.req(`${PAGE}?year=${past - 1}`)).text;
+	ok(noGames.includes(`W ${past - 1} roku nie było jeszcze gier.`), 'rok z quizem bez gier: komunikat o braku gier');
+	ok(noGames.includes('Rok w liczbach') && noGames.includes('Nowe quizy') && noGames.includes('Aktywni autorzy'), 'rok z quizem bez gier: widać nowe quizy i autorów');
+	ok(!noGames.includes('Wszystkie gry'), 'rok z quizem bez gier: bez listy gier');
 
 	// ── Złe dane ────────────────────────────────────────────────────────
 	for (const bad of ['abc', '20255', '1999', '2101', '', '2025.5']) {
