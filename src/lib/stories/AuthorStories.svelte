@@ -7,13 +7,28 @@
 	import { editionFor } from '#lib/stories/editions/index.js';
 	import type { StoryApi, StorySlide } from '#lib/stories/engine/types.js';
 
-	let { data }: { data: { lang: string; summary: YearSummary; mine: boolean; Slide: Component<{ slide: StorySlide; api: StoryApi }> | null } } = $props();
+	let {
+		data
+	}: {
+		data: {
+			lang: string;
+			summary: YearSummary;
+			mine: boolean;
+			/** Wydanie wyglądu (rok z rejestru) – zapisane przy publikacji (#296). */
+			edition: number;
+			/** Rok opublikowany (#296): autor bez aktywności dostaje inny komunikat. */
+			published?: boolean;
+			/** Dokąd wraca zamknięcie (autor nie ma strony „Podsumowanie”). */
+			back?: string;
+			Slide: Component<{ slide: StorySlide; api: StoryApi }> | null;
+		};
+	} = $props();
 	const S = $derived(panelDict(data.lang).summary);
 	const L = $derived(S.stories);
 	const s = $derived(data.summary);
 	const lang = $derived(isPanelLang(data.lang) ? data.lang : 'pl');
-	const slides = $derived(data.Slide ? editionFor(s.year).slides(s, lang) : []);
-	const back = $derived(`/panel/summary?year=${s.year}`);
+	const slides = $derived(data.Slide ? editionFor(data.edition).slides(s, lang) : []);
+	const back = $derived(data.back ?? `/panel/summary?year=${s.year}`);
 	// Podgląd cudzego podsumowania: imię autora w górnym pasku, żeby admin wiedział, czyje liczby ogląda.
 	const title = $derived(data.mine ? `Proem Quiz · ${s.year}` : `${s.author?.name ?? ''} · ${s.year}`);
 	const labels = $derived({ region: L.region(s.year), roledescription: L.roledescription, prev: L.prev, next: L.next, pause: L.pause, resume: L.resume, close: L.close });
@@ -25,8 +40,8 @@
 	<Stories {slides} Slide={data.Slide} {labels} {title} closeHref={back} />
 {:else}
 	<div class="empty">
-		<p>{L.authorEmpty(s.year)}</p>
-		<a href={back}>{L.back}</a>
+		<p>{data.published && data.mine ? L.authorNone(s.year) : L.authorEmpty(s.year)}</p>
+		<a href={back}>{back === '/panel' ? L.home : L.back}</a>
 	</div>
 {/if}
 

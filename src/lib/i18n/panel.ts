@@ -630,10 +630,13 @@ const pl = {
 			back: 'Wróć do podsumowania',
 			// Podsumowanie jednego autora (#295): /panel/summary/[rok]/me i /panel/summary/[rok]/user/[id].
 			authors: 'Podsumowania autorów',
-			authorsIntro: 'Slajdy z liczbami jednej osoby. Na razie widzą je tylko administratorzy.',
+			authorsIntro: 'Slajdy z liczbami jednej osoby. Autorzy zobaczą swoje po publikacji (Ustawienia → Podsumowanie roku).',
 			mine: 'Twoje podsumowanie',
 			authorEmpty: (y: number) => `W ${y} roku nie ma jeszcze gier ani nowych quizów do podsumowania.`,
-			noUser: 'Nie ma takiego użytkownika.'
+			noUser: 'Nie ma takiego użytkownika.',
+			// Po publikacji (#296): autor bez aktywności w roku i powrót do panelu (autor nie ma strony „Podsumowanie”).
+			authorNone: (y: number) => `W ${y} roku nie ma Twojego podsumowania: nie było Twoich gier ani nowych quizów.`,
+			home: 'Wróć do panelu'
 		}
 	},
 	users: {
@@ -779,6 +782,27 @@ const pl = {
 		analyticsTooMany: (n: number) => `Za dużo domen. Wpisz najwyżej ${n}.`,
 		analyticsBadDomain: (d: string) => `„${d}” to nie jest poprawna domena. Wpisz adres z https://, np. https://api.example.com.`,
 		analyticsBadSrc: (s: string) => `Skrypt ładuje się z „${s}”. Dozwolone są tylko adresy https://.`,
+		// Podsumowanie roku (#296): data publikacji i mail testowy.
+		ys: {
+			title: 'Podsumowanie roku',
+			intro: (y: number) =>
+				`Wybierz dzień, w którym autorzy dostaną podsumowanie ${y} roku. Liczby obejmą czas od 1 stycznia do tego dnia włącznie. Tego dnia o 10:00 (czas polski) podsumowanie się opublikuje, a autorzy aktywni w tym roku dostaną e-mail z linkiem do swoich slajdów.`,
+			date: 'Data podsumowania',
+			dateHint: 'Puste pole: podsumowanie się nie opublikuje.',
+			saved: 'Zapisano datę.',
+			none: 'Bez daty – podsumowanie się nie opublikuje.',
+			scheduled: (d: string) => `Zaplanowane na ${d}, 10:00`,
+			published: (d: string, n: number) => `Opublikowane ${d}, wysłano ${n} ${plPlural(n, 'mail', 'maile', 'maili')}`,
+			locked: 'Podsumowanie tego roku jest już opublikowane. Daty nie da się zmienić.',
+			noMail: 'E-maile nie są skonfigurowane: podsumowanie się opublikuje, ale maile nie wyjdą.',
+			test: 'Wyślij mail testowy do mnie',
+			testHint: 'Dostaniesz taki sam mail jak autorzy, z linkiem do Twojego podsumowania. Działa też przed publikacją – administrator widzi podsumowania zawsze.',
+			testSent: (email: string) => `Wysłano mail na ${email}.`,
+			testFailed: 'Nie udało się wysłać maila. Sprawdź kartę E-maile (SendGrid).',
+			badDate: 'Wpisz poprawną datę.',
+			past: 'Ta data już minęła. Wybierz dzisiaj albo dzień w przyszłości.',
+			otherYear: (y: number) => `Wybierz dzień z ${y} roku.`
+		},
 		mail: 'E-maile (SendGrid)',
 		configured: 'Skonfigurowane',
 		sender: 'Nadawca',
@@ -990,7 +1014,10 @@ const pl = {
 		accessLang: 'Język panelu',
 		accessButton: 'Otwórz listę użytkowników',
 		rejectSubject: 'Prośba o dostęp do Proem Quiz',
-		rejectText: 'Dziękujemy za prośbę o konto w Proem Quiz. Tym razem nie możemy jej przyjąć.'
+		rejectText: 'Dziękujemy za prośbę o konto w Proem Quiz. Tym razem nie możemy jej przyjąć.',
+		summarySubject: (y: number) => `Twoje podsumowanie ${y} w Proem Quiz`,
+		summaryText: (y: number) => `Twoje podsumowanie ${y} roku jest gotowe: kilka slajdów o Twoich grach i quizach. Obejrzysz je po zalogowaniu do panelu.`,
+		summaryButton: 'Zobacz podsumowanie'
 	},
 	// Komunikaty błędów z serwera (klucze zwracają moduły w src/lib/server).
 	err: {
@@ -1697,10 +1724,12 @@ const en: PanelDict = {
 			close: 'Close',
 			back: 'Back to the summary',
 			authors: 'Author summaries',
-			authorsIntro: 'Slides with one person’s numbers. For now only administrators can see them.',
+			authorsIntro: 'Slides with one person’s numbers. Authors will see their own after publication (Settings → Year summary).',
 			mine: 'Your summary',
 			authorEmpty: (y: number) => `There are no games or new quizzes to sum up for ${y} yet.`,
-			noUser: 'There is no such user.'
+			noUser: 'There is no such user.',
+			authorNone: (y: number) => `There is no summary for you in ${y}: none of your games and no new quizzes.`,
+			home: 'Back to the panel'
 		}
 	},
 	users: {
@@ -1844,6 +1873,26 @@ const en: PanelDict = {
 		analyticsTooMany: (n: number) => `Too many domains. Enter up to ${n}.`,
 		analyticsBadDomain: (d: string) => `“${d}” is not a valid domain. Enter an address with https://, e.g. https://api.example.com.`,
 		analyticsBadSrc: (s: string) => `The script loads from “${s}”. Only https:// addresses are allowed.`,
+		ys: {
+			title: 'Year summary',
+			intro: (y: number) =>
+				`Choose the day when authors get their ${y} summary. The numbers cover 1 January up to and including that day. On that day at 10:00 (Polish time) the summary is published, and authors who were active this year get an email with a link to their slides.`,
+			date: 'Summary date',
+			dateHint: 'Leave empty and the summary will not be published.',
+			saved: 'Date saved.',
+			none: 'No date – the summary will not be published.',
+			scheduled: (d: string) => `Scheduled for ${d}, 10:00`,
+			published: (d: string, n: number) => `Published ${d}, ${n} ${n === 1 ? 'email' : 'emails'} sent`,
+			locked: 'This year’s summary is already published. The date can no longer be changed.',
+			noMail: 'Email is not set up: the summary will be published, but no emails will go out.',
+			test: 'Send me a test email',
+			testHint: 'You get the same email as authors, with a link to your own summary. It works before publication too – administrators can always see summaries.',
+			testSent: (email: string) => `Email sent to ${email}.`,
+			testFailed: 'The email could not be sent. Check the Emails (SendGrid) card.',
+			badDate: 'Enter a valid date.',
+			past: 'This date has passed. Choose today or a later day.',
+			otherYear: (y: number) => `Choose a day in ${y}.`
+		},
 		mail: 'Emails (SendGrid)',
 		configured: 'Configured',
 		sender: 'Sender',
@@ -2051,7 +2100,10 @@ const en: PanelDict = {
 		accessLang: 'Panel language',
 		accessButton: 'Open user list',
 		rejectSubject: 'Your access request to Proem Quiz',
-		rejectText: 'Thank you for asking for an account in Proem Quiz. We can’t accept your request this time.'
+		rejectText: 'Thank you for asking for an account in Proem Quiz. We can’t accept your request this time.',
+		summarySubject: (y: number) => `Your ${y} summary in Proem Quiz`,
+		summaryText: (y: number) => `Your ${y} summary is ready: a few slides about your games and quizzes. Sign in to the panel to watch it.`,
+		summaryButton: 'See your summary'
 	},
 	err: {
 		invalid: 'Invalid data.',
@@ -2760,10 +2812,12 @@ const uk: PanelDict = {
 			close: 'Закрити',
 			back: 'Назад до підсумку',
 			authors: 'Підсумки авторів',
-			authorsIntro: 'Слайди з числами однієї людини. Поки що їх бачать лише адміністратори.',
+			authorsIntro: 'Слайди з числами однієї людини. Автори побачать свої після публікації (Налаштування → Підсумок року).',
 			mine: 'Ваш підсумок',
 			authorEmpty: (y: number) => `У ${y} році ще немає ігор чи нових вікторин для підсумку.`,
-			noUser: 'Такого користувача немає.'
+			noUser: 'Такого користувача немає.',
+			authorNone: (y: number) => `У ${y} році для вас немає підсумку: не було ваших ігор і нових вікторин.`,
+			home: 'Повернутися до панелі'
 		}
 	},
 	users: {
@@ -2909,6 +2963,26 @@ const uk: PanelDict = {
 		analyticsTooMany: (n: number) => `Забагато доменів. Введіть не більше ${n}.`,
 		analyticsBadDomain: (d: string) => `«${d}» – це некоректний домен. Введіть адресу з https://, напр. https://api.example.com.`,
 		analyticsBadSrc: (s: string) => `Скрипт завантажується з «${s}». Дозволено лише адреси https://.`,
+		ys: {
+			title: 'Підсумок року',
+			intro: (y: number) =>
+				`Виберіть день, коли автори отримають підсумок ${y} року. Числа охоплять час від 1 січня до цього дня включно. Того дня о 10:00 (за польським часом) підсумок буде опубліковано, а автори, активні цього року, отримають e-mail із посиланням на свої слайди.`,
+			date: 'Дата підсумку',
+			dateHint: 'Порожнє поле: підсумок не буде опубліковано.',
+			saved: 'Дату збережено.',
+			none: 'Без дати – підсумок не буде опубліковано.',
+			scheduled: (d: string) => `Заплановано на ${d}, 10:00`,
+			published: (d: string, n: number) => `Опубліковано ${d}, надіслано ${n} ${ukPlural(n, 'лист', 'листи', 'листів')}`,
+			locked: 'Підсумок цього року вже опубліковано. Дату змінити не можна.',
+			noMail: 'Листи не налаштовано: підсумок буде опубліковано, але листи не надійдуть.',
+			test: 'Надіслати тестовий лист мені',
+			testHint: 'Ви отримаєте такий самий лист, як автори, з посиланням на ваш підсумок. Працює й до публікації – адміністратор бачить підсумки завжди.',
+			testSent: (email: string) => `Лист надіслано на ${email}.`,
+			testFailed: 'Не вдалося надіслати лист. Перевірте картку Листи (SendGrid).',
+			badDate: 'Введіть правильну дату.',
+			past: 'Ця дата вже минула. Виберіть сьогодні або пізніший день.',
+			otherYear: (y: number) => `Виберіть день у ${y} році.`
+		},
 		mail: 'Листи (SendGrid)',
 		configured: 'Налаштовано',
 		sender: 'Відправник',
@@ -3116,7 +3190,10 @@ const uk: PanelDict = {
 		accessLang: 'Мова панелі',
 		accessButton: 'Відкрити список користувачів',
 		rejectSubject: 'Запит на доступ до Proem Quiz',
-		rejectText: 'Дякуємо за запит на обліковий запис у Proem Quiz. Цього разу ми не можемо його прийняти.'
+		rejectText: 'Дякуємо за запит на обліковий запис у Proem Quiz. Цього разу ми не можемо його прийняти.',
+		summarySubject: (y: number) => `Ваш підсумок ${y} року в Proem Quiz`,
+		summaryText: (y: number) => `Ваш підсумок ${y} року готовий: кілька слайдів про ваші ігри та вікторини. Щоб переглянути його, увійдіть у панель.`,
+		summaryButton: 'Переглянути підсумок'
 	},
 	err: {
 		invalid: 'Неправильні дані.',

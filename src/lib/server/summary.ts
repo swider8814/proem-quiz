@@ -93,14 +93,16 @@ export function shortName(name: string): string {
 	return w.length > 1 ? `${first} ${[...w[w.length - 1]][0].toLocaleUpperCase('pl-PL')}.` : first;
 }
 
-export function yearSummary(year: number, now = new Date()): YearSummary {
+/** `until` ('RRRR-MM-DD', #296): tylko dni do tej daty włącznie – migawka przy publikacji. Bez `until` – cały rok. */
+export function yearSummary(year: number, now = new Date(), until?: string): YearSummary {
 	const { from, to } = yearRange(year);
+	const upTo = (d: Date) => !until || warsawDay(d) <= until;
 	const games = db
 		.select()
 		.from(schema.gameStats)
 		.where(and(gte(schema.gameStats.startedAt, from), lt(schema.gameStats.startedAt, to)))
 		.all()
-		.filter((g) => warsawYear(g.startedAt) === year)
+		.filter((g) => warsawYear(g.startedAt) === year && upTo(g.startedAt))
 		.sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
 
 	const created = db
@@ -108,7 +110,7 @@ export function yearSummary(year: number, now = new Date()): YearSummary {
 		.from(schema.quizEvents)
 		.where(and(eq(schema.quizEvents.type, 'created'), gte(schema.quizEvents.createdAt, from), lt(schema.quizEvents.createdAt, to)))
 		.all()
-		.filter((e) => warsawYear(e.at) === year);
+		.filter((e) => warsawYear(e.at) === year && upTo(e.at));
 
 	const first = db.select({ at: min(schema.gameStats.startedAt) }).from(schema.gameStats).get()?.at;
 	// new Date(): działa i dla Date, i dla surowej liczby ms z SQLite.
@@ -221,8 +223,8 @@ export function yearSummary(year: number, now = new Date()): YearSummary {
 }
 
 // ── Podsumowanie jednego autora (#295) ─────────────────────────────────
-// Okres: od 1 stycznia do dnia podsumowania (włącznie). Datę podsumowania roku ustawi kolejny etap;
-// na razie parametr `until` ('RRRR-MM-DD'), domyślnie dzisiaj. Tylko game_stats, quiz_events i users.
+// Okres: od 1 stycznia do dnia podsumowania (włącznie): parametr `until` ('RRRR-MM-DD'), domyślnie dzisiaj.
+// Datę ustawia admin w Ustawieniach (#296, summary-publish.ts). Tylko game_stats, quiz_events i users.
 
 /** Ostatni dzień okresu w roku: `until` (albo dzisiaj), najpóźniej 31 grudnia. */
 function periodEnd(year: number, now: Date, until?: string): string {

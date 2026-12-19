@@ -8,6 +8,8 @@ import { mediaUsage } from '#lib/server/media.js';
 import { activeAdmins, setTicketRecipients } from '#lib/server/support.js';
 import { ACCESS_REQUEST_LIMITS, accessRequestDomains, accessRequestsEnabled, setAccessRequestSettings } from '#lib/server/access-requests.js';
 import { ANALYTICS_LIMITS, analyticsSettings, setAnalyticsSettings } from '#lib/server/analytics.js';
+import { sendTestSummaryMail, setSummaryDate, summaryStatus } from '#lib/server/summary-publish.js';
+import { warsawDay, warsawYear } from '#lib/server/summary.js';
 
 const requireAdmin = (locals: App.Locals) => {
 	if (locals.user?.role !== 'admin') error(403, panelDict(locals.lang).err.adminsOnly);
@@ -21,7 +23,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const access = { enabled: accessRequestsEnabled(), domains: accessRequestDomains(), maxDomains: ACCESS_REQUEST_LIMITS.domains };
 	const a = analyticsSettings();
 	const analytics = { enabled: a.enabled, code: a.code, domains: a.domains.join(', '), game: a.game, panel: a.panel, maxCode: ANALYTICS_LIMITS.code };
-	return { mail: mailConfigured(), mailFrom: process.env.MAIL_FROM ?? null, backup: readBackupStatus(), about, ticketAdmins, access, analytics };
+	const now = new Date();
+	const ys = { ...summaryStatus(now), today: warsawDay(now) };
+	return { mail: mailConfigured(), mailFrom: process.env.MAIL_FROM ?? null, backup: readBackupStatus(), about, ticketAdmins, access, analytics, ys };
 };
 
 export const actions: Actions = {
@@ -56,6 +60,23 @@ export const actions: Actions = {
 				return fail(400, { analyticsError: msg, analyticsDraft });
 			}
 			return { savedAnalytics: true };
+		}
+		// Podsumowanie roku (#296): data publikacji bieżącego roku i mail testowy do zalogowanego admina.
+		if (section === 'summary') {
+			const raw = f.get('date');
+			const now = new Date();
+			const r = setSummaryDate(typeof raw === 'string' ? raw : '', now);
+			if (!r.ok) {
+				const Y = S.ys;
+				const msg = r.error === 'published' ? Y.locked : r.error === 'past' ? Y.past : r.error === 'otherYear' ? Y.otherYear(warsawYear(now)) : Y.badDate;
+				return fail(400, { ysError: msg });
+			}
+			return { savedYs: true };
+		}
+		if (section === 'summaryTest') {
+			const u = locals.user!;
+			const sent = await sendTestSummaryMail({ email: u.email, name: u.name, locale: u.locale });
+			return sent ? { ysTestSent: S.ys.testSent(u.email) } : fail(400, { ysTestError: S.ys.testFailed });
 		}
 		if (section !== 'tickets') return fail(400, { error: panelDict(locals.lang).err.invalid });
 		const ids = f.getAll('recipient').filter((v): v is string => typeof v === 'string');

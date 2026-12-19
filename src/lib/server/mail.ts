@@ -245,6 +245,18 @@ export function accessRejectedMail(to: string, name: string, lang: Lang = 'pl'):
 	};
 }
 
+/** Podsumowanie roku (#296) – do autora, w języku jego panelu. Bez liczb (niespodzianka), tylko link do slajdów. */
+export function summaryMail(to: string, name: string, year: number, url: string, lang: Lang = 'pl'): Mail {
+	const m = dictFor(lang).mail;
+	const subject = m.summarySubject(year);
+	return {
+		to,
+		subject,
+		text: `${m.hi(name)}\n\n${m.summaryText(year)}\n${url}\n`,
+		html: layout(lang, subject, `<p>${esc(m.hi(name))}</p><p>${esc(m.summaryText(year))}</p>${button(lang, url, m.summaryButton)}`)
+	};
+}
+
 export function resetMail(to: string, name: string, url: string, lang: Lang = 'pl'): Mail {
 	const m = dictFor(lang).mail;
 	return {

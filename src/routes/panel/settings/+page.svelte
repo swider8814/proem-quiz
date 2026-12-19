@@ -18,6 +18,11 @@
 	let anGame = $derived(an.game);
 	let anPanel = $derived(an.panel);
 	const UMAMI_PLACEHOLDER = '<script defer src="https://cloud.umami.is/script.js" data-website-id="…"><\/script>';
+	// Dzień 'RRRR-MM-DD' jako „5 grudnia 2027” w języku panelu (bez przesunięcia strefy czasu).
+	const fmtDay = (day: string) =>
+		new Intl.DateTimeFormat(S.dateLocale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+			Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)))
+		);
 	const gb =(n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`);
 </script>
 
@@ -93,6 +98,38 @@
 	</div>
 </form>
 
+<div class="card ys">
+	<h2>{S.ys.title}</h2>
+	{#if data.ys.published}
+		<p role="status"><span class="tag ok">{S.ys.published(fmtDay(data.ys.published.day), data.ys.published.sent)}</span></p>
+		<p class="note muted">{S.ys.locked}</p>
+	{:else}
+		<p><span class="tag" class:warn={!data.ys.date}>{data.ys.date ? S.ys.scheduled(fmtDay(data.ys.date)) : S.ys.none}</span></p>
+		<form method="POST" use:enhance={send()}>
+			<input type="hidden" name="section" value="summary" />
+			<p class="muted intro">{S.ys.intro(data.ys.year)}</p>
+			<label class="field" for="ys-date">{S.ys.date}</label>
+			<input id="ys-date" name="date" type="date" min={data.ys.today} max="{data.ys.year}-12-31" value={data.ys.date ?? ''} aria-describedby="ys-date-hint" aria-invalid={form?.ysError ? 'true' : undefined} />
+			<p id="ys-date-hint" class="note muted">{S.ys.dateHint}</p>
+			{#if form?.ysError}<p class="error" role="alert">{form.ysError}</p>{/if}
+			{#if !data.mail}<p class="note warn-note">{S.ys.noMail}</p>{/if}
+			<div class="row">
+				<button class="save">{D.common.save}</button>
+				{#if form?.savedYs}<p class="success" role="status">{S.ys.saved}</p>{/if}
+			</div>
+		</form>
+	{/if}
+	<form method="POST" class="test" use:enhance={send()}>
+		<input type="hidden" name="section" value="summaryTest" />
+		<p class="note muted">{S.ys.testHint}</p>
+		<div class="row">
+			<button class="save secondary">{S.ys.test}</button>
+			{#if form?.ysTestSent}<p class="success" role="status">{form.ysTestSent}</p>{/if}
+			{#if form?.ysTestError}<p class="error" role="alert">{form.ysTestError}</p>{/if}
+		</div>
+	</form>
+</div>
+
 <div class="card">
 	<h2>{S.backup}</h2>
 	{#if !data.backup}
@@ -154,5 +191,13 @@
 	.analytics .field { display: block; margin: 0.9rem 0 0.35rem; }
 	.analytics textarea, .analytics input[type='text'] { width: 100%; box-sizing: border-box; }
 	.analytics textarea { resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+	.ys .row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+	.ys .row .save { margin-top: 1.25rem; }
+	.ys .row .success, .ys .row .error { margin: 1.25rem 0 0; }
+	.ys .intro { margin: 0 0 0.6rem; }
+	.ys .field { display: block; margin: 0.9rem 0 0.35rem; }
+	.ys input[type='date'] { min-height: 44px; }
+	.ys .error { margin: 0.6rem 0 0; }
+	.ys .test { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line-strong); }
 	.analytics .scope { margin-top: 0.9rem; }	.analytics .error { margin: 0.6rem 0 0; }
 </style>

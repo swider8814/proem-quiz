@@ -64,6 +64,20 @@ try {
 	ok(page.includes('Podsumowania autorów') && page.includes(`href="${user(past, authorId)}"`) && page.includes(`href="${me(past)}"`), '„Podsumowanie”: linki do podsumowań autorów');
 	ok(!page.includes('autor-podsum@example.test'), '„Podsumowanie”: bez adresów e-mail');
 
+	// ── Ustawienia → Podsumowanie roku (#296) ───────────────────────────
+	const settings = (await admin.req('/panel/settings')).text;
+	ok(settings.includes('Podsumowanie roku') && settings.includes('Bez daty') && settings.includes('Wyślij mail testowy do mnie'), 'Ustawienia: karta „Podsumowanie roku”');
+	ok((await author.req('/panel/settings', { method: 'POST', form: { section: 'summary', date: `${year}-12-31` } })).status === 403, 'autor: zapis daty → 403');
+	const pastDate = await admin.req('/panel/settings', { method: 'POST', form: { section: 'summary', date: `${past}-12-31` } });
+	ok(pastDate.status === 400 && pastDate.text.includes(`Wybierz dzień z ${year} roku.`), `data z innego roku → 400 (${pastDate.status})`);
+	const saved = await admin.req('/panel/settings', { method: 'POST', form: { section: 'summary', date: `${year}-12-31` } });
+	ok(saved.status === 200 && (await admin.req('/panel/settings')).text.includes(`Zaplanowane na 31 grudnia ${year}, 10:00`), 'zapis daty → „Zaplanowane na …”');
+	ok((await author.req(me(year))).status === 403, 'autor: zaplanowane, ale nieopublikowane → 403');
+	// Bez konfiguracji SendGrid mail testowy nie wychodzi – komunikat zamiast błędu serwera.
+	const testMail = await admin.req('/panel/settings', { method: 'POST', form: { section: 'summaryTest' } });
+	ok(testMail.status === 400 && testMail.text.includes('Nie udało się wysłać maila'), `mail testowy bez SendGrid → komunikat (${testMail.status})`);
+	ok((await admin.req('/panel/settings', { method: 'POST', form: { section: 'summary', date: '' } })).status === 200, 'puste pole czyści datę');
+
 	// ── Złe dane ────────────────────────────────────────────────────────
 	ok((await admin.req(user(past, 'nie-ma-takiego'))).status === 404, 'nieznany autor → 404');
 	ok((await admin.req(user(past, 'x'.repeat(300)))).status === 404, 'za długie id → 404');
