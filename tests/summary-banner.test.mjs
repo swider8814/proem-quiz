@@ -70,6 +70,10 @@ try {
 	// ── Obejrzenie ──────────────────────────────────────────────────────
 	const watched = await author.req(me);
 	ok(watched.status === 200 && watched.text.includes('class="phone'), `autor: podsumowanie się otwiera (${watched.status})`);
+	// Samo załadowanie strony (np. wstępne ładowanie danych po najechaniu na link) nie oznacza obejrzenia (review Codexa).
+	ok(!(await author.req('/panel')).text.includes('Obejrzyj ponownie'), 'samo załadowanie danych: dalej „Obejrzyj”');
+	// Stories otwarte w przeglądarce wysyłają ?/seen.
+	await author.req(`${me}?/seen`, { method: 'POST', form: {}, headers: { 'x-sveltekit-action': 'true' } });
 	ok((await author.req('/panel')).text.includes('Obejrzyj ponownie'), 'po obejrzeniu: „Obejrzyj ponownie”');
 
 	// ── Moje konto ──────────────────────────────────────────────────────
