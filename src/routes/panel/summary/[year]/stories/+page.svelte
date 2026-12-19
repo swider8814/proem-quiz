@@ -7,7 +7,7 @@
 	const L = $derived(S.stories);
 	const s = $derived(data.summary);
 	const lang = $derived(isPanelLang(data.lang) ? data.lang : 'pl');
-	const slides = $derived(data.Slide ? editionFor(s.year).slides(s, lang) : []);
+	const slides = $derived(data.Slide ? editionFor(data.edition).slides(s, lang) : []);
 	const back = $derived(`/panel/summary?year=${s.year}`);
 	const labels = $derived({ region: L.region(s.year), roledescription: L.roledescription, prev: L.prev, next: L.next, pause: L.pause, resume: L.resume, close: L.close });
 </script>

@@ -359,6 +359,39 @@ export const quizEvents = sqliteTable(
 	(t) => [index('quiz_events_quiz_idx').on(t.quizId, t.type), index('quiz_events_created_idx').on(t.createdAt)]
 );
 
+// ── Publikacja podsumowania roku (#296) ─────────────────────────────────
+// Data podsumowania roku: app_settings 'summary_date_<rok>'. Logika: src/lib/server/summary-publish.ts.
+// Bez kluczy obcych: migawka i zapis wysyłki zostają po usunięciu konta, quizu i gry.
+
+/** Liczby zapisane w chwili publikacji: userId = autor, null = cała aplikacja. Opublikowany rok czyta tylko migawkę. */
+export const summarySnapshots = sqliteTable(
+	'summary_snapshots',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		year: integer('year').notNull(),
+		userId: text('user_id'),
+		/** Wersja kodu liczenia (SUMMARY_DATA_VERSION) i rok wydania wyglądu (editions/index.ts) w chwili publikacji. */
+		dataVersion: integer('data_version').notNull(),
+		edition: integer('edition').notNull(),
+		data: text('data', { mode: 'json' }).notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('summary_snapshots_year_idx').on(t.year, t.userId)]
+);
+
+/** Mail o podsumowaniu roku – jeden na użytkownika i rok. 'pending' → 'sending' → 'sent' / 'failed'; po restarcie wysyłamy tylko 'pending'. */
+export const summaryMails = sqliteTable(
+	'summary_mails',
+	{
+		year: integer('year').notNull(),
+		userId: text('user_id').notNull(),
+		status: text('status', { enum: ['pending', 'sending', 'sent', 'failed'] }).notNull().default('pending'),
+		sentAt: integer('sent_at', { mode: 'timestamp_ms' }),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.year, t.userId] })]
+);
+
 // ── Historia wersji quizu ───────────────────────────────────────────────
 // Stan quizu PO zapisie (tytuł, ustawienia, pytania). Autozapisy tej samej osoby w ciągu kilku minut
 // łączą się w jedną wersję (aktualizowana jest ostatnia), żeby historia nie puchła od zapisów co parę sekund.

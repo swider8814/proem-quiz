@@ -16,6 +16,7 @@ import { LANG_COOKIE, resolveLang } from '#lib/server/lang.js';
 import { guardRestoredDb } from '#lib/server/restore-guard.js';
 import { purgeOldAccessRequests } from '#lib/server/access-requests.js';
 import { analyticsFor, extendCsp, injectAnalytics } from '#lib/server/analytics.js';
+import { runSummarySchedule } from '#lib/server/summary-publish.js';
 
 // Przed obsługą pierwszego żądania: baza odtworzona ze starszej kopii → bez sesji i nieużytych linków.
 // Błąd tej ochrony PRZERYWA start (rzucony dalej) – serwer nie może obsługiwać żądań z ważnymi linkami
@@ -56,6 +57,13 @@ setInterval(() => {
 		console.error('[prośby o dostęp] sprzątanie nie powiodło się', e);
 	}
 }, 60 * 60 * 1000).unref();
+
+// Podsumowanie roku (#296): o 10:00 w dniu z Ustawień – publikacja i maile. Sprawdzane co minutę i przy starcie
+// (serwer wyłączony o 10:00 opublikuje przy najbliższym starcie). runSummarySchedule nie rzuca wyjątków.
+runSummarySchedule().catch(() => {});
+setInterval(() => {
+	runSummarySchedule().catch(() => {});
+}, 60 * 1000).unref();
 
 const SETUP_2FA_ROUTE = '/panel/2fa-setup';
 
