@@ -28,7 +28,8 @@ export type Slide2026 =
 	| (Common & { kind: 'questions'; lead: string; squares: boolean[]; per: string; title: Parts; sentence: string })
 	| (Common & { kind: 'podium'; lead: string; title: string; steps: PodiumStep[] })
 	| (Common & { kind: 'time'; lead: string; seconds: number | null; unit: string; title: string; pct: number | null })
-	| (Common & { kind: 'authors'; lead: string; title: string; chips: Chip[]; more: string; note: string })
+	/** moreAt[k] = dopisek „i jeszcze X”, gdy widać k pierwszych plakietek (Slide.svelte chowa te, które się nie mieszczą). */
+	| (Common & { kind: 'authors'; lead: string; title: string; chips: Chip[]; more: string; moreAt: string[]; note: string })
 	| (Common & { kind: 'end'; lead: string; title: Parts; again: string });
 
 /** Najwięcej kropek (rekord) i kwadratów (pytania); przy większej liczbie jedna kropka/kwadrat = kilka. */
@@ -406,14 +407,20 @@ export function slides2026(s: YearSummary, lang: PanelLang): Slide2026[] {
 	const authors = s.activeAuthors ?? 0;
 	if (authors > 0) {
 		const names = (s.authors ?? []).filter((n) => typeof n === 'string' && n.trim()).slice(0, 16);
-		const rest = names.length ? Math.max(0, authors - names.length) : 0;
+		const moreAt = names.length
+			? Array.from({ length: names.length + 1 }, (_, k) => {
+					const rest = Math.max(0, authors - k);
+					return rest > 0 ? t.authors.more(num(rest), rest) : '';
+				})
+			: [''];
 		const quizzes = s.quizzesCreated ?? 0;
 		middle.push({
 			kind: 'authors', id: 'authors', label: t.labels.authors, bg: '#eef0f6', fg: NAVY, blobs: [GOLD, BLUE], duration: 5500,
 			icon: 'pencil', edge: 'r', locale: t.locale, tick: '',
 			lead: t.authors.lead, title: t.authors.title(num(authors), authors, num(quizzes), quizzes),
 			chips: names.map((name) => ({ name, initials: initials(name) })),
-			more: rest > 0 ? t.authors.more(num(rest), rest) : '',
+			more: moreAt[names.length] ?? '',
+			moreAt,
 			note: t.authors.note
 		});
 	}

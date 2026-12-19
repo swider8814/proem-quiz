@@ -74,6 +74,18 @@ try {
 		const db = new Database(path.join(srv.dataDir, 'quiz.db'));
 		try {
 			db.prepare(`UPDATE game_stats SET owner_id = (SELECT id FROM users WHERE email = ?)`).run('admin-stories-ui@example.test');
+			// Dwa lata wcześniej: 16 autorów z długimi imionami („Maria-Magdalena A.”) – plakietki nie mieszczą się przy 640 px (#289).
+			const insU = db.prepare(`INSERT INTO users (id, email, name, created_at) VALUES (?, ?, ?, ?)`);
+			const insG = db.prepare(
+				`INSERT INTO game_stats (id, host_id, quiz_id, owner_id, quiz_title, started_at, ended_at, player_count, team_mode,
+					question_count, question_types, answer_count, correct_count, wrong_count, avg_answer_ms, created_at)
+				VALUES (?, NULL, ?, ?, ?, ?, ?, 5, 0, 6, '{"audio":2,"choice":4}', 30, 20, 10, 4200, ?)`
+			);
+			for (let i = 0; i < 16; i++) {
+				const at = Date.UTC(year - 2, 3, 1 + i, 17);
+				insU.run(`sua_u${i}`, `autor-${i}@example.test`, `Maria-Magdalena ${'ABCDEFGHIJKLMNOP'[i]}owalska`, Date.now());
+				insG.run(`sua_${i}`, `quiz_sua_${i}`, `sua_u${i}`, `Quiz autorski ${i + 1}`, at, at + 600_000, Date.now());
+			}
 		} finally {
 			db.close();
 		}
@@ -105,6 +117,27 @@ try {
 					await waitCur(p, i + 1);
 				}
 			}
+			await ctx.close();
+		}
+
+		// ── 16 autorów z długimi imionami: widać tyle plakietek, ile się mieści, reszta w „i jeszcze X osób” ──
+		{
+			const { ctx, p } = await open({ reducedMotion: 'reduce' }, `/panel/summary/${year - 2}/stories`);
+			const names = await p.locator('.phone .slide').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+			const at = names.indexOf('Autorzy');
+			ok(at > 0, `${label}, 16 autorów: slajd autorów (${names.join(', ')})`);
+			for (let i = 0; i < at; i++) {
+				await p.keyboard.press('ArrowRight');
+				await waitCur(p, i + 1);
+			}
+			await sleep(300);
+			const bad = [...(await overflowing(p)), ...(await blocksOut(p))];
+			ok(bad.length === 0, `${label}, 16 autorów: slajd mieści się${bad.length ? ` (${bad.join('; ')})` : ''}`);
+			const chips = await p.locator('.slide.on .chips li:not(.more)').count();
+			const more = (await p.locator('.slide.on .chips li.more').count()) ? await p.locator('.slide.on .chips li.more').innerText() : '';
+			const rest = Number(more.replace(/\D/g, '') || 0);
+			ok(chips > 0 && chips + rest === 16 && (chips === 16 || /^i jeszcze \d+ os/.test(more)), `${label}, 16 autorów: ${chips} plakietek + „${more}”`);
+			ok(await p.locator('.slide.on .note').isVisible(), `${label}, 16 autorów: podziękowanie widoczne`);
 			await ctx.close();
 		}
 

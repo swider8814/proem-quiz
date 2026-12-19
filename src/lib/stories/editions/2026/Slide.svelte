@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** Wydanie 2026: treść jednego slajdu (start, gracze, kalendarz, rekord, pytania, podium, czas, autorzy, finał). Rozmiary względem slajdu (cqw/cqh – kontener w silniku). */
+	import { tick } from 'svelte';
 	import Icon from '#lib/Icon.svelte';
 	import type { StoryApi } from '../../engine/types.js';
 	import { GOLD, NAVY, type Slide2026 } from './index.js';
@@ -24,6 +25,39 @@
 		`--x:${(i * 37) % 100}%;--c:${CONF_COLORS[i % 4]};--t:${2.6 + (i % 5) * 0.5}s;--d:${(i % 12) * 0.12}s;--r:${(i % 2 ? 1 : -1) * (180 + i * 13)}deg`
 	);
 	const fmt = (n: number, locale: string) => n.toLocaleString(locale);
+
+	// Autorzy: tyle plakietek, ile mieści się w wysokości slajdu; reszta trafia do dopisku „i jeszcze X” (slajd się nie przewija).
+	let shown = $state(Infinity);
+	let authorsBody: HTMLDivElement | undefined = $state();
+	let chipsEl: HTMLUListElement | undefined = $state();
+	$effect(() => {
+		if (slide.kind !== 'authors' || !authorsBody || !chipsEl) return;
+		const ul = chipsEl, total = slide.chips.length;
+		// offsetTop/offsetHeight pomijają transformacje, więc animacja wskakiwania nie zmienia pomiaru.
+		const overflows = () => {
+			const last = ul.lastElementChild as HTMLElement | null;
+			return !!last && last.offsetTop + last.offsetHeight > ul.clientHeight + 1;
+		};
+		let busy = false, again = false, live = true;
+		const fit = async () => {
+			if (busy) { again = true; return; }
+			busy = true;
+			do {
+				again = false;
+				shown = total;
+				await tick();
+				while (live && shown > 0 && overflows()) {
+					shown--;
+					await tick();
+				}
+			} while (live && again);
+			busy = false;
+		};
+		const ro = new ResizeObserver(() => void fit());
+		ro.observe(authorsBody);
+		void document.fonts?.ready.then(() => { if (live) void fit(); });
+		return () => { live = false; ro.disconnect(); };
+	});
 </script>
 
 <Giant name={slide.icon} edge={slide.edge} {tone} />
@@ -119,15 +153,17 @@
 		{/if}
 	</div>
 {:else if slide.kind === 'authors'}
-	<div class="body tight">
+	{@const chips = slide.chips.slice(0, shown)}
+	{@const more = slide.moreAt?.[chips.length] ?? slide.more}
+	<div class="body tight" bind:this={authorsBody}>
 		<p class="lead a">{slide.lead}</p>
 		<h2 class="h"><Words parts={[slide.title]} delay={0.1} /></h2>
 		{#if slide.chips.length}
-			<ul class="chips">
-				{#each slide.chips as c, i}
+			<ul class="chips" bind:this={chipsEl}>
+				{#each chips as c, i}
 					<li style:--i={i}><b aria-hidden="true" style:background={CHIP[i % 3][0]} style:color={CHIP[i % 3][1]}>{c.initials}</b>{c.name}</li>
 				{/each}
-				{#if slide.more}<li class="more" style:--i={slide.chips.length}>{slide.more}</li>{/if}
+				{#if more}<li class="more" style:--i={chips.length}>{more}</li>{/if}
 			</ul>
 		{/if}
 		<p class="note a" style:--d="2s">{slide.note}</p>
@@ -223,7 +259,8 @@
 	@keyframes fill { from { transform: scaleX(0); } }
 
 	/* Autorzy: plakietki wskakują po kolei. */
-	.chips { display: flex; flex-wrap: wrap; gap: clamp(4px, 1cqh, 8px); }
+	/* min-height: 0 – przy braku miejsca lista się kurczy i Slide.svelte chowa plakietki, które z niej wystają. */
+	.chips { position: relative; min-height: 0; flex: 0 1 auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: clamp(4px, 1cqh, 8px); }
 	.chips li { display: flex; align-items: center; gap: 0.5em; max-width: 100%; padding: 0.3em 0.8em 0.3em 0.3em; border-radius: 999px; background: #fff; font-size: clamp(12px, 2.1cqh, 15px); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: chip 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i) * 110ms + 0.6s); }
 	.chips li.more { padding-left: 0.8em; background: none; font-weight: 500; }
 	.chips b { flex: none; width: 2em; height: 2em; border-radius: 50%; display: grid; place-items: center; font-size: 0.75em; }

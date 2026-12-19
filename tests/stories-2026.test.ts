@@ -126,7 +126,10 @@ ok(au.title === '20 autorów i 23 nowe quizy.' && au.chips.length === 3 && au.ch
 const au1 = get(slides2026(base({ players: 5, games: 1, days: 1, activeAuthors: 1, quizzesCreated: 1, authors: ['Ola M.'] }), 'pl'), 'authors')!;
 ok(au1.title === '1 autor i 1 nowy quiz.' && au1.more === '', `autorzy: 1 (${au1.title})`);
 const au0 = get(slides2026(base({ players: 5, games: 1, days: 1, activeAuthors: 2, quizzesCreated: 0, authors: Array(20).fill('Ola M.') }), 'pl'), 'authors')!;
-ok(au0.title === '2 autorów.' && au0.chips.length === 16, `autorzy: bez nowych quizów, najwyżej 16 plakietek (${au0.title})`);
+// Dopisek dla każdej liczby widocznych plakietek (Slide.svelte chowa te, które nie mieszczą się na slajdzie).
+ok(au.moreAt.length === 4 && au.moreAt[3] === au.more && au.moreAt[1] === 'i jeszcze 19 osób' && au.moreAt[0] === 'i jeszcze 20 osób', `autorzy: dopisek przy schowanych plakietkach (${au.moreAt.join(' | ')})`);
+ok(au1.moreAt.join('|') === 'i jeszcze 1 osoba|', `autorzy: 1 – dopisek, gdy plakietka się nie zmieści (${au1.moreAt.join(' | ')})`);
+ok(au0.title === '2 autorów.' && au0.chips.length === 16,`autorzy: bez nowych quizów, najwyżej 16 plakietek (${au0.title})`);
 
 // ── Wiele miesięcy: 12 małych miesięcy ──
 const multi = get(slides2026(base({ players: 50, games: 3, days: 3, calendar: { '2026-03-03': { players: 10, games: 1 }, '2026-05-20': { players: 30, games: 1 }, '2026-11-30': { players: 10, games: 1 } }, bestDay: { day: '2026-05-20', players: 30, games: 1 } }), 'pl'), 'calendar')!;
