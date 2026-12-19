@@ -360,7 +360,8 @@ export const quizEvents = sqliteTable(
 );
 
 // ── Publikacja podsumowania roku (#296) ─────────────────────────────────
-// Data podsumowania roku: app_settings 'summary_date_<rok>'. Logika: src/lib/server/summary-publish.ts.
+// Data podsumowania roku: app_settings 'summary_date_<rok>', przełącznik „Udostępnij autorom” (#302): 'summary_share_<rok>'.
+// Logika: src/lib/server/summary-publish.ts.
 // Bez kluczy obcych: migawka i zapis wysyłki zostają po usunięciu konta, quizu i gry.
 
 /** Liczby zapisane w chwili publikacji: userId = autor, null = cała aplikacja. Opublikowany rok czyta tylko migawkę. */
@@ -379,7 +380,8 @@ export const summarySnapshots = sqliteTable(
 	(t) => [index('summary_snapshots_year_idx').on(t.year, t.userId)]
 );
 
-/** Mail o podsumowaniu roku – jeden na użytkownika i rok. 'pending' → 'sending' → 'sent' / 'failed'; po restarcie wysyłamy tylko 'pending'. */
+/** Mail o podsumowaniu roku – jeden na użytkownika i rok. 'pending' → 'sending' → 'sent' / 'failed'; po restarcie wysyłamy tylko 'pending'.
+ * sent_at: przy 'sent' – chwila wysłania, przy 'sending' – początek próby (#302: przerwane po 10 min można wysłać ponownie). */
 export const summaryMails = sqliteTable(
 	'summary_mails',
 	{

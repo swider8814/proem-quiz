@@ -13,7 +13,8 @@ export const load: PageServerLoad = ({ locals, params }) => {
 	if (!/^\d{4}$/.test(params.year) || !isSummaryYear(Number(params.year))) error(400, T.summary.badYear);
 	const year = Number(params.year);
 	const r = mySummary(user, year);
-	if (!r.ok) error(user.role === 'admin' ? 404 : 403, user.role === 'admin' ? T.summary.stories.noUser : T.err.adminsOnly);
+	// Autor przed publikacją albo przy wyłączonym „Udostępnij autorom” (#302): komunikat, bez danych.
+	if (!r.ok) error(user.role === 'admin' ? 404 : 403, user.role === 'admin' ? T.summary.stories.noUser : T.summary.stories.unavailable(year));
 	// Autor nie ma strony „Podsumowanie” – zamknięcie wraca do panelu.
 	const back = user.role === 'admin' ? `/panel/summary?year=${year}` : '/panel';
 	return { summary: r.summary, active: r.active, edition: r.edition, published: r.published, mine: true, back };
