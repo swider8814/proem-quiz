@@ -48,6 +48,10 @@ export type YearSummary = {
 	correctPct: number | null;
 	/** Średni czas odpowiedzi w ms, ważony liczbą odpowiedzi; null = brak danych. */
 	avgAnswerMs: number | null;
+	/** Rozegrane pytania według typu (bez slajdów), np. { choice: 40, audio: 12 } (#289). */
+	questionTypes?: Record<string, number>;
+	/** Najaktywniejsi autorzy roku jako „Imię N.” (najwyżej SUMMARY_AUTHORS, tylko skrót nazwiska) (#289). */
+	authors?: string[];
 	top: SummaryTopQuiz[];
 	/** Wszystkie gry roku, od najnowszej. */
 	list: SummaryGame[];
@@ -59,6 +63,17 @@ export type YearSummary = {
 };
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null);
+
+/** Ilu autorów (z imienia) pokazujemy w podsumowaniu w formie stories. */
+export const SUMMARY_AUTHORS = 16;
+
+/** „Anna Kowalska” → „Anna K.”, „Ania” → „Ania” (imię najwyżej 20 znaków). Pusta nazwa → ''. */
+export function shortName(name: string): string {
+	const w = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+	if (!w.length) return '';
+	const first = [...w[0]].slice(0, 20).join('');
+	return w.length > 1 ? `${first} ${[...w[w.length - 1]][0].toLocaleUpperCase('pl-PL')}.` : first;
+}
 
 export function yearSummary(year: number, now = new Date()): YearSummary {
 	const { from, to } = yearRange(year);
@@ -86,6 +101,9 @@ export function yearSummary(year: number, now = new Date()): YearSummary {
 	let record: YearSummary['record'] = null;
 	const byQuiz = new Map<string, { quizId: string | null; title: string; ownerId: string | null; games: number; players: number; last: number }>();
 	const authors = new Set<string>();
+	/** Aktywność autora w roku: rozegrane gry jego quizów + nowe quizy (kolejność plakietek). */
+	const activity = new Map<string, number>();
+	const types: Record<string, number> = {};
 
 	for (const g of games) {
 		const day = warsawDay(g.startedAt);
@@ -100,12 +118,16 @@ export function yearSummary(year: number, now = new Date()): YearSummary {
 			if (type === 'slide' || typeof n !== 'number') continue;
 			questions += n;
 			if (type === 'audio') audio += n;
+			types[type] = (types[type] ?? 0) + n;
 		}
 		if (g.avgAnswerMs != null && g.answerCount > 0) {
 			timeSum += g.avgAnswerMs * g.answerCount;
 			timed += g.answerCount;
 		}
-		if (g.ownerId) authors.add(g.ownerId);
+		if (g.ownerId) {
+			authors.add(g.ownerId);
+			activity.set(g.ownerId, (activity.get(g.ownerId) ?? 0) + 1);
+		}
 		// Quiz bez id (nie powinno się zdarzyć) liczymy osobno po tytule.
 		const key = g.quizId ? `q:${g.quizId}` : `t:${g.quizTitle}`;
 		const q = byQuiz.get(key) ?? { quizId: g.quizId, title: g.quizTitle, ownerId: g.ownerId, games: 0, players: 0, last: 0 };
@@ -118,7 +140,22 @@ export function yearSummary(year: number, now = new Date()): YearSummary {
 		}
 		byQuiz.set(key, q);
 	}
-	for (const e of created) if (e.userId) authors.add(e.userId);
+	for (const e of created) {
+		if (!e.userId) continue;
+		authors.add(e.userId);
+		activity.set(e.userId, (activity.get(e.userId) ?? 0) + 1);
+	}
+	// Plakietki autorów: najaktywniejsi, potem alfabetycznie; konta usunięte pomijamy.
+	const authorIds = [...authors];
+	const authorNames = authorIds.length
+		? db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, authorIds)).all()
+		: [];
+	const authorList = authorNames
+		.map((u) => ({ name: shortName(u.name), n: activity.get(u.id) ?? 0 }))
+		.filter((a) => a.name)
+		.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'pl'))
+		.slice(0, SUMMARY_AUTHORS)
+		.map((a) => a.name);
 
 	let bestDay: YearSummary['bestDay'] = null;
 	for (const [day, c] of Object.entries(calendar).sort(([a], [b]) => a.localeCompare(b))) {
@@ -153,6 +190,8 @@ export function yearSummary(year: number, now = new Date()): YearSummary {
 		audioPct: pct(audio, questions),
 		correctPct: pct(correct, judged),
 		avgAnswerMs: timed ? Math.round(timeSum / timed) : null,
+		questionTypes: types,
+		authors: authorList,
 		top,
 		list: games
 			.map((g) => ({ id: g.id, day: warsawDay(g.startedAt), startedAt: g.startedAt.getTime(), title: g.quizTitle, players: g.playerCount }))
