@@ -627,7 +627,13 @@ const pl = {
 			pause: 'Pauza',
 			resume: 'Wznów',
 			close: 'Zamknij',
-			back: 'Wróć do podsumowania'
+			back: 'Wróć do podsumowania',
+			// Podsumowanie jednego autora (#295): /panel/summary/[rok]/me i /panel/summary/[rok]/user/[id].
+			authors: 'Podsumowania autorów',
+			authorsIntro: 'Slajdy z liczbami jednej osoby. Na razie widzą je tylko administratorzy.',
+			mine: 'Twoje podsumowanie',
+			authorEmpty: (y: number) => `W ${y} roku nie ma jeszcze gier ani nowych quizów do podsumowania.`,
+			noUser: 'Nie ma takiego użytkownika.'
 		}
 	},
 	users: {
@@ -1689,7 +1695,12 @@ const en: PanelDict = {
 			pause: 'Pause',
 			resume: 'Resume',
 			close: 'Close',
-			back: 'Back to the summary'
+			back: 'Back to the summary',
+			authors: 'Author summaries',
+			authorsIntro: 'Slides with one person’s numbers. For now only administrators can see them.',
+			mine: 'Your summary',
+			authorEmpty: (y: number) => `There are no games or new quizzes to sum up for ${y} yet.`,
+			noUser: 'There is no such user.'
 		}
 	},
 	users: {
@@ -2747,7 +2758,12 @@ const uk: PanelDict = {
 			pause: 'Пауза',
 			resume: 'Продовжити',
 			close: 'Закрити',
-			back: 'Назад до підсумку'
+			back: 'Назад до підсумку',
+			authors: 'Підсумки авторів',
+			authorsIntro: 'Слайди з числами однієї людини. Поки що їх бачать лише адміністратори.',
+			mine: 'Ваш підсумок',
+			authorEmpty: (y: number) => `У ${y} році ще немає ігор чи нових вікторин для підсумку.`,
+			noUser: 'Такого користувача немає.'
 		}
 	},
 	users: {
