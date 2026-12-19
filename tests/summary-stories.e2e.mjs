@@ -1,0 +1,170 @@
+// Podsumowanie w formie stories (#288) w Chrome, telefon i komputer (wysokość 640 px): nawigacja dotykiem i klawiszami,
+// pauza przytrzymaniem, spacją i przyciskiem, auto-przejście, ograniczony ruch bez auto-przejścia,
+// żaden tekst nie wychodzi poza slajd.
+//   node tests/summary-stories.e2e.mjs   (wymaga npm run build)
+// Dane fikcyjne – wpisy game_stats dodane wprost do bazy.
+import path from 'node:path';
+import Database from 'better-sqlite3';
+import { chromium } from 'playwright-core';
+import { finish, makeAdmin, ok, sleep, startServer, waitForHydration } from './_helpers.mjs';
+
+const srv = await startServer();
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const year = Number(new Intl.DateTimeFormat('en', { timeZone: 'Europe/Warsaw', year: 'numeric' }).format(new Date())) - 1;
+
+const d = new Database(path.join(srv.dataDir, 'quiz.db'));
+try {
+	const ins = d.prepare(
+		`INSERT INTO game_stats (id, host_id, quiz_id, owner_id, quiz_title, started_at, ended_at, player_count, team_mode,
+			question_count, question_types, answer_count, correct_count, wrong_count, avg_answer_ms, created_at)
+		VALUES (?, NULL, ?, NULL, ?, ?, ?, ?, 0, 6, '{"audio":2,"choice":4}', ?, ?, ?, 4200, ?)`
+	);
+	[[2, 3, 44], [4, 20, 1275], [10, 30, 12]].forEach(([m, day, players], i) => {
+		const at = Date.UTC(year, m, day, 17);
+		ins.run(`sui_${i}`, `quiz_sui_${i}`, `Quiz testowy ${i + 1}`, at, at + 600_000, players, players * 6, players * 4, players * 2, Date.now());
+	});
+} finally {
+	d.close();
+}
+
+const URL_PATH = `/panel/summary/${year}/stories`;
+const cur = async (p) => Number(await p.locator('.phone').getAttribute('data-current'));
+const paused = (p) => p.locator('.phone').getAttribute('data-paused');
+const waitCur = (p, n, timeout = 3000) =>
+	p.waitForFunction((n) => document.querySelector('.phone')?.getAttribute('data-current') === String(n), n, { timeout }).then(() => true, () => false);
+
+/** Teksty bieżącego slajdu (bez ozdób aria-hidden), które wychodzą poza slajd. */
+const overflowing = (p) =>
+	p.evaluate(() => {
+		const phone = document.querySelector('.phone').getBoundingClientRect();
+		const out = [];
+		for (const el of document.querySelectorAll('.slide.on *')) {
+			if (el.closest('[aria-hidden="true"]')) continue;
+			const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+			if (!own && el.tagName !== 'BUTTON') continue;
+			const r = el.getBoundingClientRect();
+			if (r.left < phone.left - 1 || r.right > phone.right + 1 || r.top < phone.top - 1 || r.bottom > phone.bottom + 1) {
+				out.push(`${el.tagName}.${el.className}: „${el.textContent.trim().slice(0, 30)}”`);
+			}
+		}
+		return out;
+	});
+
+try {
+	const { browser: admin } = await makeAdmin(srv, 'admin-stories-ui@example.test');
+	for (const [label, viewport] of [['telefon', { width: 360, height: 640 }], ['komputer', { width: 1280, height: 640 }]]) {
+		const touch = label === 'telefon';
+		const open = async (opts = {}) => {
+			const ctx = await browser.newContext({ viewport, isMobile: touch, hasTouch: touch, ...opts });
+			await ctx.addCookies([{ name: 'pq_session', value: admin.jar.pq_session, url: srv.base }]);
+			const p = waitForHydration(await ctx.newPage());
+			await p.goto(`${srv.base}${URL_PATH}`);
+			await p.waitForSelector('.phone');
+			return { ctx, p };
+		};
+
+		// ── Ograniczony ruch: bez auto-przejścia, stan końcowy; tekst w granicach slajdu ─────────────
+		{
+			const { ctx, p } = await open({ reducedMotion: 'reduce' });
+			const n = await p.locator('.phone .slide').count();
+			ok(n >= 3, `${label}: co najmniej 3 slajdy (${n})`);
+			for (let i = 0; i < n; i++) {
+				const bad = await overflowing(p);
+				ok(bad.length === 0, `${label}: slajd ${i} – tekst w granicach slajdu${bad.length ? ` (${bad.join('; ')})` : ''}`);
+				if (i < n - 1) {
+					await p.keyboard.press('ArrowRight');
+					ok(await waitCur(p, i + 1), `${label}: ograniczony ruch – strzałka w prawo → slajd ${i + 1}`);
+				}
+			}
+			await p.keyboard.press('ArrowLeft');
+			ok(await waitCur(p, n - 2), `${label}: ograniczony ruch – strzałka w lewo`);
+			while ((await cur(p)) > 1) await p.keyboard.press('ArrowLeft');
+			ok(await waitCur(p, 1), `${label}: ograniczony ruch – slajd graczy`);
+			await sleep(6500);
+			ok((await cur(p)) === 1, `${label}: ograniczony ruch – bez auto-przejścia po 6,5 s`);
+			ok((await p.locator('.slide.on .big').innerText()).replace(/\D/g, '') === '1331', `${label}: ograniczony ruch – liczba od razu końcowa`);
+			await ctx.close();
+		}
+
+		// ── Zwykły ruch: dotyk/klik, klawisze, przycisk, auto-przejście, pauza ─────────────────────
+		const { ctx, p } = await open();
+		ok((await cur(p)) === 0, `${label}: start na pierwszym slajdzie`);
+		const box = await p.locator('.phone').boundingBox();
+		const tapAt = async (fx, fy) => {
+			const x = box.x + box.width * fx, y = box.y + box.height * fy;
+			if (touch) await p.touchscreen.tap(x, y);
+			else await p.mouse.click(x, y);
+		};
+		await tapAt(0.85, 0.3);
+		ok(await waitCur(p, 1), `${label}: dotknięcie prawej części → dalej`);
+		await tapAt(0.12, 0.5);
+		ok(await waitCur(p, 0), `${label}: dotknięcie lewej ⅓ → wstecz`);
+		await p.keyboard.press('ArrowRight');
+		ok(await waitCur(p, 1), `${label}: strzałka w prawo`);
+		await p.keyboard.press('ArrowLeft');
+		ok(await waitCur(p, 0), `${label}: strzałka w lewo`);
+		await p.getByRole('button', { name: 'Zaczynamy' }).click();
+		ok(await waitCur(p, 1), `${label}: „Zaczynamy” → slajd graczy`);
+		ok(await waitCur(p, 2, 9000), `${label}: auto-przejście po ~5 s`);
+		ok(await p.getByRole('button', { name: 'Jeszcze raz' }).isVisible(), `${label}: finał z „Jeszcze raz”`);
+		await p.getByRole('button', { name: 'Jeszcze raz' }).click();
+		ok(await waitCur(p, 1), `${label}: „Jeszcze raz” → od slajdu graczy`);
+
+		// Pauza zatrzymuje też licznik graczy; po wznowieniu liczy dalej do wartości końcowej.
+		await p.keyboard.press(' ');
+		ok((await paused(p)) === 'true', `${label}: spacja na początku slajdu graczy → pauza`);
+		const num = async () => Number((await p.locator('.slide.on .big').innerText()).replace(/\D/g, ''));
+		await sleep(2000);
+		const atPause = await num();
+		await sleep(1000);
+		ok(atPause < 1331 && (await num()) === atPause, `${label}: w pauzie licznik stoi (${atPause})`);
+		await p.keyboard.press(' ');
+		ok((await paused(p)) === 'false', `${label}: spacja → wznów licznik`);
+		ok(
+			await p.waitForFunction(() => document.querySelector('.slide.on .big')?.textContent?.replace(/\D/g, '') === '1331', null, { timeout: 2500 }).then(() => true, () => false),
+			`${label}: po wznowieniu licznik dochodzi do 1331`
+		);
+		ok((await cur(p)) === 1, `${label}: po wznowieniu licznika nadal slajd graczy`);
+
+		// Przytrzymanie = pauza; puszczenie wznawia bez przejścia; przytrzymanie nie zaznacza tekstu.
+		await p.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5);
+		await p.mouse.down();
+		await sleep(400);
+		ok((await paused(p)) === 'true', `${label}: przytrzymanie → pauza`);
+		await sleep(5500);
+		ok((await cur(p)) === 1, `${label}: w pauzie bez auto-przejścia`);
+		ok(await p.evaluate(() => (getSelection()?.toString() ?? '') === ''), `${label}: przytrzymanie nie zaznacza tekstu`);
+		await p.mouse.up();
+		ok((await paused(p)) === 'false' && (await cur(p)) === 1, `${label}: puszczenie wznawia, bez przejścia`);
+
+		// Spacja i przycisk pauzy.
+		await p.keyboard.press(' ');
+		ok((await paused(p)) === 'true', `${label}: spacja → pauza`);
+		await p.keyboard.press(' ');
+		ok((await paused(p)) === 'false', `${label}: spacja → wznów`);
+		await p.getByRole('button', { name: 'Pauza' }).click();
+		ok((await paused(p)) === 'true' && (await p.getByRole('button', { name: 'Wznów' }).count()) === 1, `${label}: przycisk pauzy`);
+		await p.getByRole('button', { name: 'Wznów' }).click();
+		ok((await paused(p)) === 'false', `${label}: przycisk „Wznów”`);
+
+		// Strzałki obok slajdu tylko na dużym ekranie.
+		const side = p.getByRole('button', { name: 'Następny slajd' });
+		if (touch) ok(!(await side.isVisible()), `${label}: bez strzałek obok slajdu`);
+		else {
+			await p.keyboard.press('ArrowLeft');
+			await waitCur(p, 0);
+			await side.click();
+			ok(await waitCur(p, 1), `${label}: strzałka obok slajdu → dalej`);
+		}
+		ok((await p.getByRole('link', { name: 'Zamknij' }).getAttribute('href')) === `/panel/summary?year=${year}`, `${label}: X wraca do „Podsumowania”`);
+		const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+		ok(overflow <= 0, `${label}: bez poziomego przewijania (${overflow} px)`);
+		await ctx.close();
+	}
+} catch (e) {
+	ok(false, `wyjątek: ${e?.stack ?? e}`);
+} finally {
+	await browser.close();
+	srv.stop?.();
+}
+process.exit(finish() ? 1 : 0);

@@ -23,7 +23,8 @@ export const E2E_TESTS = [
 	'access-form.test.mjs',
 	'access-review.test.mjs',
 	'analytics-embed.test.mjs',
-	'summary.test.mjs'
+	'summary.test.mjs',
+	'summary-stories.test.mjs'
 ];
 
 if (isMain(import.meta.url)) {
