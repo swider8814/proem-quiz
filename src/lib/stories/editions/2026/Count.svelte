@@ -2,9 +2,10 @@
 	/**
 	 * Liczba nabijana od zera, na końcu lekki „podskok”. Na serwerze i przy ograniczonym ruchu od razu wartość końcowa.
 	 * Komponent montuje się przy każdym wejściu na slajd, więc liczenie zaczyna się od nowa.
+	 * W pauzie slajdu liczba stoi; po wznowieniu liczy dalej od zatrzymanej wartości (czas pauzy się nie liczy).
 	 */
 	import { onMount } from 'svelte';
-	let { value, locale }: { value: number; locale: string } = $props();
+	let { value, locale, paused = false }: { value: number; locale: string; paused?: boolean } = $props();
 
 	const fmt = (v: number) => Math.round(v).toLocaleString(locale);
 	/** null = wartość końcowa (serwer, ograniczony ruch). */
@@ -14,10 +15,14 @@
 	onMount(() => {
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches || value <= 0) return;
 		const end = value;
-		const start = performance.now(), dur = 1300, delay = 250;
+		const dur = 1300, delay = 250;
+		// Czas liczony z kolejnych klatek, tylko poza pauzą. Długą przerwę między klatkami (karta w tle) ucinamy.
+		let elapsed = 0, last = performance.now();
 		shown = fmt(0);
 		let raf = requestAnimationFrame(function step(now) {
-			const p = Math.min(1, Math.max(0, (now - start - delay) / dur));
+			if (!paused) elapsed += Math.min(100, Math.max(0, now - last));
+			last = now;
+			const p = Math.min(1, Math.max(0, (elapsed - delay) / dur));
 			shown = fmt(end * (1 - Math.pow(1 - p, 4)));
 			if (p < 1) raf = requestAnimationFrame(step);
 			else punch = true;

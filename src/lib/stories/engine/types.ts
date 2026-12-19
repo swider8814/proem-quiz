@@ -23,6 +23,8 @@ export type StorySlide = {
 export type StoryApi = {
 	/** Przejście do slajdu o numerze i (od 0). */
 	go: (i: number) => void;
+	/** Slajd zatrzymany (przycisk, spacja, przytrzymanie). Reaktywne – efekty w JS (np. liczniki) też mają stanąć. */
+	readonly paused: boolean;
 };
 
 export type StoryLabels = {

@@ -37,7 +37,12 @@
 	let outTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const slide = $derived(slides[cur] ?? slides[0]);
-	const api: StoryApi = { go: (i) => show(i) };
+	const api: StoryApi = {
+		go: (i) => show(i),
+		get paused() {
+			return paused;
+		}
+	};
 
 	function setPause(p: boolean) {
 		if (p === paused) return;

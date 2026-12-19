@@ -110,6 +110,22 @@ try {
 		await p.getByRole('button', { name: 'Jeszcze raz' }).click();
 		ok(await waitCur(p, 1), `${label}: „Jeszcze raz” → od slajdu graczy`);
 
+		// Pauza zatrzymuje też licznik graczy; po wznowieniu liczy dalej do wartości końcowej.
+		await p.keyboard.press(' ');
+		ok((await paused(p)) === 'true', `${label}: spacja na początku slajdu graczy → pauza`);
+		const num = async () => Number((await p.locator('.slide.on .big').innerText()).replace(/\D/g, ''));
+		await sleep(2000);
+		const atPause = await num();
+		await sleep(1000);
+		ok(atPause < 1331 && (await num()) === atPause, `${label}: w pauzie licznik stoi (${atPause})`);
+		await p.keyboard.press(' ');
+		ok((await paused(p)) === 'false', `${label}: spacja → wznów licznik`);
+		ok(
+			await p.waitForFunction(() => document.querySelector('.slide.on .big')?.textContent?.replace(/\D/g, '') === '1331', null, { timeout: 2500 }).then(() => true, () => false),
+			`${label}: po wznowieniu licznik dochodzi do 1331`
+		);
+		ok((await cur(p)) === 1, `${label}: po wznowieniu licznika nadal slajd graczy`);
+
 		// Przytrzymanie = pauza; puszczenie wznawia bez przejścia; przytrzymanie nie zaznacza tekstu.
 		await p.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5);
 		await p.mouse.down();

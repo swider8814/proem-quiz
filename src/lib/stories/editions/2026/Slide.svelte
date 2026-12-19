@@ -36,7 +36,7 @@
 	<Ticker text={slide.tick} pos="top:16%" rot="5deg" bg={NAVY} fg={GOLD} />
 	<div class="body">
 		<p class="lead a">{slide.lead}</p>
-		<p class="big a" style:--d=".1s" style:--len={fmt(slide.value, slide.locale).length}><Count value={slide.value} locale={slide.locale} /></p>
+		<p class="big a" style:--d=".1s" style:--len={fmt(slide.value, slide.locale).length}><Count value={slide.value} locale={slide.locale} paused={api.paused} /></p>
 		<h2 class="unit"><Words parts={[slide.unit]} delay={0.25} /></h2>
 		<p class="sentence a" style:--d="1s">{slide.sentence}</p>
 	</div>
