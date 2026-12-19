@@ -301,8 +301,88 @@ export const TEXTS: Record<PanelLang, Texts> = {
 	}
 };
 
+/** Podsumowanie jednego autora (#295): teksty w drugiej osobie, bez form zależnych od płci. */
+type AuthorTexts = {
+	start: { title: (y: string) => Parts; sub: (y: string) => string };
+	playersLead: (y: string, n: number) => string;
+	calendarTitle: (d: string, dn: number, first: string) => string;
+	recordLead: string;
+	questionsLead: (q: string, qn: number) => string;
+	podium: { lead: (n: number) => string; title: string };
+	quizzes: {
+		label: string;
+		lead: string;
+		created: (q: string, qn: number) => string;
+		hosted: (h: string, hn: number) => string;
+		played: (g: string, gn: number) => string;
+		and: string;
+		byOthers: (o: string, on: number) => string;
+		note: string;
+	};
+};
+
+export const AUTHOR_TEXTS: Record<PanelLang, AuthorTexts> = {
+	pl: {
+		start: { title: (y) => ['Twój rok ', { em: y }], sub: (y) => `Twoje gry, gracze i quizy z ${y} roku w kilku slajdach.` },
+		playersLead: (y, n) => `W ${y} roku na Twoich quizach ${n === 1 ? 'zagrał' : 'zagrało'}`,
+		calendarTitle: (d, dn, first) => `${d} ${plPlural(dn, 'dzień', 'dni', 'dni')} z Twoimi grami. Pierwsza gra: ${first}.`,
+		recordLead: 'Rekordowa gra na Twoim quizie',
+		questionsLead: (q, qn) => `${q} ${plPlural(qn, 'pytanie', 'pytania', 'pytań')} w grach na Twoich quizach`,
+		podium: { lead: (n) => (n === 1 ? 'Twój najczęściej grany quiz' : 'Twoje najczęściej grane quizy'), title: 'Twoje podium roku.' },
+		quizzes: {
+			label: 'Twoje quizy',
+			lead: 'Twoje quizy',
+			created: (q, qn) => `${q} ${plPlural(qn, 'nowy quiz', 'nowe quizy', 'nowych quizów')}`,
+			hosted: (h, hn) => `${h} ${plPlural(hn, 'gra prowadzona', 'gry prowadzone', 'gier prowadzonych')} przez Ciebie`,
+			played: (g, gn) => `${g} ${plPlural(gn, 'gra', 'gry', 'gier')} na Twoich quizach`,
+			and: ' i ',
+			byOthers: (o, on) => `Inni prowadzący użyli Twoich quizów w ${o} ${plPlural(on, 'grze', 'grach', 'grach')}.`,
+			note: 'Dziękujemy. Bez Ciebie nie byłoby w co grać.'
+		}
+	},
+	en: {
+		start: { title: (y) => ['Your year ', { em: y }], sub: (y) => `Your games, players and quizzes from ${y} in a few slides.` },
+		playersLead: (y) => `In ${y}, your quizzes were played by`,
+		calendarTitle: (d, dn, first) => `${d} ${dn === 1 ? 'day' : 'days'} with your games. First game: ${first}.`,
+		recordLead: 'Record game on your quiz',
+		questionsLead: (q, qn) => `${q} ${qn === 1 ? 'question' : 'questions'} in games on your quizzes`,
+		podium: { lead: (n) => (n === 1 ? 'Your most played quiz' : 'Your most played quizzes'), title: 'Your podium of the year.' },
+		quizzes: {
+			label: 'Your quizzes',
+			lead: 'Your quizzes',
+			created: (q, qn) => `${q} new ${qn === 1 ? 'quiz' : 'quizzes'}`,
+			hosted: (h, hn) => `${h} ${hn === 1 ? 'game' : 'games'} hosted by you`,
+			played: (g, gn) => `${g} ${gn === 1 ? 'game' : 'games'} on your quizzes`,
+			and: ' and ',
+			byOthers: (o, on) => `Other hosts used your quizzes in ${o} ${on === 1 ? 'game' : 'games'}.`,
+			note: 'Thank you. Without you there would be nothing to play.'
+		}
+	},
+	uk: {
+		start: { title: (y) => ['Ваш рік ', { em: y }], sub: (y) => `Ваші ігри, гравці й вікторини ${y} року в кількох слайдах.` },
+		playersLead: (y, n) => `У ${y} році у ваші вікторини ${ukPlural(n, 'зіграв', 'зіграли', 'зіграли')}`,
+		calendarTitle: (d, dn, first) => `${d} ${ukPlural(dn, 'день', 'дні', 'днів')} з вашими іграми. Перша гра: ${first}.`,
+		recordLead: 'Рекордна гра у вашу вікторину',
+		questionsLead: (q, qn) => `${q} ${ukPlural(qn, 'питання', 'питання', 'питань')} в іграх у ваші вікторини`,
+		podium: { lead: (n) => (n === 1 ? 'Ваша найпопулярніша вікторина' : 'Ваші найпопулярніші вікторини'), title: 'Ваш подіум року.' },
+		quizzes: {
+			label: 'Ваші вікторини',
+			lead: 'Ваші вікторини',
+			created: (q, qn) => `${q} ${ukPlural(qn, 'нова вікторина', 'нові вікторини', 'нових вікторин')}`,
+			hosted: (h, hn) => `${h} ${ukPlural(hn, 'гра, проведена вами', 'гри, проведені вами', 'ігор, проведених вами')}`,
+			played: (g, gn) => `${g} ${ukPlural(gn, 'гра', 'гри', 'ігор')} у ваші вікторини`,
+			and: ' і ',
+			byOthers: (o, on) => `Інші ведучі використали ваші вікторини в ${o} ${ukPlural(on, 'грі', 'іграх', 'іграх')}.`,
+			note: 'Дякуємо. Без вас не було б у що грати.'
+		}
+	}
+};
+
 export function slides2026(s: YearSummary, lang: PanelLang): Slide2026[] {
 	const t = TEXTS[lang] ?? TEXTS.pl;
+	// Podsumowanie jednego autora: te same slajdy, teksty w drugiej osobie, „za kulisami” → „Twoje quizy”.
+	const me = s.author;
+	const at = AUTHOR_TEXTS[lang] ?? AUTHOR_TEXTS.pl;
 	const num = (n: number) => n.toLocaleString(t.locale);
 	const year = String(s.year);
 	const players = s.players ?? 0, games = s.games ?? 0, days = s.days ?? 0;
@@ -337,7 +417,7 @@ export function slides2026(s: YearSummary, lang: PanelLang): Slide2026[] {
 			kind: 'calendar', id: 'calendar', label: t.labels.calendar, bg: '#ffffff', fg: NAVY, blobs: [GOLD, '#c9cde0'], duration: 5500,
 			icon: 'book', edge: 'r', locale: t.locale, tick: '',
 			lead: big ? cap(list[0].name) : t.calendar.lead(year),
-			title: [t.calendar.title(num(dayKeys.length), dayKeys.length, date(dayKeys[0]))],
+			title: [(me ? at.calendarTitle : t.calendar.title)(num(dayKeys.length), dayKeys.length, date(dayKeys[0]))],
 			big, months: list, lit: dayKeys.length, weekdays: t.calendar.weekdays,
 			note: best ? t.calendar.note(date(best.day), num(best.players), best.players, num(best.games), best.games) : ''
 		});
@@ -350,7 +430,7 @@ export function slides2026(s: YearSummary, lang: PanelLang): Slide2026[] {
 		middle.push({
 			kind: 'record', id: 'record', label: t.labels.record, bg: BLUE, fg: '#ffffff', blobs: [NAVY, '#4f8bff'], duration: 5000,
 			icon: 'trophy', edge: 'bl', locale: t.locale, tick: '',
-			lead: t.record.lead, value: r.players, unit: t.record.unit(r.players), dots: count,
+			lead: me ? at.recordLead : t.record.lead, value: r.players, unit: t.record.unit(r.players), dots: count,
 			per: per > 1 ? t.record.per(num(per), per) : '',
 			sentence: t.record.sentence(date(r.day), r.title)
 		});
@@ -369,7 +449,7 @@ export function slides2026(s: YearSummary, lang: PanelLang): Slide2026[] {
 		middle.push({
 			kind: 'questions', id: 'questions', label: t.labels.questions, bg: NAVY, fg: '#ffffff', blobs: [GOLD, BLUE], duration: 5500,
 			icon: share ? 'music' : 'circle-help', edge: 'br', locale: t.locale, tick: '',
-			lead: t.questions.lead(num(total), total),
+			lead: (me ? at.questionsLead : t.questions.lead)(num(total), total),
 			squares: spread(sq.count, Math.max(1, Math.round(hits / sq.per))),
 			per: sq.per > 1 ? t.questions.per(num(sq.per), sq.per) : '',
 			title: share ? t.questions.share(share, num(audio), audio) : t.questions.top(t.questions.types[topType]),
@@ -386,7 +466,7 @@ export function slides2026(s: YearSummary, lang: PanelLang): Slide2026[] {
 		middle.push({
 			kind: 'podium', id: 'podium', label: t.labels.podium, bg: GOLD, fg: NAVY, blobs: ['#ffffff', '#ff8a00'], duration: 5500,
 			icon: 'star', edge: 'tr', locale: t.locale, tick: '',
-			lead: t.podium.lead(top.length), title: t.podium.title,
+			lead: (me ? at.podium : t.podium).lead(top.length), title: (me ? at.podium : t.podium).title,
 			steps: podium(top).map(({ place, item }) => ({ place, title: item.title, players: t.podium.players(num(item.players), item.players), h: H[place] }))
 		});
 	}
@@ -405,7 +485,21 @@ export function slides2026(s: YearSummary, lang: PanelLang): Slide2026[] {
 
 	// ── Autorzy: plakietki (najwyżej tyle, ile przyszło z serwera) i „i jeszcze X” ──
 	const authors = s.activeAuthors ?? 0;
-	if (authors > 0) {
+	if (me) {
+		// Autor: zamiast „za kulisami” – jego nowe quizy i gry (ten sam wygląd slajdu, bez plakietek).
+		const q = at.quizzes;
+		const created = s.quizzesCreated ?? 0, hosted = me.hosted ?? 0, played = me.quizGames ?? 0, others = me.byOthers ?? 0;
+		const parts = [created > 0 ? q.created(num(created), created) : '', hosted > 0 ? q.hosted(num(hosted), hosted) : ''].filter(Boolean);
+		if (!parts.length && played > 0) parts.push(q.played(num(played), played));
+		if (parts.length) {
+			middle.push({
+				kind: 'authors', id: 'quizzes', label: q.label, bg: '#eef0f6', fg: NAVY, blobs: [GOLD, BLUE], duration: 5500,
+				icon: 'pencil', edge: 'r', locale: t.locale, tick: '',
+				lead: q.lead, title: `${parts.join(q.and)}.`, chips: [], more: '', moreAt: [''],
+				note: others > 0 ? q.byOthers(num(others), others) : q.note
+			});
+		}
+	} else if (authors > 0) {
 		const names = (s.authors ?? []).filter((n) => typeof n === 'string' && n.trim()).slice(0, 16);
 		const moreAt = names.length
 			? Array.from({ length: names.length + 1 }, (_, k) => {
@@ -425,19 +519,28 @@ export function slides2026(s: YearSummary, lang: PanelLang): Slide2026[] {
 		});
 	}
 
+	// Autor: gracze, gry i dni tylko z gier na jego quizach; bez takich gier (np. tylko tworzył quizy) – bez slajdu graczy.
+	const pg = me ? (me.quizGames ?? 0) : games, pd = me ? (me.quizDays ?? 0) : days;
+	const playersSlide: Slide2026[] =
+		me && players <= 0
+			? []
+			: [
+					{
+						kind: 'players', id: 'players', label: t.labels.players, bg: GOLD, fg: NAVY, blobs: ['#ff8a00', NAVY], duration: 5000,
+						icon: 'star', edge: 'tr', locale: t.locale,
+						tick: t.players.tick(num(players), players, num(pg), pg, num(pd), pd),
+						lead: (me ? at.playersLead : t.players.lead)(year, players), value: players, unit: t.players.unit(players),
+						sentence: t.players.sentence(num(pg), pg, num(pd), pd)
+					}
+				];
+
 	return [
 		{
 			kind: 'start', id: 'start', label: t.labels.start, bg: NAVY, fg: '#ffffff', blobs: [BLUE, GOLD], duration: 0,
 			icon: 'circle-help', edge: 'br', locale: t.locale, tick: t.start.tick,
-			lead: t.start.lead, title: t.start.title(year), sub: t.start.sub(year), go: t.start.go
+			lead: t.start.lead, title: (me ? at.start : t.start).title(year), sub: (me ? at.start : t.start).sub(year), go: t.start.go
 		},
-		{
-			kind: 'players', id: 'players', label: t.labels.players, bg: GOLD, fg: NAVY, blobs: ['#ff8a00', NAVY], duration: 5000,
-			icon: 'star', edge: 'tr', locale: t.locale,
-			tick: t.players.tick(num(players), players, num(games), games, num(days), days),
-			lead: t.players.lead(year, players), value: players, unit: t.players.unit(players),
-			sentence: t.players.sentence(num(games), games, num(days), days)
-		},
+		...playersSlide,
 		...middle,
 		{
 			kind: 'end', id: 'end', label: t.labels.end, bg: NAVY, fg: '#ffffff', blobs: [GOLD, BLUE], duration: 0,

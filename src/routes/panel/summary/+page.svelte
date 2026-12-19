@@ -149,7 +149,24 @@
 	</div>
 {/if}
 
+<section class="card authors" aria-labelledby="sum-authors">
+	<h2 id="sum-authors">{S.stories.authors}</h2>
+	<p class="muted-note">{S.stories.authorsIntro}</p>
+	<ul class="people">
+		<li><a href="/panel/summary/{s.year}/me"><Icon name="play" size="0.9em" weight={2} />{S.stories.mine}</a></li>
+		{#each data.authors as a (a.id)}
+			<li><a href="/panel/summary/{s.year}/user/{encodeURIComponent(a.id)}">{a.name}</a></li>
+		{/each}
+	</ul>
+</section>
+
 <style>
+	.authors { margin-top: 1.25rem; }
+	.muted-note { margin: -0.5rem 0 0.75rem; color: var(--muted); font-size: 0.9rem; }
+	.people { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+	.people a { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.9rem; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--text); text-decoration: none; font-size: 0.93rem; overflow-wrap: anywhere; }
+	@media (hover: hover) { .people a:hover { background: var(--soft); } }
+	@media (pointer: coarse) { .people a { min-height: 44px; } }
 	.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; }
 	.head h1 { margin: 0; }
 	.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
