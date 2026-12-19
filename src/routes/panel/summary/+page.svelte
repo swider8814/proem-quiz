@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { panelDict } from '#lib/i18n/panel.js';
+	import Icon from '#lib/Icon.svelte';
 	let { data } = $props();
 	const t = $derived(panelDict(data.lang));
 	const S = $derived(t.summary);
@@ -64,6 +65,7 @@
 				<strong>{fmtNum(s.players)}</strong>
 				<span>{S.players(s.players)}</span>
 				<p>{S.gamesDays(s.games, s.days)}</p>
+				<a class="watch" href="/panel/summary/{s.year}/stories"><Icon name="play" size="1em" weight={2} />{S.stories.watch}</a>
 			</div>
 
 			<section class="card" aria-labelledby="sum-facts">
@@ -202,6 +204,9 @@
 	.hero strong { display: block; font-family: var(--display); font-size: 3rem; line-height: 1; font-variant-numeric: tabular-nums; }
 	.hero span { font-size: 1.05rem; }
 	.hero p { margin: 0.75rem 0 0; color: rgb(255 255 255 / 0.8); }
+	.watch { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; margin-top: 1rem; padding: 0 1.1rem; border-radius: 999px; background: var(--gold); color: var(--accent); font-weight: 700; text-decoration: none; }
+	@media (hover: hover) { .watch:hover { filter: brightness(1.05); } }
+	.watch:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 	.facts { margin: 0; display: flex; flex-direction: column; }
 	.facts div { padding: 0.6rem 0; border-top: 1px solid var(--line); }
 	.facts div:first-child { border-top: 0; padding-top: 0; }

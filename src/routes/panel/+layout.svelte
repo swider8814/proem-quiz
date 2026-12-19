@@ -32,7 +32,8 @@
 	]);
 
 	// Edytor quizu ma własny pasek (← Quizy, tytuł, zapis) i całą szerokość okna – bez menu bocznego.
-	const bare = $derived(page.route.id === '/panel/quizzes/[id]');
+	// Podsumowanie w formie stories: pełny ekran, też bez menu.
+	const bare = $derived(page.route.id === '/panel/quizzes/[id]' || page.route.id === '/panel/summary/[year]/stories');
 
 	// Telefon: menu chowane pod przyciskiem (hamburger), zamyka się po przejściu na inną stronę.
 	let open = $state(false);

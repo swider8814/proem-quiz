@@ -1,0 +1,35 @@
+<script lang="ts">
+	/**
+	 * Liczba nabijana od zera, na końcu lekki „podskok”. Na serwerze i przy ograniczonym ruchu od razu wartość końcowa.
+	 * Komponent montuje się przy każdym wejściu na slajd, więc liczenie zaczyna się od nowa.
+	 */
+	import { onMount } from 'svelte';
+	let { value, locale }: { value: number; locale: string } = $props();
+
+	const fmt = (v: number) => Math.round(v).toLocaleString(locale);
+	/** null = wartość końcowa (serwer, ograniczony ruch). */
+	let shown = $state<string | null>(null);
+	let punch = $state(false);
+
+	onMount(() => {
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches || value <= 0) return;
+		const end = value;
+		const start = performance.now(), dur = 1300, delay = 250;
+		shown = fmt(0);
+		let raf = requestAnimationFrame(function step(now) {
+			const p = Math.min(1, Math.max(0, (now - start - delay) / dur));
+			shown = fmt(end * (1 - Math.pow(1 - p, 4)));
+			if (p < 1) raf = requestAnimationFrame(step);
+			else punch = true;
+		});
+		return () => cancelAnimationFrame(raf);
+	});
+</script>
+
+<span class="n" class:punch>{shown ?? fmt(value)}</span>
+
+<style>
+	.n { display: inline-block; font-variant-numeric: tabular-nums; }
+	.punch { animation: punch 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+	@keyframes punch { 50% { transform: scale(1.12); } }
+</style>

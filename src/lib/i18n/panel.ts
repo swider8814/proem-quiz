@@ -616,7 +616,19 @@ const pl = {
 		colDate: 'Data',
 		colQuiz: 'Quiz',
 		colPlayers: 'Gracze',
-		dateLocale: 'pl-PL'
+		dateLocale: 'pl-PL',
+		// Podsumowanie w formie stories (/panel/summary/[rok]/stories).
+		stories: {
+			watch: 'Obejrzyj podsumowanie',
+			region: (y: number) => `Podsumowanie roku ${y}`,
+			roledescription: 'opowieść',
+			prev: 'Poprzedni slajd',
+			next: 'Następny slajd',
+			pause: 'Pauza',
+			resume: 'Wznów',
+			close: 'Zamknij',
+			back: 'Wróć do podsumowania'
+		}
 	},
 	users: {
 		title: 'Użytkownicy',
@@ -1667,7 +1679,18 @@ const en: PanelDict = {
 		colDate: 'Date',
 		colQuiz: 'Quiz',
 		colPlayers: 'Players',
-		dateLocale: 'en-GB'
+		dateLocale: 'en-GB',
+		stories: {
+			watch: 'Watch the summary',
+			region: (y: number) => `Year in review ${y}`,
+			roledescription: 'story',
+			prev: 'Previous slide',
+			next: 'Next slide',
+			pause: 'Pause',
+			resume: 'Resume',
+			close: 'Close',
+			back: 'Back to the summary'
+		}
 	},
 	users: {
 		title: 'Users',
@@ -2714,7 +2737,18 @@ const uk: PanelDict = {
 		colDate: 'Дата',
 		colQuiz: 'Вікторина',
 		colPlayers: 'Гравці',
-		dateLocale: 'uk-UA'
+		dateLocale: 'uk-UA',
+		stories: {
+			watch: 'Переглянути підсумок',
+			region: (y: number) => `Підсумок року ${y}`,
+			roledescription: 'історія',
+			prev: 'Попередній слайд',
+			next: 'Наступний слайд',
+			pause: 'Пауза',
+			resume: 'Продовжити',
+			close: 'Закрити',
+			back: 'Назад до підсумку'
+		}
 	},
 	users: {
 		title: 'Користувачі',
