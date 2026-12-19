@@ -2,7 +2,9 @@
 // Data: app_settings 'summary_date_<rok>' ('RRRR-MM-DD'). W tym dniu o 10:00 (Europe/Warsaw) zadanie w procesie
 // serwera (hooks.server.ts) zapisuje migawkę (summary_snapshots) i kolejkę maili (summary_mails), potem wysyła maile.
 // Opublikowany rok czyta wyłącznie migawkę – usunięcie quizu, konta albo zmiana kodu liczenia go nie zmienia.
-import { and, eq, isNull, like, sql } from 'drizzle-orm';
+// Przełącznik „Udostępnij autorom” (#302): app_settings 'summary_share_<rok>' = '1'. Domyślnie wyłączony – bez niego
+// nie ma publikacji ani maili, a po publikacji autorzy nie widzą podsumowania (admin widzi zawsze).
+import { and, eq, isNull, like, lt, or, sql } from 'drizzle-orm';
 import { db, schema } from './db/index.js';
 import { SUMMARY_TZ, activeUsers, authorSummary, isSummaryYear, warsawDay, warsawYear, yearSummary, type YearSummary } from './summary.js';
 import { sendMail, summaryMail } from './mail.js';
@@ -49,6 +51,87 @@ const appSnapshotRow = (year: number) =>
 /** Rok opublikowany = jest migawka całej aplikacji. */
 export const isPublished = (year: number) => isSummaryYear(year) && !!appSnapshotRow(year);
 
+const SHARE_PREFIX = 'summary_share_';
+const shareKey = (year: number) => `${SHARE_PREFIX}${year}`;
+
+/** Przełącznik „Udostępnij autorom podsumowanie {rok}” – domyślnie wyłączony. */
+export function isShared(year: number): boolean {
+	if (!isSummaryYear(year)) return false;
+	return db.select({ value: schema.appSettings.value }).from(schema.appSettings).where(eq(schema.appSettings.key, shareKey(year))).get()?.value === '1';
+}
+
+export function setSummaryShare(year: number, on: boolean): void {
+	if (!isSummaryYear(year)) return;
+	if (!on) {
+		db.delete(schema.appSettings).where(eq(schema.appSettings.key, shareKey(year))).run();
+		return;
+	}
+	db.insert(schema.appSettings)
+		.values({ key: shareKey(year), value: '1' })
+		.onConflictDoUpdate({ target: schema.appSettings.key, set: { value: '1' } })
+		.run();
+}
+
+/** Dzień podsumowania z godziną 10:00 już minął (czas polski). */
+const isDue = (date: string | null, now: Date) => !!date && warsawClock(now) >= `${date} ${SUMMARY_PUBLISH_TIME}`;
+
+/** Mail dostaje tylko działające konto: niezablokowane i z ustawionym hasłem (bez niedokończonych zaproszeń). */
+const mailable = (u: { disabled: boolean | null; passwordHash: string | null }) => !u.disabled && !!u.passwordHash;
+
+/** Do ilu autorów pójdzie mail, gdy rok opublikuje się teraz (liczba do pytania przed włączeniem po dacie). */
+function recipientCount(year: number, until: string, now: Date): number {
+	const ids = new Set(activeUsers(year, now, until).map((u) => u.id));
+	if (!ids.size) return 0;
+	return db
+		.select({ id: schema.users.id, disabled: schema.users.disabled, passwordHash: schema.users.passwordHash })
+		.from(schema.users)
+		.all()
+		.filter((u) => ids.has(u.id) && mailable(u)).length;
+}
+
+export type ShareResult = { ok: true; publishedNow: boolean } | { ok: false; error: 'confirm' };
+
+/**
+ * Włącza albo wyłącza udostępnienie bieżącego roku. Włączenie po dacie (rok jeszcze nieopublikowany) publikuje od razu –
+ * tylko z `confirmed` (admin potwierdził w oknie wysyłkę maili); bez niego nic się nie zmienia (np. strona sprzed 10:00).
+ * Wyłączenie nie usuwa migawki ani zapisu wysyłki – ponowne włączenie nie wysyła maili drugi raz.
+ */
+export function shareSummary(on: boolean, confirmed: boolean, now = new Date()): ShareResult {
+	const year = warsawYear(now);
+	if (!on) {
+		setSummaryShare(year, false);
+		return { ok: true, publishedNow: false };
+	}
+	const date = summaryDate(year);
+	const publishNow = !isPublished(year) && isDue(date, now);
+	if (publishNow && !confirmed) return { ok: false, error: 'confirm' };
+	setSummaryShare(year, true);
+	return { ok: true, publishedNow: publishNow && publishSummary(year, date!, now) };
+}
+
+/** Mail 'sending' dłużej niż tyle uznajemy za przerwany (np. restart w trakcie wysyłki). */
+export const RETRY_SENDING_AFTER_MS = 10 * 60 * 1000;
+
+export type RetryResult = { ok: true; queued: number } | { ok: false; error: 'notPublished' | 'notShared' };
+
+/**
+ * „Wyślij ponownie niewysłane”: 'failed' i 'sending' starsze niż 10 minut wracają do kolejki ('pending').
+ * Wysyłka idzie dalej zwykłą drogą pending → sending → sent/failed, więc mail w trakcie wysyłki nie wyjdzie dwa razy.
+ * Przy wyłączonym przełączniku nic nie robi.
+ */
+export function retryUnsentMails(year: number, now = new Date()): RetryResult {
+	if (!isPublished(year)) return { ok: false, error: 'notPublished' };
+	if (!isShared(year)) return { ok: false, error: 'notShared' };
+	const m = schema.summaryMails;
+	const stale = new Date(now.getTime() - RETRY_SENDING_AFTER_MS);
+	const r = db
+		.update(m)
+		.set({ status: 'pending', sentAt: null })
+		.where(and(eq(m.year, year), or(eq(m.status, 'failed'), and(eq(m.status, 'sending'), or(isNull(m.sentAt), lt(m.sentAt, stale))))))
+		.run();
+	return { ok: true, queued: r.changes };
+}
+
 export type SetDateResult = { ok: true } | { ok: false; error: 'badDate' | 'past' | 'otherYear' | 'published' };
 
 /** Ustawia (albo czyści pustą wartością) datę podsumowania bieżącego roku. Nie w przeszłości, nie w innym roku, nie po publikacji. */
@@ -73,21 +156,36 @@ export function setSummaryDate(raw: unknown, now = new Date()): SetDateResult {
 export type SummaryStatus = {
 	year: number;
 	date: string | null;
-	/** Opublikowane: dzień publikacji ('RRRR-MM-DD') i liczba wysłanych maili. */
-	published: { day: string; sent: number } | null;
+	/** Przełącznik „Udostępnij autorom” (#302). */
+	shared: boolean;
+	/** Data z 10:00 minęła, a rok nie jest opublikowany: włączenie przełącznika opublikuje od razu i wyśle tyle maili. */
+	due: { mails: number } | null;
+	/** Opublikowane: dzień publikacji ('RRRR-MM-DD'), liczba wysłanych maili i adresaci maili niewysłanych. */
+	published: { day: string; sent: number; unsent: Array<{ name: string; email: string }> } | null;
 };
 
 export function summaryStatus(now = new Date()): SummaryStatus {
 	const year = warsawYear(now);
 	const row = appSnapshotRow(year);
-	const sent = row
-		? (db
-				.select({ n: sql<number>`count(*)` })
-				.from(schema.summaryMails)
-				.where(and(eq(schema.summaryMails.year, year), eq(schema.summaryMails.status, 'sent')))
-				.get()?.n ?? 0)
-		: 0;
-	return { year, date: summaryDate(year), published: row ? { day: warsawDay(row.createdAt), sent: Number(sent) } : null };
+	const date = summaryDate(year);
+	const shared = isShared(year);
+	if (!row) return { year, date, shared, due: isDue(date, now) ? { mails: recipientCount(year, date!, now) } : null, published: null };
+	const m = schema.summaryMails;
+	const sent = db
+		.select({ n: sql<number>`count(*)` })
+		.from(m)
+		.where(and(eq(m.year, year), eq(m.status, 'sent')))
+		.get()?.n ?? 0;
+	// Niewysłane: 'failed' i 'sending' przerwane restartem (dłużej niż 10 min). Świeże 'sending' to wysyłka w toku.
+	const stale = new Date(now.getTime() - RETRY_SENDING_AFTER_MS);
+	const unsent = db
+		.select({ name: schema.users.name, email: schema.users.email })
+		.from(m)
+		.innerJoin(schema.users, eq(schema.users.id, m.userId))
+		.where(and(eq(m.year, year), or(eq(m.status, 'failed'), and(eq(m.status, 'sending'), or(isNull(m.sentAt), lt(m.sentAt, stale))))))
+		.orderBy(schema.users.name)
+		.all();
+	return { year, date, shared, due: null, published: { day: warsawDay(row.createdAt), sent: Number(sent), unsent } };
 }
 
 export type Snapshot = { summary: YearSummary; edition: number; dataVersion: number };
@@ -127,7 +225,7 @@ export function publishSummary(year: number, until: string, now = new Date()): b
 			.select({ id: schema.users.id, disabled: schema.users.disabled, passwordHash: schema.users.passwordHash })
 			.from(schema.users)
 			.all()
-			.filter((u) => ids.has(u.id) && !u.disabled && u.passwordHash);
+			.filter((u) => ids.has(u.id) && mailable(u));
 		for (const u of mailTo) tx.insert(schema.summaryMails).values({ year, userId: u.id, status: 'pending', createdAt: now }).onConflictDoNothing().run();
 		return true;
 	});
@@ -142,7 +240,11 @@ export function sendTestSummaryMail(user: { email: string; name: string; locale?
 	return sendMail(summaryMail(user.email, user.name, year, summaryUrl(year), user.locale));
 }
 
-/** Wysyła maile z kolejki ('pending'). Przed wysyłką status 'sending' – po restarcie w trakcie mail nie wyjdzie drugi raz. */
+/**
+ * Wysyła maile z kolejki ('pending'). Przed wysyłką status 'sending' – po restarcie w trakcie mail nie wyjdzie drugi raz.
+ * Przy 'sending' kolumna sent_at trzyma początek próby (po niej „Wyślij ponownie niewysłane” rozpoznaje przerwane wysyłki).
+ * Lata z wyłączonym przełącznikiem „Udostępnij autorom” czekają w kolejce – także gdy admin wyłączy go w trakcie wysyłki.
+ */
 async function sendPending(): Promise<number> {
 	const m = schema.summaryMails;
 	const rows = db
@@ -153,8 +255,10 @@ async function sendPending(): Promise<number> {
 		.all();
 	let sent = 0;
 	for (const r of rows) {
+		// Przełącznik sprawdzany przed każdym mailem: wyłączenie w trakcie wysyłki zatrzymuje resztę ('pending' zostaje).
+		if (!isShared(r.year)) continue;
 		const where = and(eq(m.year, r.year), eq(m.userId, r.userId), eq(m.status, 'pending'));
-		if (db.update(m).set({ status: 'sending' }).where(where).run().changes !== 1) continue;
+		if (db.update(m).set({ status: 'sending', sentAt: new Date() }).where(where).run().changes !== 1) continue;
 		let okSent = false;
 		try {
 			okSent = await sendMail(summaryMail(r.email, r.name, r.year, summaryUrl(r.year), r.locale));
@@ -187,7 +291,8 @@ export function runSummarySchedule(now = new Date()): Promise<{ published: numbe
 			for (const r of rows) {
 				const year = Number(r.key.slice(KEY_PREFIX.length));
 				const date = summaryDate(year);
-				if (!date || clock < `${date} ${SUMMARY_PUBLISH_TIME}`) continue;
+				// Wyłączony przełącznik „Udostępnij autorom” (#302) – bez publikacji, także w dniu daty.
+				if (!date || clock < `${date} ${SUMMARY_PUBLISH_TIME}` || !isShared(year)) continue;
 				if (publishSummary(year, date, now)) {
 					published.push(year);
 					console.log(`[podsumowanie] opublikowano rok ${year}`);
@@ -215,10 +320,12 @@ export type MySummary =
 
 /**
  * /panel/summary/[rok]/me. Przed publikacją: tylko admin, liczby na bieżąco. Po publikacji: każdy swoją migawkę;
- * bez migawki (nieaktywny w roku) – active: false, bez slajdów.
+ * bez migawki (nieaktywny w roku) – active: false, bez slajdów. Wyłączony przełącznik „Udostępnij autorom” (#302):
+ * autor nic nie dostaje, admin widzi dalej.
  */
 export function mySummary(user: { id: string; role: string }, year: number, now = new Date()): MySummary {
 	if (isPublished(year)) {
+		if (user.role !== 'admin' && !isShared(year)) return { ok: false };
 		const snap = readSnapshot(year, user.id);
 		if (snap) return { ok: true, summary: snap.summary, active: true, edition: snap.edition, published: true };
 		const empty = authorSummary(user.id, year, now, summaryDate(year) ?? undefined);

@@ -636,7 +636,9 @@ const pl = {
 			noUser: 'Nie ma takiego użytkownika.',
 			// Po publikacji (#296): autor bez aktywności w roku i powrót do panelu (autor nie ma strony „Podsumowanie”).
 			authorNone: (y: number) => `W ${y} roku nie ma Twojego podsumowania: nie było Twoich gier ani nowych quizów.`,
-			home: 'Wróć do panelu'
+			home: 'Wróć do panelu',
+			// Autor przed publikacją albo przy wyłączonym „Udostępnij autorom” (#302).
+			unavailable: (y: number) => `Podsumowanie ${y} roku jest niedostępne.`
 		}
 	},
 	users: {
@@ -786,13 +788,28 @@ const pl = {
 		ys: {
 			title: 'Podsumowanie roku',
 			intro: (y: number) =>
-				`Wybierz dzień, w którym autorzy dostaną podsumowanie ${y} roku. Liczby obejmą czas od 1 stycznia do tego dnia włącznie. Tego dnia o 10:00 (czas polski) podsumowanie się opublikuje, a autorzy aktywni w tym roku dostaną e-mail z linkiem do swoich slajdów.`,
+				`Wybierz dzień, w którym autorzy dostaną podsumowanie ${y} roku. Liczby obejmą czas od 1 stycznia do tego dnia włącznie. Jeśli udostępnisz podsumowanie autorom, tego dnia o 10:00 (czas polski) podsumowanie się opublikuje, a autorzy aktywni w tym roku dostaną e-mail z linkiem do swoich slajdów.`,
 			date: 'Data podsumowania',
 			dateHint: 'Puste pole: podsumowanie się nie opublikuje.',
 			saved: 'Zapisano datę.',
 			none: 'Bez daty – podsumowanie się nie opublikuje.',
 			scheduled: (d: string) => `Zaplanowane na ${d}, 10:00`,
-			published: (d: string, n: number) => `Opublikowane ${d}, wysłano ${n} ${plPlural(n, 'mail', 'maile', 'maili')}`,
+			published: (d: string) => `Opublikowane ${d}`,
+			// Przełącznik „Udostępnij autorom” (#302).
+			off: 'Wyłączone – autorzy nic nie widzą',
+			publishedOff: 'Opublikowane, ale wyłączone – autorzy nie widzą',
+			mails: (sent: number, unsent: number) =>
+				`Wysłano ${sent} ${plPlural(sent, 'mail', 'maile', 'maili')}` + (unsent ? `, ${unsent} ${plPlural(unsent, 'niewysłany', 'niewysłane', 'niewysłanych')}` : ''),
+			share: (y: number) => `Udostępnij autorom podsumowanie ${y}`,
+			shareHint: 'Bez tego autorzy nie dostaną maila ani nie zobaczą swoich slajdów. Gdy wyłączysz po publikacji, autorzy stracą dostęp. Po ponownym włączeniu go odzyskają, a maile nie pójdą drugi raz.',
+			shareSaved: 'Zapisano.',
+			publishNow: (n: number) => `Data podsumowania już minęła, więc podsumowanie opublikuje się od razu. Wyślemy teraz ${n} ${plPlural(n, 'mail', 'maile', 'maili')} do autorów.`,
+			send: 'Wyślij',
+			confirmNeeded: 'Data podsumowania już minęła. Zapisz jeszcze raz i potwierdź wysyłkę maili.',
+			retry: 'Wyślij ponownie niewysłane',
+			retryConfirm: (n: number) => `Wyślemy jeszcze raz ${n} ${plPlural(n, 'mail', 'maile', 'maili')}.`,
+			retryDone: (n: number) => (n ? `Wysyłamy ${n} ${plPlural(n, 'mail', 'maile', 'maili')}.` : 'Nie ma maili do wysłania.'),
+			retryOff: 'Najpierw udostępnij podsumowanie autorom.',
 			locked: 'Podsumowanie tego roku jest już opublikowane. Daty nie da się zmienić.',
 			noMail: 'E-maile nie są skonfigurowane: podsumowanie się opublikuje, ale maile nie wyjdą.',
 			test: 'Wyślij mail testowy do mnie',
@@ -1729,7 +1746,8 @@ const en: PanelDict = {
 			authorEmpty: (y: number) => `There are no games or new quizzes to sum up for ${y} yet.`,
 			noUser: 'There is no such user.',
 			authorNone: (y: number) => `There is no summary for you in ${y}: none of your games and no new quizzes.`,
-			home: 'Back to the panel'
+			home: 'Back to the panel',
+			unavailable: (y: number) => `The ${y} summary is not available.`
 		}
 	},
 	users: {
@@ -1876,13 +1894,27 @@ const en: PanelDict = {
 		ys: {
 			title: 'Year summary',
 			intro: (y: number) =>
-				`Choose the day when authors get their ${y} summary. The numbers cover 1 January up to and including that day. On that day at 10:00 (Polish time) the summary is published, and authors who were active this year get an email with a link to their slides.`,
+				`Choose the day when authors get their ${y} summary. The numbers cover 1 January up to and including that day. If you share the summary with authors, it is published on that day at 10:00 (Polish time), and authors who were active this year get an email with a link to their slides.`,
 			date: 'Summary date',
 			dateHint: 'Leave empty and the summary will not be published.',
 			saved: 'Date saved.',
 			none: 'No date – the summary will not be published.',
 			scheduled: (d: string) => `Scheduled for ${d}, 10:00`,
-			published: (d: string, n: number) => `Published ${d}, ${n} ${n === 1 ? 'email' : 'emails'} sent`,
+			published: (d: string) => `Published ${d}`,
+			off: 'Off – authors see nothing',
+			publishedOff: 'Published, but off – authors cannot see it',
+			mails: (sent: number, unsent: number) =>
+				`${sent} ${sent === 1 ? 'email' : 'emails'} sent` + (unsent ? `, ${unsent} not sent` : ''),
+			share: (y: number) => `Share the ${y} summary with authors`,
+			shareHint: 'Without this, authors get no email and cannot see their slides. If you turn it off after publication, authors lose access. When you turn it back on, they get access again and no emails are sent a second time.',
+			shareSaved: 'Saved.',
+			publishNow: (n: number) => `The summary date has passed, so the summary will be published right away. We will now send ${n} ${n === 1 ? 'email' : 'emails'} to authors.`,
+			send: 'Send',
+			confirmNeeded: 'The summary date has passed. Save again and confirm sending the emails.',
+			retry: 'Resend unsent emails',
+			retryConfirm: (n: number) => `We will send ${n} ${n === 1 ? 'email' : 'emails'} again.`,
+			retryDone: (n: number) => (n ? `Sending ${n} ${n === 1 ? 'email' : 'emails'}.` : 'There are no emails to send.'),
+			retryOff: 'Share the summary with authors first.',
 			locked: 'This year’s summary is already published. The date can no longer be changed.',
 			noMail: 'Email is not set up: the summary will be published, but no emails will go out.',
 			test: 'Send me a test email',
@@ -2817,7 +2849,8 @@ const uk: PanelDict = {
 			authorEmpty: (y: number) => `У ${y} році ще немає ігор чи нових вікторин для підсумку.`,
 			noUser: 'Такого користувача немає.',
 			authorNone: (y: number) => `У ${y} році для вас немає підсумку: не було ваших ігор і нових вікторин.`,
-			home: 'Повернутися до панелі'
+			home: 'Повернутися до панелі',
+			unavailable: (y: number) => `Підсумок ${y} року недоступний.`
 		}
 	},
 	users: {
@@ -2966,13 +2999,27 @@ const uk: PanelDict = {
 		ys: {
 			title: 'Підсумок року',
 			intro: (y: number) =>
-				`Виберіть день, коли автори отримають підсумок ${y} року. Числа охоплять час від 1 січня до цього дня включно. Того дня о 10:00 (за польським часом) підсумок буде опубліковано, а автори, активні цього року, отримають e-mail із посиланням на свої слайди.`,
+				`Виберіть день, коли автори отримають підсумок ${y} року. Числа охоплять час від 1 січня до цього дня включно. Якщо ви відкриєте підсумок авторам, того дня о 10:00 (за польським часом) його буде опубліковано, а автори, активні цього року, отримають e-mail із посиланням на свої слайди.`,
 			date: 'Дата підсумку',
 			dateHint: 'Порожнє поле: підсумок не буде опубліковано.',
 			saved: 'Дату збережено.',
 			none: 'Без дати – підсумок не буде опубліковано.',
 			scheduled: (d: string) => `Заплановано на ${d}, 10:00`,
-			published: (d: string, n: number) => `Опубліковано ${d}, надіслано ${n} ${ukPlural(n, 'лист', 'листи', 'листів')}`,
+			published: (d: string) => `Опубліковано ${d}`,
+			off: 'Вимкнено – автори нічого не бачать',
+			publishedOff: 'Опубліковано, але вимкнено – автори не бачать',
+			mails: (sent: number, unsent: number) =>
+				`Надіслано ${sent} ${ukPlural(sent, 'лист', 'листи', 'листів')}` + (unsent ? `, не надіслано ${unsent}` : ''),
+			share: (y: number) => `Відкрити авторам підсумок ${y}`,
+			shareHint: 'Без цього автори не отримають листа й не побачать своїх слайдів. Якщо вимкнути після публікації, автори втратять доступ. Після повторного ввімкнення доступ повернеться, а листи вдруге не надійдуть.',
+			shareSaved: 'Збережено.',
+			publishNow: (n: number) => `Дата підсумку вже минула, тому підсумок буде опубліковано одразу. Зараз ми надішлемо авторам ${n} ${ukPlural(n, 'лист', 'листи', 'листів')}.`,
+			send: 'Надіслати',
+			confirmNeeded: 'Дата підсумку вже минула. Збережіть ще раз і підтвердьте надсилання листів.',
+			retry: 'Надіслати ненадіслані ще раз',
+			retryConfirm: (n: number) => `Ми ще раз надішлемо ${n} ${ukPlural(n, 'лист', 'листи', 'листів')}.`,
+			retryDone: (n: number) => (n ? `Надсилаємо ${n} ${ukPlural(n, 'лист', 'листи', 'листів')}.` : 'Немає листів для надсилання.'),
+			retryOff: 'Спершу відкрийте підсумок авторам.',
 			locked: 'Підсумок цього року вже опубліковано. Дату змінити не можна.',
 			noMail: 'Листи не налаштовано: підсумок буде опубліковано, але листи не надійдуть.',
 			test: 'Надіслати тестовий лист мені',

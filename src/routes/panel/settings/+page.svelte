@@ -17,6 +17,8 @@
 	let anDomains = $derived(an.domains);
 	let anGame = $derived(an.game);
 	let anPanel = $derived(an.panel);
+	// Podsumowanie roku: przełącznik „Udostępnij autorom” – stan z serwera, zmieniany lokalnie do zapisu.
+	let shareOn = $derived(data.ys.shared);
 	const UMAMI_PLACEHOLDER = '<script defer src="https://cloud.umami.is/script.js" data-website-id="…"><\/script>';
 	// Dzień 'RRRR-MM-DD' jako „5 grudnia 2027” w języku panelu (bez przesunięcia strefy czasu).
 	const fmtDay = (day: string) =>
@@ -101,10 +103,35 @@
 <div class="card ys">
 	<h2>{S.ys.title}</h2>
 	{#if data.ys.published}
-		<p role="status"><span class="tag ok">{S.ys.published(fmtDay(data.ys.published.day), data.ys.published.sent)}</span></p>
+		{@const p = data.ys.published}
+		<p role="status">
+			{#if data.ys.shared}<span class="tag ok">{S.ys.published(fmtDay(p.day))}</span>{:else}<span class="tag warn">{S.ys.publishedOff}</span>{/if}
+		</p>
+		{#if p.unsent.length}
+			<details class="unsent">
+				<summary>{S.ys.mails(p.sent, p.unsent.length)}</summary>
+				<ul>
+					{#each p.unsent as u (u.email)}<li><strong>{u.name}</strong> <span class="muted">{u.email}</span></li>{/each}
+				</ul>
+			</details>
+			<form method="POST" class="retry" use:enhance={send({ confirm: () => ({ message: S.ys.retryConfirm(p.unsent.length), confirmLabel: S.ys.send, danger: false }) })}>
+				<input type="hidden" name="section" value="summaryRetry" />
+				<div class="row">
+					<button class="save secondary" disabled={!data.ys.shared} aria-describedby={data.ys.shared ? undefined : 'ys-retry-off'}>{S.ys.retry}</button>
+					{#if form?.ysRetried}<p class="success" role="status">{form.ysRetried}</p>{/if}
+					{#if form?.ysRetryError}<p class="error" role="alert">{form.ysRetryError}</p>{/if}
+				</div>
+				{#if !data.ys.shared}<p id="ys-retry-off" class="note muted">{S.ys.retryOff}</p>{/if}
+			</form>
+		{:else}
+			<p class="note">{S.ys.mails(p.sent, 0)}</p>
+		{/if}
 		<p class="note muted">{S.ys.locked}</p>
 	{:else}
-		<p><span class="tag" class:warn={!data.ys.date}>{data.ys.date ? S.ys.scheduled(fmtDay(data.ys.date)) : S.ys.none}</span></p>
+		<p role="status">
+			{#if !data.ys.shared}<span class="tag warn">{S.ys.off}</span>
+			{:else}<span class="tag" class:warn={!data.ys.date}>{data.ys.date ? S.ys.scheduled(fmtDay(data.ys.date)) : S.ys.none}</span>{/if}
+		</p>
 		<form method="POST" use:enhance={send()}>
 			<input type="hidden" name="section" value="summary" />
 			<p class="muted intro">{S.ys.intro(data.ys.year)}</p>
@@ -119,6 +146,18 @@
 			</div>
 		</form>
 	{/if}
+	<!-- „Udostępnij autorom” (#302): po dacie (rok nieopublikowany) włączenie publikuje od razu – najpierw pytanie o maile. -->
+	<form method="POST" class="share" use:enhance={send({ confirm: () => (shareOn && !data.ys.shared && data.ys.due ? { message: S.ys.publishNow(data.ys.due.mails), confirmLabel: S.ys.send, danger: false } : null) })}>
+		<input type="hidden" name="section" value="summaryShare" />
+		<input type="hidden" name="publishNow" value={data.ys.due ? 'yes' : ''} />
+		<label class="check"><input type="checkbox" name="enabled" bind:checked={shareOn} aria-describedby="ys-share-hint" /> {S.ys.share(data.ys.year)}</label>
+		<p id="ys-share-hint" class="note muted">{S.ys.shareHint}</p>
+		{#if form?.ysShareError}<p class="error" role="alert">{form.ysShareError}</p>{/if}
+		<div class="row">
+			<button class="save">{D.common.save}</button>
+			{#if form?.savedShare}<p class="success" role="status">{S.ys.shareSaved}</p>{/if}
+		</div>
+	</form>
 	<form method="POST" class="test" use:enhance={send()}>
 		<input type="hidden" name="section" value="summaryTest" />
 		<p class="note muted">{S.ys.testHint}</p>
@@ -198,6 +237,9 @@
 	.ys .field { display: block; margin: 0.9rem 0 0.35rem; }
 	.ys input[type='date'] { min-height: 44px; }
 	.ys .error { margin: 0.6rem 0 0; }
-	.ys .test { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line-strong); }
+	.ys .test, .ys .share { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line-strong); }	.ys .unsent { margin: 0.6rem 0 0; }
+	.ys .unsent summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+	.ys .unsent ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+	.ys .unsent li { overflow-wrap: anywhere; }
 	.analytics .scope { margin-top: 0.9rem; }	.analytics .error { margin: 0.6rem 0 0; }
 </style>

@@ -66,13 +66,23 @@ try {
 
 	// ── Ustawienia → Podsumowanie roku (#296) ───────────────────────────
 	const settings = (await admin.req('/panel/settings')).text;
-	ok(settings.includes('Podsumowanie roku') && settings.includes('Bez daty') && settings.includes('Wyślij mail testowy do mnie'), 'Ustawienia: karta „Podsumowanie roku”');
+	ok(settings.includes('Podsumowanie roku') && settings.includes('Wyślij mail testowy do mnie'), 'Ustawienia: karta „Podsumowanie roku”');
+	// #302: przełącznik „Udostępnij autorom” – domyślnie wyłączony.
+	ok(settings.includes(`Udostępnij autorom podsumowanie ${year}`) && settings.includes('Wyłączone – autorzy nic nie widzą'), 'Ustawienia: przełącznik domyślnie wyłączony');
+	ok((await author.req('/panel/settings', { method: 'POST', form: { section: 'summaryShare', enabled: 'on' } })).status === 403, 'autor: przełącznik → 403');
+	ok((await author.req('/panel/settings', { method: 'POST', form: { section: 'summaryRetry' } })).status === 403, 'autor: ponowna wysyłka → 403');
 	ok((await author.req('/panel/settings', { method: 'POST', form: { section: 'summary', date: `${year}-12-31` } })).status === 403, 'autor: zapis daty → 403');
 	const pastDate = await admin.req('/panel/settings', { method: 'POST', form: { section: 'summary', date: `${past}-12-31` } });
 	ok(pastDate.status === 400 && pastDate.text.includes(`Wybierz dzień z ${year} roku.`), `data z innego roku → 400 (${pastDate.status})`);
 	const saved = await admin.req('/panel/settings', { method: 'POST', form: { section: 'summary', date: `${year}-12-31` } });
-	ok(saved.status === 200 && (await admin.req('/panel/settings')).text.includes(`Zaplanowane na 31 grudnia ${year}, 10:00`), 'zapis daty → „Zaplanowane na …”');
-	ok((await author.req(me(year))).status === 403, 'autor: zaplanowane, ale nieopublikowane → 403');
+	ok(saved.status === 200 && (await admin.req('/panel/settings')).text.includes('Wyłączone – autorzy nic nie widzą'), 'zapis daty przy wyłączonym przełączniku → nadal „Wyłączone”');
+	const shareOn = await admin.req('/panel/settings', { method: 'POST', form: { section: 'summaryShare', enabled: 'on' } });
+	ok(shareOn.status === 200 && (await admin.req('/panel/settings')).text.includes(`Zaplanowane na 31 grudnia ${year}, 10:00`), 'włączenie przełącznika → „Zaplanowane na …”');
+	const notYet = await author.req(me(year));
+	ok(notYet.status === 403 && notYet.text.includes(`Podsumowanie ${year} roku jest niedostępne.`), 'autor: zaplanowane, ale nieopublikowane → 403 z komunikatem');
+	const retryEarly = await admin.req('/panel/settings', { method: 'POST', form: { section: 'summaryRetry' } });
+	ok(retryEarly.status === 400, `ponowna wysyłka przed publikacją → 400 (${retryEarly.status})`);
+	ok((await admin.req('/panel/settings', { method: 'POST', form: { section: 'summaryShare' } })).status === 200, 'wyłączenie przełącznika');
 	// Bez konfiguracji SendGrid mail testowy nie wychodzi – komunikat zamiast błędu serwera.
 	const testMail = await admin.req('/panel/settings', { method: 'POST', form: { section: 'summaryTest' } });
 	ok(testMail.status === 400 && testMail.text.includes('Nie udało się wysłać maila'), `mail testowy bez SendGrid → komunikat (${testMail.status})`);

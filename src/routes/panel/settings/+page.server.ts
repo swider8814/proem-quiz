@@ -8,7 +8,7 @@ import { mediaUsage } from '#lib/server/media.js';
 import { activeAdmins, setTicketRecipients } from '#lib/server/support.js';
 import { ACCESS_REQUEST_LIMITS, accessRequestDomains, accessRequestsEnabled, setAccessRequestSettings } from '#lib/server/access-requests.js';
 import { ANALYTICS_LIMITS, analyticsSettings, setAnalyticsSettings } from '#lib/server/analytics.js';
-import { sendTestSummaryMail, setSummaryDate, summaryStatus } from '#lib/server/summary-publish.js';
+import { retryUnsentMails, runSummarySchedule, sendTestSummaryMail, setSummaryDate, shareSummary, summaryStatus } from '#lib/server/summary-publish.js';
 import { warsawDay, warsawYear } from '#lib/server/summary.js';
 
 const requireAdmin = (locals: App.Locals) => {
@@ -77,6 +77,22 @@ export const actions: Actions = {
 			const u = locals.user!;
 			const sent = await sendTestSummaryMail({ email: u.email, name: u.name, locale: u.locale });
 			return sent ? { ysTestSent: S.ys.testSent(u.email) } : fail(400, { ysTestError: S.ys.testFailed });
+		}
+		// „Udostępnij autorom podsumowanie {rok}” (#302). Po dacie publikacja od razu – tylko po potwierdzeniu w oknie
+		// (publishNow=yes); strona sprzed 10:00 bez potwierdzenia dostaje komunikat zamiast publikacji.
+		if (section === 'summaryShare') {
+			const on = f.get('enabled') === 'on';
+			const r = shareSummary(on, f.get('publishNow') === 'yes');
+			if (!r.ok) return fail(400, { ysShareError: S.ys.confirmNeeded });
+			// Publikacja jest już zapisana; maile wychodzą w tle (krok harmonogramu nie rzuca wyjątków).
+			if (on) runSummarySchedule().catch(() => {});
+			return { savedShare: true };
+		}
+		if (section === 'summaryRetry') {
+			const r = retryUnsentMails(warsawYear(new Date()));
+			if (!r.ok) return fail(400, { ysRetryError: r.error === 'notShared' ? S.ys.retryOff : panelDict(locals.lang).err.invalid });
+			if (r.queued) runSummarySchedule().catch(() => {});
+			return { ysRetried: S.ys.retryDone(r.queued) };
 		}
 		if (section !== 'tickets') return fail(400, { error: panelDict(locals.lang).err.invalid });
 		const ids = f.getAll('recipient').filter((v): v is string => typeof v === 'string');
