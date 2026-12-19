@@ -395,32 +395,35 @@ export const HELP: HelpSection[] = [
 		id: 'reports',
 		pl: {
 			title: 'Raporty i udostępnianie',
-			summary: 'Wyniki po grze, arkusz CSV i quizy wspólne z innymi.',
+			summary: 'Wyniki po grze, arkusz CSV, quizy wspólne z innymi i podsumowanie roku.',
 			steps: [
 				'Po każdej grze raport zapisuje się sam: **Raporty** przy quizie. Zobaczysz wyniki i które pytania były najtrudniejsze.',
 				'**Pobierz arkusz (CSV dla Excela)** – wyniki do dalszej pracy.',
 				'Raporty zawierają tylko nicki graczy i znikają automatycznie po 90 dniach.',
-				'**Udostępnij** w edytorze daje innej osobie dostęp do quizu: **może prowadzić grę** (bez zmieniania pytań) albo **może edytować i prowadzić**.'
+				'**Udostępnij** w edytorze daje innej osobie dostęp do quizu: **może prowadzić grę** (bez zmieniania pytań) albo **może edytować i prowadzić**.',
+				'Kiedy Twoje podsumowanie roku jest gotowe, nad listą quizów widać belkę z przyciskiem **Obejrzyj**. Zostaje do 31 grudnia, chyba że schowasz ją krzyżykiem. Wszystkie Twoje podsumowania znajdziesz też w **Moje konto → Twoje podsumowania**.'
 			]
 		},
 		en: {
 			title: 'Reports and sharing',
-			summary: 'Results after a game, CSV sheet and quizzes shared with others.',
+			summary: 'Results after a game, CSV sheet, quizzes shared with others and the year summary.',
 			steps: [
 				'A report is saved automatically after every game: **Reports** next to the quiz. You will see the results and which questions were the hardest.',
 				'**Download spreadsheet (CSV for Excel)** – results for further work.',
 				'Reports contain only player nicknames and are deleted automatically after 90 days.',
-				'**Share** in the editor gives another person access to the quiz: **can host the game** (without changing questions) or **can edit and host**.'
+				'**Share** in the editor gives another person access to the quiz: **can host the game** (without changing questions) or **can edit and host**.',
+				'When your year summary is ready, a banner with a **Watch** button appears above the quiz list. It stays until 31 December unless you hide it with the cross. All your summaries are also in **My account → Your summaries**.'
 			]
 		},
 		uk: {
 			title: 'Звіти й спільний доступ',
-			summary: 'Результати після гри, таблиця CSV і вікторини, спільні з іншими.',
+			summary: 'Результати після гри, таблиця CSV, вікторини, спільні з іншими, і підсумок року.',
 			steps: [
 				'Після кожної гри звіт зберігається сам: **Звіти** біля вікторини. Ви побачите результати й те, які питання були найскладнішими.',
 				'**Завантажити таблицю (CSV для Excel)** – результати для подальшої роботи.',
 				'Звіти містять лише нікнейми гравців і автоматично зникають через 90 днів.',
-				'**Поділитися** в редакторі дає іншій людині доступ до вікторини: **може проводити гру** (без зміни питань) або **може редагувати й проводити**.'
+				'**Поділитися** в редакторі дає іншій людині доступ до вікторини: **може проводити гру** (без зміни питань) або **може редагувати й проводити**.',
+				'Коли ваш підсумок року готовий, над списком вікторин з’являється банер із кнопкою **Переглянути**. Він залишається до 31 грудня, якщо ви не сховаєте його хрестиком. Усі ваші підсумки є також у **Мій обліковий запис → Ваші підсумки**.'
 			]
 		}
 	},

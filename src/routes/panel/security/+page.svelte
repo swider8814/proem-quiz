@@ -3,6 +3,7 @@
 	import { send } from '#lib/forms.js';
 	import { page } from '$app/state';
 	import { panelDict } from '#lib/i18n/panel.js';
+	import Icon from '#lib/Icon.svelte';
 	let { data, form } = $props();
 	const t = $derived(panelDict(page.data.lang));
 </script>
@@ -49,6 +50,18 @@
 	{/if}
 </div>
 
+{#if data.summaryYears.length}
+	<div class="card">
+		<h2>{t.security.summaries}</h2>
+		<ul class="years">
+			{#each data.summaryYears as y (y)}
+				<!-- Strzałka: chevron-down z Lucide obrócony o -90° (= chevron-right). -->
+				<li><a href="/panel/summary/{y}/me">{t.security.summaryYear(y)}<span class="chev"><Icon name="chevronDown" weight={2} /></span></a></li>
+			{/each}
+		</ul>
+	</div>
+{/if}
+
 {#if data.mail}
 	<div class="card">
 		<h2>{t.security.password}</h2>
@@ -66,4 +79,9 @@
 	.meter { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-bottom: 1rem; }
 	.meter span { height: 0.6rem; border-radius: 3px; background: var(--line-strong); }
 	.meter span.on { background: var(--accent); }
+	.years { list-style: none; margin: 0; padding: 0; }
+	.years li + li { border-top: 1px solid var(--line-strong); }
+	.years a { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 52px; color: var(--text); font-weight: 600; text-decoration: none; }
+	@media (hover: hover) { .years a:hover { text-decoration: underline; } }
+	.chev { display: flex; font-size: 1.25rem; color: var(--muted, currentColor); transform: rotate(-90deg); }
 </style>

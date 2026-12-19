@@ -394,6 +394,20 @@ export const summaryMails = sqliteTable(
 	(t) => [primaryKey({ columns: [t.year, t.userId] })]
 );
 
+/** Belka „Twoje podsumowanie jest gotowe” w panelu (#297): kiedy autor obejrzał podsumowanie roku i kiedy schował belkę. */
+export const summaryViews = sqliteTable(
+	'summary_views',
+	{
+		year: integer('year').notNull(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		seenAt: integer('seen_at', { mode: 'timestamp_ms' }),
+		hiddenAt: integer('hidden_at', { mode: 'timestamp_ms' })
+	},
+	(t) => [primaryKey({ columns: [t.year, t.userId] })]
+);
+
 // ── Historia wersji quizu ───────────────────────────────────────────────
 // Stan quizu PO zapisie (tytuł, ustawienia, pytania). Autozapisy tej samej osoby w ciągu kilku minut
 // łączą się w jedną wersję (aktualizowana jest ostatnia), żeby historia nie puchła od zapisów co parę sekund.

@@ -25,7 +25,8 @@ export const E2E_TESTS = [
 	'analytics-embed.test.mjs',
 	'summary.test.mjs',
 	'summary-stories.test.mjs',
-	'summary-author.test.mjs'
+	'summary-author.test.mjs',
+	'summary-banner.test.mjs'
 ];
 
 if (isMain(import.meta.url)) {
