@@ -237,7 +237,13 @@ const pl = {
 		summaryWatch: 'Obejrzyj',
 		summaryRewatch: 'Obejrzyj ponownie',
 		summaryApp: 'Podsumowanie aplikacji',
-		summaryHide: 'Ukryj do końca roku'
+		summaryHide: 'Ukryj do końca roku',
+		// Podgląd belki dla admina (#310).
+		summaryPreview: 'Podgląd',
+		summaryPreviewVariant: 'Wersja belki',
+		summaryPreviewBefore: 'Przed obejrzeniem',
+		summaryPreviewAfter: 'Po obejrzeniu',
+		summaryPreviewClose: 'Zamknij podgląd'
 	},
 	editor: {
 		title: 'Edytor',
@@ -824,6 +830,8 @@ const pl = {
 			noMail: 'E-maile nie są skonfigurowane: podsumowanie się opublikuje, ale maile nie wyjdą.',
 			test: 'Wyślij mail testowy do mnie',
 			testHint: 'Dostaniesz taki sam mail jak autorzy, z linkiem do Twojego podsumowania. Działa też przed publikacją – administrator widzi podsumowania zawsze.',
+			bannerPreview: 'Podgląd belki',
+			bannerPreviewHint: 'Zobaczysz nad listą quizów belkę taką, jaką zobaczą autorzy. Podgląd widzisz tylko Ty, także przed publikacją.',
 			testSent: (email: string) => `Wysłano mail na ${email}.`,
 			testFailed: 'Nie udało się wysłać maila. Sprawdź kartę E-maile (SendGrid).',
 			badDate: 'Wpisz poprawną datę.',
@@ -1360,7 +1368,12 @@ const en: PanelDict = {
 		summaryWatch: 'Watch',
 		summaryRewatch: 'Watch again',
 		summaryApp: 'App summary',
-		summaryHide: 'Hide until the end of the year'
+		summaryHide: 'Hide until the end of the year',
+		summaryPreview: 'Preview',
+		summaryPreviewVariant: 'Banner version',
+		summaryPreviewBefore: 'Before watching',
+		summaryPreviewAfter: 'After watching',
+		summaryPreviewClose: 'Close preview'
 	},
 	editor: {
 		title: 'Editor',
@@ -1938,6 +1951,8 @@ const en: PanelDict = {
 			noMail: 'Email is not set up: the summary will be published, but no emails will go out.',
 			test: 'Send me a test email',
 			testHint: 'You get the same email as authors, with a link to your own summary. It works before publication too – administrators can always see summaries.',
+			bannerPreview: 'Banner preview',
+			bannerPreviewHint: 'See the banner above the quiz list as authors will see it. Only you see the preview, also before publication.',
 			testSent: (email: string) => `Email sent to ${email}.`,
 			testFailed: 'The email could not be sent. Check the Emails (SendGrid) card.',
 			badDate: 'Enter a valid date.',
@@ -2472,7 +2487,12 @@ const uk: PanelDict = {
 		summaryWatch: 'Переглянути',
 		summaryRewatch: 'Переглянути ще раз',
 		summaryApp: 'Підсумок застосунку',
-		summaryHide: 'Сховати до кінця року'
+		summaryHide: 'Сховати до кінця року',
+		summaryPreview: 'Попередній перегляд',
+		summaryPreviewVariant: 'Версія банера',
+		summaryPreviewBefore: 'До перегляду',
+		summaryPreviewAfter: 'Після перегляду',
+		summaryPreviewClose: 'Закрити попередній перегляд'
 	},
 	editor: {
 		title: 'Редактор',
@@ -3052,6 +3072,8 @@ const uk: PanelDict = {
 			noMail: 'Листи не налаштовано: підсумок буде опубліковано, але листи не надійдуть.',
 			test: 'Надіслати тестовий лист мені',
 			testHint: 'Ви отримаєте такий самий лист, як автори, з посиланням на ваш підсумок. Працює й до публікації – адміністратор бачить підсумки завжди.',
+			bannerPreview: 'Попередній перегляд банера',
+			bannerPreviewHint: 'Ви побачите над списком вікторин банер таким, яким його побачать автори. Попередній перегляд бачите лише ви, також до публікації.',
 			testSent: (email: string) => `Лист надіслано на ${email}.`,
 			testFailed: 'Не вдалося надіслати лист. Перевірте картку Листи (SendGrid).',
 			badDate: 'Введіть правильну дату.',
