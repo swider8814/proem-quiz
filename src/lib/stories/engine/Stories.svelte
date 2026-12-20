@@ -2,20 +2,23 @@
 	/**
 	 * Silnik stories (wspólny dla wszystkich wydań): slajd 9:16, paski postępu, auto-przejście, dotyk
 	 * (lewa ⅓ wstecz, reszta dalej, przytrzymanie = pauza), strzałki i klawisze, przejście kołem od miejsca
-	 * dotknięcia, rozmyte tło w kolorach slajdu, prefers-reduced-motion. Bez kolorów, tekstów i treści slajdów –
+	 * dotknięcia, rozmyte tło w kolorach slajdu, prefers-reduced-motion, dźwięk wydania z wyciszeniem (sound.ts). Bez kolorów, tekstów i treści slajdów –
 	 * te daje wydanie (src/lib/stories/editions/<rok>/).
 	 * Każde wejście na slajd montuje jego treść od nowa, więc animacje wejścia (CSS) zaczynają się od początku.
 	 */
 	import { onMount, type Component } from 'svelte';
 	import Icon from '#lib/Icon.svelte';
 	import type { StoryApi, StoryLabels, StorySlide } from './types.js';
+	import { createStorySound, readMuted, writeMuted, type StorySound, type StorySounds } from './sound.js';
 
-	let { slides, Slide, labels, title, closeHref }: {
+	let { slides, Slide, labels, title, closeHref, sounds }: {
 		slides: S[];
 		Slide: Component<{ slide: S; api: StoryApi }>;
 		labels: StoryLabels;
 		title: string;
 		closeHref: string;
+		/** Dźwięki wydania (#309); bez nich – cisza i bez przycisku wyciszenia. */
+		sounds?: StorySounds;
 	} = $props();
 
 	const HOLD_MS = 220;
@@ -37,11 +40,16 @@
 	let outTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const slide = $derived(slides[cur] ?? slides[0]);
+	// Dźwięk startuje dopiero w onMount (na serwerze go nie ma) i gra po pierwszym geście (patrz gesture()).
+	const hasSound = $derived(!!sounds && Object.values(sounds).some(Boolean));
+	let muted = $state(false);
+	let snd: StorySound | null = null;
 	const api: StoryApi = {
 		go: (i) => show(i),
 		get paused() {
 			return paused;
-		}
+		},
+		tick: () => snd?.play('tick')
 	};
 
 	function setPause(p: boolean) {
@@ -49,7 +57,16 @@
 		if (p) elapsed += performance.now() - t0;
 		else t0 = performance.now();
 		paused = p;
+		snd?.duck(p);
 	}
+
+	function toggleMute() {
+		muted = !muted;
+		writeMuted(muted);
+		snd?.setMuted(muted);
+	}
+	/** Pierwszy gest uruchamia dźwięk (iOS blokuje autoodtwarzanie); kolejne budzą AudioContext, jeśli system go wstrzymał. */
+	const gesture = () => snd?.unlock();
 
 	function show(i: number, at?: { x: number; y: number }) {
 		i = Math.max(0, Math.min(slides.length - 1, i));
@@ -68,7 +85,10 @@
 		const fa = document.activeElement;
 		if (phone && fa instanceof HTMLElement && fa !== phone && phone.contains(fa) && fa.closest('.slide')) phone.focus({ preventScroll: true });
 		cur = i;
+		if (paused) snd?.duck(false);
 		paused = false;
+		snd?.play('slide');
+		if (i === slides.length - 1) snd?.play('finale');
 		elapsed = 0;
 		progress = 0;
 		t0 = performance.now();
@@ -83,6 +103,14 @@
 		const onMq = () => (reduced = mq.matches);
 		onMq();
 		mq.addEventListener('change', onMq);
+		if (hasSound) {
+			muted = readMuted();
+			snd = createStorySound(sounds, muted);
+			snd.setHidden(document.hidden);
+		}
+		// Faza przechwytywania: dźwięk rusza, zanim dotknięcie zmieni slajd (szum przejścia gra już przy pierwszym).
+		const opts = { capture: true };
+		for (const ev of ['pointerup', 'click', 'keydown', 'touchend'] as const) window.addEventListener(ev, gesture, opts);
 		t0 = performance.now();
 		let raf = requestAnimationFrame(function tick(now) {
 			const dur = slides[cur]?.duration ?? 0;
@@ -95,6 +123,7 @@
 		});
 		// Karta w tle: zatrzymuje się tylko licznik slajdu (animacje CSS przeglądarka wstrzymuje sama).
 		const onVis = () => {
+			snd?.setHidden(document.hidden);
 			if (paused) return;
 			if (document.hidden) elapsed += performance.now() - t0;
 			else t0 = performance.now();
@@ -106,6 +135,10 @@
 			clearTimeout(holdT);
 			mq.removeEventListener('change', onMq);
 			document.removeEventListener('visibilitychange', onVis);
+			for (const ev of ['pointerup', 'click', 'keydown', 'touchend'] as const) window.removeEventListener(ev, gesture, opts);
+			// Zamknięcie (X) i przejście na inną stronę: muzyka płynnie cichnie i staje.
+			snd?.stop();
+			snd = null;
 		};
 	});
 
@@ -189,6 +222,9 @@
 			<div class="top" style:color={slide?.fg}>
 				<span class="brand"><img src="/icons/icon.svg" alt="" width="24" height="24" />{title}</span>
 				<span class="acts">
+					{#if hasSound}
+						<button class="ib mute" type="button" aria-label={muted ? labels.unmute : labels.mute} data-muted={muted ? 'true' : 'false'} onclick={toggleMute}><Icon name={muted ? 'soundOff' : 'sound'} size="20px" /></button>
+					{/if}
 					<button class="ib" type="button" aria-label={paused ? labels.resume : labels.pause} onclick={() => setPause(!paused)}><Icon name={paused ? 'play' : 'pause'} size="20px" /></button>
 					<a class="ib" href={closeHref} aria-label={labels.close}><Icon name="close" size="22px" /></a>
 				</span>

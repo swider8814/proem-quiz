@@ -553,6 +553,13 @@ export function slides2026(s: YearSummary, lang: PanelLang): Slide2026[] {
 const edition: Edition<Slide2026> = {
 	year: 2026,
 	slides: slides2026,
-	component: () => import('./Slide.svelte')
+	component: () => import('./Slide.svelte'),
+	// Muzyka i efekty tego wydania (#309, źródła: static/sounds/ZRODLA.txt); fanfara wspólna z podium gry.
+	sounds: {
+		music: '/sounds/podsumowanie-2026/music.mp3',
+		slide: '/sounds/podsumowanie-2026/slide.mp3',
+		tick: '/sounds/podsumowanie-2026/tick.mp3',
+		finale: '/sounds/podium-fanfare.mp3'
+	}
 };
 export default edition;

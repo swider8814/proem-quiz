@@ -7,15 +7,16 @@
 	const L = $derived(S.stories);
 	const s = $derived(data.summary);
 	const lang = $derived(isPanelLang(data.lang) ? data.lang : 'pl');
-	const slides = $derived(data.Slide ? editionFor(data.edition).slides(s, lang) : []);
+	const edition = $derived(editionFor(data.edition));
+	const slides = $derived(data.Slide ? edition.slides(s, lang) : []);
 	const back = $derived(`/panel/summary?year=${s.year}`);
-	const labels = $derived({ region: L.region(s.year), roledescription: L.roledescription, prev: L.prev, next: L.next, pause: L.pause, resume: L.resume, close: L.close });
+	const labels = $derived({ region: L.region(s.year), roledescription: L.roledescription, prev: L.prev, next: L.next, pause: L.pause, resume: L.resume, close: L.close, mute: L.mute, unmute: L.unmute });
 </script>
 
 <svelte:head><title>{L.region(s.year)} · Proem Quiz</title></svelte:head>
 
 {#if data.Slide && slides.length}
-	<Stories {slides} Slide={data.Slide} {labels} title="Proem Quiz · {s.year}" closeHref={back} />
+	<Stories {slides} Slide={data.Slide} {labels} title="Proem Quiz · {s.year}" closeHref={back} sounds={edition.sounds} />
 {:else}
 	<div class="empty">
 		<p>{S.empty(s.year)}</p>
