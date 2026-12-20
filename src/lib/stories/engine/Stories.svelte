@@ -58,7 +58,7 @@
 		if (p) elapsed += performance.now() - t0;
 		else t0 = performance.now();
 		paused = p;
-		snd?.duck(p);
+		snd?.hold(p);
 	}
 
 	function toggleMute() {
@@ -86,7 +86,7 @@
 		const fa = document.activeElement;
 		if (phone && fa instanceof HTMLElement && fa !== phone && phone.contains(fa) && fa.closest('.slide')) phone.focus({ preventScroll: true });
 		cur = i;
-		if (paused) snd?.duck(false);
+		if (paused) snd?.hold(false);
 		paused = false;
 		snd?.play('slide');
 		if (i === slides.length - 1) snd?.play('finale');

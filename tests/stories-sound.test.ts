@@ -1,9 +1,9 @@
 // Dźwięk podsumowania w formie stories (#309): wydanie bez sounds nic nie tworzy, wyciszenie zapisuje się
-// i odczytuje z localStorage (także gdy localStorage rzuca), muzyka rusza po pierwszym geście, pauza ją ścisza,
+// i odczytuje z localStorage (także gdy localStorage rzuca), muzyka rusza po pierwszym geście, przytrzymanie zatrzymuje muzykę i efekty,
 // zamknięcie wycisza i zatrzymuje, wyciszenie blokuje efekty. Przeglądarkę zastępuje podstawione środowisko.
 //   node tests/run-unit.mjs stories-sound.test.ts
 const { ok, finish } = await import('./_helpers.mjs');
-const { createStorySound, readMuted, writeMuted, MUTE_KEY, MUSIC_VOLUME, MUSIC_DUCKED } = await import('../src/lib/stories/engine/sound.ts');
+const { createStorySound, readMuted, writeMuted, MUTE_KEY, MUSIC_VOLUME, FX_VOLUME } = await import('../src/lib/stories/engine/sound.ts');
 const { EDITIONS } = await import('../src/lib/stories/editions/index.ts');
 type SoundEnv = import('../src/lib/stories/engine/sound.ts').SoundEnv;
 
@@ -36,7 +36,9 @@ function fakeEnv() {
 		createMediaElementSource() { return { connect() {} }; },
 		createBufferSource() { return { buffer: null as unknown, onended: null as (() => void) | null, connect() {}, start() { count.played++; }, stop() { count.stopped++; } }; },
 		decodeAudioData: async () => ({ decoded: true }),
-		resume: async () => {},
+		state: 'running',
+		resume: async () => { ctx.state = 'running'; },
+		suspend: async () => { ctx.state = 'suspended'; },
 		close: async () => { count.closed++; }
 	};
 	const env: SoundEnv = {
@@ -46,7 +48,7 @@ function fakeEnv() {
 		later: (fn) => void timers.push(fn)
 	};
 	const flush = () => { while (timers.length) timers.shift()!(); };
-	return { env, count, music, gains, flush };
+	return { env, count, music, gains, flush, ctx };
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
@@ -56,7 +58,7 @@ for (const sounds of [undefined, {}, { music: '' }]) {
 	const s = createStorySound(sounds, false, f.env);
 	s.unlock();
 	s.play('slide'); s.play('tick'); s.play('finale');
-	s.duck(true); s.setMuted(true); s.setHidden(true); s.stop();
+	s.hold(true); s.setMuted(true); s.setHidden(true); s.stop();
 	ok(f.count.audio === 0 && f.count.context === 0 && f.count.load === 0, `bez dźwięków (${JSON.stringify(sounds)}): nic nie powstaje`);
 }
 
@@ -83,10 +85,23 @@ for (const ed of EDITIONS) {
 	s.play('slide');
 	s.play('finale');
 	ok(f.count.played === 2, 'efekty grają po załadowaniu');
-	s.duck(true);
-	ok(mg.target === MUSIC_DUCKED, `pauza ścisza do ${MUSIC_DUCKED}`);
-	s.duck(false);
-	ok(mg.target === MUSIC_VOLUME, 'puszczenie przywraca głośność');
+	const fx = f.gains[0];
+	s.hold(true);
+	ok(mg.target === 0 && fx.target === 0, 'przytrzymanie: muzyka i efekty szybko cichną');
+	f.flush();
+	await settle();
+	ok(f.music.paused && f.ctx.state === 'suspended', 'przytrzymanie: muzyka stoi, AudioContext wstrzymany (fanfara stoi)');
+	s.unlock();
+	await settle();
+	ok(f.ctx.state === 'suspended', 'gest w trakcie przytrzymania nie wznawia dźwięku');
+	s.hold(false);
+	await settle();
+	ok(!f.music.paused && mg.target === MUSIC_VOLUME && fx.target === FX_VOLUME && f.ctx.state === 'running', 'puszczenie: muzyka i efekty grają dalej');
+	s.hold(true);
+	s.hold(false);
+	f.flush();
+	await settle();
+	ok(f.ctx.state === 'running' && !f.music.paused, 'szybkie puszczenie: opóźnione wstrzymanie nic nie zatrzymuje');
 	s.setMuted(true);
 	s.play('tick');
 	ok(f.count.played === 2, 'wyciszenie: efekty nie grają');

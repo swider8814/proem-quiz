@@ -1,18 +1,20 @@
 // Dźwięk stories (#309): muzyka w pętli i ciche efekty (slajd, tyknięcie licznika, fanfara w finale).
 // Bez Svelte, żeby dało się to sprawdzić w teście jednostkowym (tests/stories-sound.test.ts) z podstawionym środowiskiem.
 // Głośność przez Web Audio (GainNode): na iOS HTMLAudioElement.volume jest tylko do odczytu, więc wyciszanie
-// i ściszanie w pauzie inaczej by nie działały. Każdy błąd (brak pliku, blokada odtwarzania) kończy się ciszą.
+// i płynne zatrzymanie w pauzie inaczej by nie działały. Każdy błąd (brak pliku, blokada odtwarzania) kończy się ciszą.
 
 /** Adresy plików dźwięków wydania (np. /sounds/podsumowanie-2026/music.mp3). Każdy opcjonalny. */
 export type StorySounds = { music?: string; slide?: string; tick?: string; finale?: string };
 export type StoryEffect = 'slide' | 'tick' | 'finale';
 
 export const MUSIC_VOLUME = 0.5;
-export const MUSIC_DUCKED = 0.15;
 export const FX_VOLUME = 0.35;
 const FADE_IN = 1;
 const FADE_OUT = 0.6;
 const DUCK = 0.3;
+/** Przytrzymanie slajdu: dźwięk szybko cichnie i staje, a po puszczeniu wraca od tego samego miejsca. */
+const HOLD = 0.12;
+const RESUME = 0.3;
 
 /** Klucz w localStorage: wybór wyciszenia wspólny dla wszystkich podsumowań na tym urządzeniu. */
 export const MUTE_KEY = 'pq-stories-muted';
@@ -63,6 +65,7 @@ export type ContextLike = {
 	createBufferSource(): SourceLike;
 	decodeAudioData(data: ArrayBuffer): Promise<unknown>;
 	resume?(): Promise<void>;
+	suspend?(): Promise<void>;
 	close?(): Promise<void>;
 };
 export type SoundEnv = {
@@ -89,8 +92,8 @@ export type StorySound = {
 	/** Wywołać w obsłudze gestu (dotknięcie, klik, klawisz): pierwszy gest uruchamia dźwięk (iOS blokuje autoodtwarzanie). */
 	unlock(): void;
 	setMuted(m: boolean): void;
-	/** Pauza slajdu: muzyka ciszej, puszczenie przywraca. */
-	duck(d: boolean): void;
+	/** Przytrzymanie slajdu: muzyka i efekty (np. fanfara) stają, puszczenie wznawia je od tego samego miejsca. */
+	hold(h: boolean): void;
 	/** Karta ukryta: muzyka stoi. */
 	setHidden(h: boolean): void;
 	play(e: StoryEffect): void;
@@ -101,12 +104,14 @@ export type StorySound = {
 /** Bez sounds (albo bez żadnego pliku) – nic nie tworzy i nic nie gra. */
 export function createStorySound(sounds: StorySounds | undefined, muted: boolean, env: SoundEnv = browserEnv()): StorySound {
 	const on = !!sounds && Object.values(sounds).some((v) => typeof v === 'string' && v !== '');
-	let started = false, stopped = false, ducked = false, hidden = false;
+	let started = false, stopped = false, held = false, hidden = false;
 	let ctx: ContextLike | null = null;
 	let fx: GainLike | null = null, mg: GainLike | null = null;
 	let music: MusicLike | null = null;
 	/** Ile razy muzyka miała stanąć – opóźnione pause() po wyciszeniu sprawdza, czy nikt jej w międzyczasie nie wznowił. */
 	let gen = 0;
+	/** Jak gen, dla przytrzymania: opóźnione suspend() nie zatrzyma dźwięku, jeśli w międzyczasie puszczono slajd. */
+	let holdGen = 0;
 	const buffers = new Map<StoryEffect, unknown>();
 	/** Efekty, które jeszcze grają (np. fanfara) – wyciszenie, ukrycie karty i zamknięcie zatrzymują je od razu. */
 	const active = new Set<SourceLike>();
@@ -128,9 +133,9 @@ export function createStorySound(sounds: StorySounds | undefined, muted: boolean
 		p.setValueAtTime(p.value, t);
 		p.linearRampToValueAtTime(v, t + s);
 	};
-	const want = () => !!music && !muted && !hidden && !stopped;
+	const want = () => !!music && !muted && !hidden && !stopped && !held;
 
-	function syncMusic(fade = FADE_OUT) {
+	function syncMusic(fade = FADE_OUT, fadeIn = FADE_IN) {
 		if (!music || !mg) return;
 		try {
 			if (want()) {
@@ -138,8 +143,8 @@ export function createStorySound(sounds: StorySounds | undefined, muted: boolean
 				if (music.paused) {
 					mg.gain.value = 0;
 					void Promise.resolve(music.play()).catch(() => {});
-					ramp(mg, ducked ? MUSIC_DUCKED : MUSIC_VOLUME, FADE_IN);
-				} else ramp(mg, ducked ? MUSIC_DUCKED : MUSIC_VOLUME, DUCK);
+					ramp(mg, MUSIC_VOLUME, fadeIn);
+				} else ramp(mg, MUSIC_VOLUME, DUCK);
 			} else if (!music.paused) {
 				const my = ++gen;
 				if (hidden) {
@@ -160,7 +165,7 @@ export function createStorySound(sounds: StorySounds | undefined, muted: boolean
 		unlock() {
 			if (!on || stopped) return;
 			if (started) {
-				void ctx?.resume?.().catch(() => {});
+				if (!held) void ctx?.resume?.().catch(() => {});
 				return;
 			}
 			started = true;
@@ -196,15 +201,27 @@ export function createStorySound(sounds: StorySounds | undefined, muted: boolean
 			if (m) stopEffects();
 			syncMusic(DUCK);
 		},
-		duck(d) {
-			if (d === ducked) return;
-			ducked = d;
-			syncMusic();
+		hold(h) {
+			if (h === held) return;
+			held = h;
+			const my = ++holdGen;
+			if (h) {
+				if (fx) ramp(fx, 0, HOLD);
+				syncMusic(HOLD);
+				// Po wyciszeniu wstrzymujemy cały AudioContext: grająca fanfara stoi i po puszczeniu gra dalej.
+				env.later(() => {
+					if (my === holdGen && held && !stopped) void ctx?.suspend?.().catch(() => {});
+				}, HOLD * 1000 + 60);
+			} else {
+				if (!stopped) void ctx?.resume?.().catch(() => {});
+				if (fx) ramp(fx, FX_VOLUME, HOLD);
+				syncMusic(FADE_OUT, RESUME);
+			}
 		},
 		setHidden(h) {
 			hidden = h;
 			if (h) stopEffects();
-			if (!h) void ctx?.resume?.().catch(() => {});
+			if (!h && !held) void ctx?.resume?.().catch(() => {});
 			syncMusic();
 		},
 		play(e) {
