@@ -39,12 +39,22 @@ export function writeMuted(muted: boolean, storage: () => StorageLike | null = b
 	}
 }
 
+/**
+ * Tyknięcie licznika dla slajdu o numerze index. Stories montuje treść wszystkich slajdów naraz (ukryte liczą dalej),
+ * więc tyknięcie gra tylko wtedy, gdy ten slajd jest bieżący.
+ */
+export function slideTick(index: number, current: () => number, play: () => void): () => void {
+	return () => {
+		if (index === current()) play();
+	};
+}
+
 // Minimalne typy tego, czego używamy z przeglądarki (test podstawia własne obiekty).
 type ParamLike = { value: number; cancelScheduledValues(t: number): unknown; setValueAtTime(v: number, t: number): unknown; linearRampToValueAtTime(v: number, t: number): unknown };
 type NodeLike = { connect(n: unknown): unknown };
 type GainLike = NodeLike & { gain: ParamLike };
 type MusicLike = { loop: boolean; preload: string; paused: boolean; play(): Promise<void> | void; pause(): void };
-type SourceLike = NodeLike & { buffer: unknown; start(): void };
+type SourceLike = NodeLike & { buffer: unknown; start(): void; stop?(): void; onended?: (() => void) | null };
 export type ContextLike = {
 	currentTime: number;
 	destination: unknown;
@@ -98,6 +108,18 @@ export function createStorySound(sounds: StorySounds | undefined, muted: boolean
 	/** Ile razy muzyka miała stanąć – opóźnione pause() po wyciszeniu sprawdza, czy nikt jej w międzyczasie nie wznowił. */
 	let gen = 0;
 	const buffers = new Map<StoryEffect, unknown>();
+	/** Efekty, które jeszcze grają (np. fanfara) – wyciszenie, ukrycie karty i zamknięcie zatrzymują je od razu. */
+	const active = new Set<SourceLike>();
+	function stopEffects() {
+		for (const s of active) {
+			try {
+				s.stop?.();
+			} catch {
+				/* już stoi */
+			}
+		}
+		active.clear();
+	}
 
 	const ramp = (g: GainLike, v: number, s: number) => {
 		if (!ctx) return;
@@ -171,6 +193,7 @@ export function createStorySound(sounds: StorySounds | undefined, muted: boolean
 		},
 		setMuted(m) {
 			muted = m;
+			if (m) stopEffects();
 			syncMusic(DUCK);
 		},
 		duck(d) {
@@ -180,6 +203,7 @@ export function createStorySound(sounds: StorySounds | undefined, muted: boolean
 		},
 		setHidden(h) {
 			hidden = h;
+			if (h) stopEffects();
 			if (!h) void ctx?.resume?.().catch(() => {});
 			syncMusic();
 		},
@@ -190,7 +214,9 @@ export function createStorySound(sounds: StorySounds | undefined, muted: boolean
 				const s = ctx.createBufferSource();
 				s.buffer = b;
 				s.connect(fx);
+				s.onended = () => void active.delete(s);
 				s.start();
+				active.add(s);
 			} catch {
 				/* cisza */
 			}
@@ -198,6 +224,7 @@ export function createStorySound(sounds: StorySounds | undefined, muted: boolean
 		stop() {
 			if (stopped) return;
 			stopped = true;
+			stopEffects();
 			syncMusic();
 			const c = ctx;
 			if (c) env.later(() => void c.close?.().catch(() => {}), FADE_OUT * 1000 + 200);

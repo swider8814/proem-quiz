@@ -9,7 +9,7 @@
 	import { onMount, type Component } from 'svelte';
 	import Icon from '#lib/Icon.svelte';
 	import type { StoryApi, StoryLabels, StorySlide } from './types.js';
-	import { createStorySound, readMuted, writeMuted, type StorySound, type StorySounds } from './sound.js';
+	import { createStorySound, readMuted, slideTick, writeMuted, type StorySound, type StorySounds } from './sound.js';
 
 	let { slides, Slide, labels, title, closeHref, sounds }: {
 		slides: S[];
@@ -44,13 +44,14 @@
 	const hasSound = $derived(!!sounds && Object.values(sounds).some(Boolean));
 	let muted = $state(false);
 	let snd: StorySound | null = null;
-	const api: StoryApi = {
-		go: (i) => show(i),
+	/** API dla treści slajdu i: wszystkie slajdy są zamontowane naraz, więc tyknięcie gra tylko z bieżącego. */
+	const apiFor = (i: number): StoryApi => ({
+		go: (j) => show(j),
 		get paused() {
 			return paused;
 		},
-		tick: () => snd?.play('tick')
-	};
+		tick: slideTick(i, () => cur, () => snd?.play('tick'))
+	});
 
 	function setPause(p: boolean) {
 		if (p === paused) return;
@@ -244,7 +245,7 @@
 					style:--cy={origin.y}
 				>
 					{#key visits[i] ?? 0}
-						<Slide slide={s} {api} />
+						<Slide slide={s} api={apiFor(i)} />
 					{/key}
 				</section>
 			{/each}

@@ -8,7 +8,7 @@ const { EDITIONS } = await import('../src/lib/stories/editions/index.ts');
 type SoundEnv = import('../src/lib/stories/engine/sound.ts').SoundEnv;
 
 function fakeEnv() {
-	const count = { context: 0, audio: 0, load: 0, played: 0, closed: 0 };
+	const count = { context: 0, audio: 0, load: 0, played: 0, closed: 0, stopped: 0 };
 	const timers: Array<() => void> = [];
 	const music = {
 		loop: false, preload: '', paused: true,
@@ -34,7 +34,7 @@ function fakeEnv() {
 		destination: {},
 		createGain() { const g = gain(); gains.push(g); return g; },
 		createMediaElementSource() { return { connect() {} }; },
-		createBufferSource() { return { buffer: null as unknown, connect() {}, start() { count.played++; } }; },
+		createBufferSource() { return { buffer: null as unknown, onended: null as (() => void) | null, connect() {}, start() { count.played++; }, stop() { count.stopped++; } }; },
 		decodeAudioData: async () => ({ decoded: true }),
 		resume: async () => {},
 		close: async () => { count.closed++; }
@@ -117,6 +117,39 @@ for (const ed of EDITIONS) {
 	ok(f.music.paused, 'zapamiętane wyciszenie: muzyka nie startuje');
 	s.setMuted(false);
 	ok(!f.music.paused, 'włączenie dźwięku startuje muzykę');
+}
+
+// ── Rozpoczęta fanfara: wyciszenie, ukrycie karty i zamknięcie zatrzymują grające efekty (uwaga do #313) ──
+for (const [name, act] of [
+	['wyciszenie', (s: ReturnType<typeof createStorySound>) => s.setMuted(true)],
+	['ukryta karta', (s: ReturnType<typeof createStorySound>) => s.setHidden(true)],
+	['zamknięcie', (s: ReturnType<typeof createStorySound>) => s.stop()]
+] as const) {
+	const f = fakeEnv();
+	const s = createStorySound({ finale: '/f.mp3' }, false, f.env);
+	s.unlock();
+	await settle();
+	s.play('finale');
+	ok(f.count.played === 1 && f.count.stopped === 0, `${name}: fanfara gra`);
+	act(s);
+	ok(f.count.stopped === 1, `${name}: grająca fanfara staje`);
+}
+
+// ── Tyknięcie tylko z bieżącego slajdu (ukryte slajdy też liczą; uwaga do #313) ──
+{
+	const { slideTick } = await import('../src/lib/stories/engine/sound.ts');
+	let cur = 0, ticks = 0;
+	const t0 = slideTick(0, () => cur, () => ticks++);
+	const t2 = slideTick(2, () => cur, () => ticks++);
+	t2();
+	ok(ticks === 0, 'licznik na niewidocznym slajdzie: cisza');
+	t0();
+	ok(ticks === 1, 'licznik na bieżącym slajdzie tyka');
+	cur = 2;
+	t0();
+	ok(ticks === 1, 'opuszczony slajd: cisza');
+	t2();
+	ok(ticks === 2, 'nowy bieżący slajd tyka');
 }
 
 // ── Błędy: brak AudioContext, plik nie wczytuje się, play() odrzucone – bez wyjątku ──
