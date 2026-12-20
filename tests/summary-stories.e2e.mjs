@@ -252,6 +252,39 @@ try {
 		ok(overflow <= 0, `${label}: bez poziomego przewijania (${overflow} px)`);
 		await ctx.close();
 	}
+
+	// ── Przycisk wyciszenia (#309) na telefonie 390×844: widoczny, nie zasłania X ani pasków, przełącza się i zapamiętuje ──
+	{
+		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+		await ctx.addCookies([{ name: 'pq_session', value: admin.jar.pq_session, url: srv.base }]);
+		const p = waitForHydration(await ctx.newPage());
+		await p.goto(`${srv.base}${URL_PATH}`);
+		await p.waitForSelector('.phone');
+		const mute = p.locator('.phone button.mute');
+		ok(await mute.isVisible(), 'wyciszenie: przycisk widoczny');
+		ok((await mute.getAttribute('aria-label')) === 'Wycisz dźwięk', 'wyciszenie: „Wycisz dźwięk” na start');
+		const mb = await mute.boundingBox();
+		const cb = await p.getByRole('link', { name: 'Zamknij' }).boundingBox();
+		const bars = await p.locator('.phone .bars').boundingBox();
+		const hit = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+		ok(mb && mb.width >= 44 && mb.height >= 44, `wyciszenie: cel dotyku ≥ 44 px (${mb?.width}×${mb?.height})`);
+		ok(mb && cb && !hit(mb, cb), 'wyciszenie: nie zasłania przycisku zamknięcia');
+		ok(mb && bars && !hit(mb, bars), 'wyciszenie: nie zasłania paska postępu');
+		const icon = () => mute.locator('svg').innerHTML();
+		const before = await icon();
+		await mute.tap();
+		ok((await mute.getAttribute('aria-label')) === 'Włącz dźwięk' && (await icon()) !== before, 'wyciszenie: po dotknięciu „Włącz dźwięk” i inna ikona');
+		ok((await cur(p)) === 0, 'wyciszenie: dotknięcie przycisku nie zmienia slajdu');
+		await p.reload();
+		await p.waitForSelector('.phone');
+		ok(
+			await p.waitForFunction(() => document.querySelector('.phone button.mute')?.getAttribute('aria-label') === 'Włącz dźwięk', null, { timeout: 3000 }).then(() => true, () => false),
+			'wyciszenie: wybór zapamiętany po odświeżeniu'
+		);
+		await p.locator('.phone button.mute').tap();
+		ok((await p.locator('.phone button.mute').getAttribute('aria-label')) === 'Wycisz dźwięk' && (await p.locator('.phone button.mute svg').innerHTML()) === before, 'wyciszenie: drugie dotknięcie włącza dźwięk');
+		await ctx.close();
+	}
 } catch (e) {
 	ok(false, `wyjątek: ${e?.stack ?? e}`);
 } finally {

@@ -75,7 +75,7 @@
 	<Ticker text={slide.tick} pos="top:16%" rot="5deg" bg={NAVY} fg={GOLD} />
 	<div class="body">
 		<p class="lead a">{slide.lead}</p>
-		<p class="big a" style:--d=".1s" style:--len={fmt(slide.value, slide.locale).length}><Count value={slide.value} locale={slide.locale} paused={api.paused} /></p>
+		<p class="big a" style:--d=".1s" style:--len={fmt(slide.value, slide.locale).length}><Count value={slide.value} locale={slide.locale} paused={api.paused} tick={api.tick} /></p>
 		<h2 class="unit"><Words parts={[slide.unit]} delay={0.25} /></h2>
 		<p class="sentence a" style:--d="1s">{slide.sentence}</p>
 	</div>
@@ -113,7 +113,7 @@
 {:else if slide.kind === 'record'}
 	<div class="body tight">
 		<p class="lead a">{slide.lead}</p>
-		<p class="big mid a" style:--d=".1s" style:--len={fmt(slide.value, slide.locale).length}><Count value={slide.value} locale={slide.locale} paused={api.paused} /></p>
+		<p class="big mid a" style:--d=".1s" style:--len={fmt(slide.value, slide.locale).length}><Count value={slide.value} locale={slide.locale} paused={api.paused} tick={api.tick} /></p>
 		<h2 class="unit"><Words parts={[slide.unit]} delay={0.2} /></h2>
 		<div class="crowd" aria-hidden="true">{#each Array.from({ length: slide.dots }) as _, i}<i style:--i={i}></i>{/each}</div>
 		{#if slide.per}<p class="per a" style:--d="1.2s">{slide.per}</p>{/if}
@@ -145,7 +145,7 @@
 	<div class="body">
 		<p class="lead a">{slide.lead}</p>
 		{#if slide.seconds != null}
-			<p class="clock a" style:--d=".1s"><Count value={slide.seconds} decimals={1} locale={slide.locale} paused={api.paused} /><small> {slide.unit}</small></p>
+			<p class="clock a" style:--d=".1s"><Count value={slide.seconds} decimals={1} locale={slide.locale} paused={api.paused} tick={api.tick} /><small> {slide.unit}</small></p>
 		{/if}
 		{#if slide.pct != null}
 			<h2 class="h"><Words parts={[slide.title]} delay={0.9} /></h2>

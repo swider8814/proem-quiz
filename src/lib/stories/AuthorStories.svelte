@@ -27,17 +27,18 @@
 	const L = $derived(S.stories);
 	const s = $derived(data.summary);
 	const lang = $derived(isPanelLang(data.lang) ? data.lang : 'pl');
-	const slides = $derived(data.Slide ? editionFor(data.edition).slides(s, lang) : []);
+	const edition = $derived(editionFor(data.edition));
+	const slides = $derived(data.Slide ? edition.slides(s, lang) : []);
 	const back = $derived(data.back ?? `/panel/summary?year=${s.year}`);
 	// Podgląd cudzego podsumowania: imię autora w górnym pasku, żeby admin wiedział, czyje liczby ogląda.
 	const title = $derived(data.mine ? `Proem Quiz · ${s.year}` : `${s.author?.name ?? ''} · ${s.year}`);
-	const labels = $derived({ region: L.region(s.year), roledescription: L.roledescription, prev: L.prev, next: L.next, pause: L.pause, resume: L.resume, close: L.close });
+	const labels = $derived({ region: L.region(s.year), roledescription: L.roledescription, prev: L.prev, next: L.next, pause: L.pause, resume: L.resume, close: L.close, mute: L.mute, unmute: L.unmute });
 </script>
 
 <svelte:head><title>{data.mine ? L.mine : `${L.region(s.year)} · ${s.author?.name ?? ''}`} · Proem Quiz</title></svelte:head>
 
 {#if data.Slide && slides.length}
-	<Stories {slides} Slide={data.Slide} {labels} {title} closeHref={back} />
+	<Stories {slides} Slide={data.Slide} {labels} {title} closeHref={back} sounds={edition.sounds} />
 {:else}
 	<div class="empty">
 		<p>{data.published && data.mine ? L.authorNone(s.year) : L.authorEmpty(s.year)}</p>

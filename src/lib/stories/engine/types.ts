@@ -4,6 +4,7 @@
 import type { Component } from 'svelte';
 import type { YearSummary } from '#lib/server/summary.js';
 import type { PanelLang } from '#lib/i18n/panel.js';
+import type { StorySounds } from './sound.js';
 
 /** Jeden slajd – to, czego potrzebuje silnik. Wydanie dokłada własne pola (treść, teksty). */
 export type StorySlide = {
@@ -25,6 +26,8 @@ export type StoryApi = {
 	go: (i: number) => void;
 	/** Slajd zatrzymany (przycisk, spacja, przytrzymanie). Reaktywne – efekty w JS (np. liczniki) też mają stanąć. */
 	readonly paused: boolean;
+	/** Tyknięcie odliczanej liczby (cisza, gdy wydanie nie ma dźwięków albo są wyciszone). Ile razy na sekundę – pilnuje treść slajdu. */
+	tick: () => void;
 };
 
 export type StoryLabels = {
@@ -35,6 +38,8 @@ export type StoryLabels = {
 	pause: string;
 	resume: string;
 	close: string;
+	mute: string;
+	unmute: string;
 };
 
 /** Wydanie roku: slajdy z danych i komponent, który rysuje jeden slajd. */
@@ -44,4 +49,6 @@ export type Edition<S extends StorySlide = StorySlide> = {
 	slides: (summary: YearSummary, lang: PanelLang) => S[];
 	/** Ładowany dopiero na stronie stories (rejestr da się zaimportować bez kompilatora Svelte, np. w testach). */
 	component: () => Promise<{ default: Component<{ slide: S; api: StoryApi }> }>;
+	/** Muzyka i efekty tego wydania (#309). Bez tego pola stories grają bez dźwięku. */
+	sounds?: StorySounds;
 };
