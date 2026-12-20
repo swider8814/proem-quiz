@@ -8,3 +8,8 @@ podium-fanfare.mp3    – emand_edroff, „Victory Bell Success Fanfare”
 podium-triumph.mp3    – u_it78ck90s3, „Orchestral Win”
 podium-drumroll.mp3   – freesound_community, „Drumroll”
 Pliki znormalizowane (głośność), bez metadanych.
+
+Podsumowanie roku 2026 (static/sounds/podsumowanie-2026/), z Pixabay, dostarczone przez Fundację Proem:
+music.mp3  – tatamusic, „Pop Pop Music” (Pixabay 628002); przycięte do 130 s z wyciszeniem na końcu
+slide.mp3  – universfield, „Swoosh 015” (Pixabay 383769)
+tick.mp3   – freesound_community, „Wall Clock Ticks (Quartz Clock)” (Pixabay 25480); wycięte jedno tyknięcie
